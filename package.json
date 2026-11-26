@@ -9,7 +9,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test --experimental-test-coverage",
-    "verify": "node tools/verify/all.ts"
+    "test": "node --disallow-code-generation-from-strings --test --experimental-test-coverage",
+    "verify": "node --disallow-code-generation-from-strings tools/verify/all.ts"
   }
 }

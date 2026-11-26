@@ -1,13 +1,14 @@
 ---
 title: Verification
-status: reviewed 2026-11-26 — design; no gate exists yet
+status: reviewed 2026-11-26 — G1 and G2 built; G3–G7 designed
 ---
 
 # Verification
 
-`node tools/verify/all.ts` will run gates G1–G6; G7 is the type check and test run. Both run in the
-worker VM and in CI. **None of this exists yet.** A gate counts as working only once its broken
-fixture fails for the right reason.
+`node tools/verify/all.ts` runs the gates; G7 is the type check and test run. Both run in the
+worker VM and, once G7 lands, in CI. **Built so far:** the contract parser, G1 and G2 (each broken
+fixture fails with its expected message; `node --test` checks that). G3–G7 are designed below and
+not built. A gate counts as working only once its broken fixture fails for the right reason.
 
 ## Gates
 
@@ -40,6 +41,79 @@ Why our own gates rather than dependency-cruiser and jscpd: our security rule fo
   Sequence diagrams: `actor X`, `participant x`, `a->>b: Message` (command or port query),
   `a-->>b: Message` (event delivery).
 - Anything else, a missing contract, or a duplicate name fails the parser.
+
+## Source layout (what G1 and G2 read)
+
+A file's place in `src/` decides its module, component and layer. The gates read nothing else.
+
+| Path | Module | Component | Layer |
+|---|---|---|---|
+| `src/main.ts` | `main` | — | — |
+| `src/commons/**` | `commons` | — | — |
+| `src/catalogue/index.ts` | `catalogue` | `catalogue` | — (public face) |
+| `src/catalogue/<layer>/**` | `catalogue` | `catalogue` | `<layer>` |
+| `src/catalogue/database.ts` | `catalogue` | — | — (database factory) |
+| `src/lending/index.ts` | `lending` | `root` | — |
+| `src/lending/database.ts` | `lending` | — | — (database factory) |
+| `src/lending/<component>/index.ts` | `lending` | `<component>` | — (public face) |
+| `src/lending/<component>/<layer>/**` | `lending` | `<component>` | `<layer>` |
+
+`<component>` is `patron`, `book`, `dailysheet` or `patronprofile`; `<layer>` is `domain`,
+`application`, `infrastructure` or `web`. `src/commons/index.ts` is the face of `commons`. Any other
+file under `src/` (including a non-`.ts` file, a symlink or a directory named `*.ts`) fails G1
+("file outside the source layout").
+
+**What the scanner reads.** Files under `src/` are printable ASCII with LF line ends; any other
+character fails (a lone CR, U+2028 or U+2029 ends a `//` comment for JavaScript but not for a simple
+scanner). It tokenizes every file, including the code inside `${ … }` of a template literal;
+comments and the text of strings and templates are skipped. A backslash in code, and a `/` read as
+division but followed by a quote or backtick, fail ("cannot analyse"). Every `from '<spec>'` must
+belong to a recognised import or export; anything else fails rather than dropping the edge. It accepts
+`import … from '<spec>'`, `import '<spec>'`, `import type … from '<spec>'`,
+`export … from '<spec>'` (re-exports count as imports) and `import('<literal>')`. A relative
+`<spec>` uses only `A-Z a-z 0-9 . _ / -` and must name an existing `.ts` file exactly as it is
+spelled on disk, through no symlink (Node resolves a specifier as a URL, the gate as a path; `%`,
+`\`, `?`, `#`, tabs and newlines would let the two disagree). Type-only imports count for G1 and G2 but not for cycles. Everything else fails G1:
+`require(`, `import(` with a non-literal argument, a bare package name (no dependencies,
+ADR 0002), a path that leaves `src/`, a missing file.
+
+**No loading behind the scanner's back.** G1 fails on the identifiers `process`, `globalThis`,
+`global`, `eval`, `Function` (also after `...`), `getBuiltinModule`, `createRequire` and `dlopen`,
+on `.constructor`, a `constructor:` key or a `'constructor'` string, and on regular-expression
+literals (use `new RegExp(…)`); the loading names count as bracket strings too
+(`x['createRequire']`). `main.ts`, the composition root, may read `process.env` and
+`process.argv`, and nothing else on this list (not `process['…']`, not `process.binding`). Every check runs Node with
+`--disallow-code-generation-from-strings` (the `test` and `verify` scripts and the worker VM; CI
+when G7 adds it), so
+`eval` and `new Function` from strings throw however they are reached; `tools/verify/runtime.test.ts`
+fails if a check runs without it.
+
+The gates are a **detector, not a sandbox**. Generated code runs only in the worker VM and in CI,
+and every patch is reviewed. The scanner is a tokenizer, not a JavaScript parser: it fails closed
+where it cannot be sure, and the rules above close the routes a model could take by accident and
+the deliberate ones that three independent reviews found, as far as a tokenizer can. Known limit:
+a regex literal that the scanner reads as division can still hide the rest of its line when it is
+deliberately shaped to (`if (ok) /a"/…`). A determined obfuscation like that is for review to
+catch, not the gate.
+
+**G1.** An import between two modules must be an edge of `modules` and must target the other
+module's `index.ts` (`commons/index.ts` for `commons`). Inside `lending`, an import between
+components must be an edge of `lending-components` and must target the component's `index.ts`;
+an import from any lending component, `root` included, to another module must also be an edge of
+`lending-components`. A module's `database.ts` may be imported as a value only by that module's
+face (`catalogue/index.ts`, `lending/index.ts`), which wires it, and as `import type` by that
+module's `infrastructure`; G1 fails on `export … from './database.ts'` (handing out an imported
+binding by a local `export { … }` is G4's to catch). A cycle of value imports between files fails, naming the files.
+
+**G2.** Inside one component, an import from one layer to another must be an edge of `layers`;
+the public face and the database factory are not layers. Built-ins per layer are the table in
+[layers](../architecture/layers.md); `infrastructure` may import `node:sqlite` only as
+`import type`, because only the database factory opens a database (G4). Outside the layers,
+`database.ts` may import `node:sqlite` and every other file (`main.ts`, `commons`, the public
+faces) no built-in at all. `database.ts` may not re-export from `node:sqlite`
+(`export … from 'node:sqlite'`); handing out a value it imported is G4's to catch. A layer
+may not import its own component's `index.ts`: the face is for other components, and going
+through it would hide a layer violation.
 
 ## G5: how a flow is compared
 

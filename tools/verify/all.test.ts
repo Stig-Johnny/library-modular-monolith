@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import test from 'node:test'
+
+import { runAll } from './all.ts'
+
+const repo = path.resolve(import.meta.dirname, '../..')
+const contractsDir = path.join(repo, 'docs/architecture')
+const fixturesDir = path.join(import.meta.dirname, 'fixtures')
+const goodSrc = path.join(fixturesDir, 'good/src')
+
+test('A: the good project passes every gate', () => {
+  const result = runAll(goodSrc, contractsDir)
+  assert.equal(result.exitCode, 0)
+  assert.equal(result.lines.at(-1), 'G1: 0 violation(s); G2: 0 violation(s)')
+})
+
+test('B: a broken G2 fixture fails with its message', () => {
+  const result = runAll(
+    path.join(fixturesDir, 'g2/domain-uses-fs/src'),
+    contractsDir,
+  )
+  assert.equal(result.exitCode, 1)
+  assert.ok(
+    result.lines.includes(
+      'G2 src/catalogue/domain/a.ts:1: built-in not allowed in domain: node:fs',
+    ),
+  )
+})
+
+test('C: a missing src directory is reported, not failed', () => {
+  const result = runAll(
+    path.join(fixturesDir, 'g2/does-not-exist/src'),
+    contractsDir,
+  )
+  assert.equal(result.exitCode, 0)
+  assert.ok(
+    result.lines.includes(
+      'G1, G2: src/ does not exist yet; nothing to check',
+    ),
+  )
+})
+
+test('D: broken contracts fail before any gate runs', () => {
+  const result = runAll(goodSrc, path.join(fixturesDir, 'duplicate-across'))
+  assert.equal(result.exitCode, 1)
+  assert.ok(result.lines[0].startsWith('contracts: '))
+})
+
+test('E: the real repository parses its contracts and passes', () => {
+  const result = runAll(path.join(repo, 'src'), contractsDir)
+  assert.deepEqual(result.lines, [
+    'contracts: 12 parsed',
+    'G1, G2: src/ does not exist yet; nothing to check',
+  ])
+  assert.equal(result.exitCode, 0)
+})

@@ -77,5 +77,13 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | J02 plan | #11 | 4 | 0.015 | 4 of 5 | 8 open questions answered as rulings R1–R9 | — (no gates yet) |
 | J02 build | #11 | 15 | 0.115 | 15 of 15 (stopped before its green run) | 5 error paths without a fixture; a capitalised marker skipped silently | — (no gates yet) |
 | J02 fix | #11 | 19 (two rounds: 15 + 4) | 0.180 | 15 of 15, then 4 of 15 | Code review (S1–S6): flowchart named `flow`, nested fences, count-only tests, no line numbers per edge, no exported lookup | — (no gates yet); its own fixture table turned red when round 1 skipped the tests |
+| J03a plan | #14 | 4 | 0.016 | 4 of 5 | 8 questions answered (R1–R8); one reversed `path.relative` corrected before the build | — |
+| J03a build | #14 | 16 | 0.205 | 16 of 15 (cap reached after its green run) | Regex literals with a quote or backtick could hide later imports (fixed by the reviewer, proven by a negative control) | — |
+| J03b plan | #14 | 5 | 0.023 | 5 of 5 | 1 ambiguity (one violation per edge) | — |
+| J03b build | #14 | 15 | 0.182 | 15 of 15 | 2 rules without a fixture (type-only imports, commons); fixture table not tied to the folders | — |
+| J03c build | #14 | 11 | 0.115 | 11 of 15 | G2 copied G1's helpers: the clone G6 would flag; extracted to `gate.ts` by the reviewer | — |
+| J03 fix | #14 | 45 (three rounds of 15) | 0.962 | 15, 15, 15 | Code review B1–B2, S1–S7: imports inside `${}` and loading without an import (`process.getBuiltinModule`, `eval`) passed both gates; URL vs path; symlinks; `database.ts` wiring. Reviewer then found `?`/`#` in specifiers and a face rule too wide | — |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
+
+**J03 totals:** 96 worker requests, USD 1.50; 4 accepted worker patches plus 5 reviewer commits. A second code review found three more lexer routes (a lone CR ending a comment, unicode escapes and spread around the hazard list, an unrecognised export dropping its edge); the reviewer made the scanner fail closed there and added `--disallow-code-generation-from-strings` to every check. A long fix round costs more per request: each round re-reads a growing context (USD 0.20, 0.35, 0.41).
