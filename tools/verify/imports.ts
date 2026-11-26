@@ -367,7 +367,9 @@ export function tokenize(
     const taggedSql = isSqlTag()
     // Re-review addition: a template tagged by anything but sql (db.all`...`, sql.all`...`,
     // db[`sql`]`...`) would run unchecked SQL, so every other tag is recorded as a misuse.
-    if (!taggedSql && isTagged()) sqlMisuses.push({ line: startLine, otherTag: true })
+    // One misuse per line: db.sql<Row>`...` is already recorded as a misused sql tag.
+    const alreadyRecorded = sqlMisuses.some((misuse) => misuse.line === startLine)
+    if (!taggedSql && isTagged() && !alreadyRecorded) sqlMisuses.push({ line: startLine, otherTag: true })
     const text: string[] = []
     index += 1
     while (index < source.length) {
