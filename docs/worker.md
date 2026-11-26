@@ -1,0 +1,52 @@
+---
+title: The AI worker
+status: reviewed 2026-11-26
+---
+
+# The AI worker
+
+## Boundary
+
+- **DeepSeek** (`deepseek-flash`) runs as an OpenCode agent inside an isolated Linux VM: no internet,
+  no credentials, no push rights, no shared folders. Its only way out is a capped, metered gateway on
+  the host, which holds the key.
+- Each job is bounded: a `plan` step (5 model steps) reviewed by Claude, then a `build` step (15
+  steps), then the patch is exported and reviewed again.
+- **Generated code runs only in the VM and in CI**, never on the host. The host applies a reviewed
+  patch.
+- **Protected paths:** a patch touching `docs/architecture/**`, `tools/verify/**` or a ported test's
+  expected values needs the owner's approval (ADR 0005).
+
+## Data boundary
+
+The worker sees only this repo: a port of public MIT code plus our design. No customer data,
+secrets, credentials or private infrastructure, ever. DeepSeek's hosted API stores data in China
+and trains on it by default, which is acceptable for this content only. Anything with personal or
+customer data would go to a provider with an EU data processing agreement and no training, or to a
+self-hosted model.
+
+## What each job records
+
+Commit trailers on every accepted change:
+
+```text
+Implemented-By: deepseek-flash (OpenCode 2.2.6, job J03)
+Reviewed-By: claude-opus-5-5
+Worker-Requests: 14
+Worker-Cost-USD: 0.031
+Review-Minutes: 12
+Gate-Catches: G1×2
+```
+
+## Jobs
+
+| Job | Scope | Phase |
+|---|---|---|
+| J01 | Re-derive the Java import graph and event flow as Mermaid, without seeing ours | P1 |
+| J02 | Contract-block parser (grammar v1) and its fixtures | P2 |
+| J03 | G1 and G2 with fixtures | P2 |
+| J04 | G3, G4 with fixtures; the per-component SQL capability | P2 |
+| J05 | Commons: bus, outbox, dispatcher, receipts | P2 |
+| J06 | Pilot slice: catalogue add-instance, patron place-on-hold, book state and duplicate detection, compensation | P2 |
+| J07 | G5 recorder and the three pilot flow tests; crash and concurrency tests | P2 |
+| J08–J13 | P3 to P6 | later |

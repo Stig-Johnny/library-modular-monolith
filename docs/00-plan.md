@@ -1,0 +1,70 @@
+---
+title: Plan
+status: reviewed 2026-11-26 (four independent reviews merged); decisions in decisions-log.md
+---
+
+# Plan
+
+## Goal
+
+Show, on a small but complete domain, how a modular monolith stays honest when AI writes much of
+the code: contracts as diagrams, gates that are proven able to fail, event plumbing that survives
+crashes and races, and runtime signals for what gates cannot catch.
+
+## Honesty rules
+
+- The domain, rules and test scenarios are the original authors'. The README credits them; the MIT
+  notice is kept.
+- The repo states which parts DeepSeek wrote, which Claude wrote, and what was reviewed.
+- Nothing is described in the present tense until a test or a gate shows it.
+
+## Duplicate detection, both meanings
+
+| Kind | What |
+|---|---|
+| Domain | Two patrons hold the same copy. The Book aggregate detects it (`BookDuplicateHoldFound`) and the patron side compensates. |
+| Code | A clone gate (G6) fails CI on copy-pasted code above a token threshold. |
+
+## Phases
+
+| # | Phase | Done when |
+|---|---|---|
+| P0 | Setup: worker profile for this repo, Node 24 in the worker VM, `typescript` review decided | `worker.py status` healthy for this repo |
+| P1 | Diagrams (drafted and reviewed 2026-11-26). DeepSeek re-derives the Java import graph and event flow independently (J01); differences are resolved | Owner approves contracts, scenarios S1–S26 and findings F1–F13 |
+| **P2** | **Pilot slice** (below) | Gates reject their fixtures; slice green; metrics recorded; owner decides to continue |
+| P3 | Gate G6 (clones); `catalogue` complete; ADR 0006 runtime layer: metrics, retries, dead letters, replay command | Gates green; crash tests green |
+| P4 | `lending.patron`: all policies and use cases, policy mutation smoke test | Ported patron specs green; all mutants killed |
+| P5 | Cancel, checkout, return (behind the `lending.returnBook` flag), expiry and overdue (daily scheduler) | Flows green |
+| P6 | Read models: daily sheet, patron profile HTTP API | Endpoint tests green |
+| P7 | PostgreSQL adapter: one schema and one role per module, two app instances in the race test (if the `pg` review is approved) | Same tests green on PostgreSQL |
+| P8 | Walkthrough script, "break the architecture" demo, provenance and review-effort table | Owner dry run |
+
+## P2: the pilot slice
+
+The thinnest path that exercises every hard part:
+**add a copy → place a hold → duplicate hold → compensation**.
+
+- Gates **G1–G5 and G7**, each with a broken fixture (G6 waits for P3).
+- Flows `add-book-instance`, `place-on-hold`, `duplicate-hold`, executed by tests, with final-state
+  assertions.
+- Outbox with the delivery rules in [Verification](verification/README.md#event-delivery), and its
+  crash tests.
+- Both concurrency tests: the deterministic stale-view duplicate, and the true version conflict
+  between two dispatchers.
+
+**Measured:** review minutes per accepted change, defects caught by gates versus by review, gate
+false alarms, CI time, worker requests and cost per accepted change.
+
+**Kill criteria:** if review effort does not fall, or false alarms dominate, change course before
+P3.
+
+## Risks
+
+- **Nothing runs yet.** Until P2 is done, everything here is design.
+- **Shared misunderstanding.** Claude drafts the diagrams and scenarios and reviews the code.
+  Counter: every ported test cites its Java spec, the scenario table is approved before porting, J01
+  is an independent re-derivation, and a mutation smoke test checks the policy tests.
+- **Findings F1–F13 come from reading, not running.** Running the Java suite would confirm them,
+  but it means executing third-party code and its dependencies, which needs its own review.
+- **`node:sqlite` is experimental** in Node 24/25. Acceptable for the pilot; P7 moves to PostgreSQL.
+- **One worker at a time.** The full port is about a dozen jobs; calendar time is days.
