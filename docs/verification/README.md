@@ -142,12 +142,16 @@ tagged template whose tag is a member named `sql`: `` db.sql`SELECT version FROM
 `${ … }` stands for a bound value, never a name. G4 reads every such template in `src/` (the scanner
 keeps the text of templates tagged `.sql`) and:
 
-- finds the tables after `FROM`, `JOIN`, `INTO`, `UPDATE` and `TABLE`; each must be a table the
-  file's owner has in `data` (the owner is the file's component, or its module for the factory);
-- fails on `ATTACH`, `DETACH`, `PRAGMA`, a `${ … }` right after one of those keywords, a statement
-  that does not start with `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `WITH` or `CREATE TABLE`, and
-  more than one statement in a template ("SQL G4 cannot analyse");
-- fails on `node:sqlite`, `.exec(` and `.prepare(` anywhere except the module's `database.ts`.
+- finds the tables after `FROM` (a comma list too), `JOIN`, `INTO`, `UPDATE`, `TABLE` and the `ON`
+  of `CREATE INDEX`; each must be a table the file's owner has in `data`, or a name its own `WITH`
+  defines. The owner is the file's component, or its module for the factory; `main.ts`, `commons`,
+  `lending/index.ts` and `module.ts` own no table and may hold no `sql` template;
+- fails on `ATTACH`, `DETACH`, `PRAGMA`, a `${ … }` where a table name goes, a quoted identifier,
+  an SQL comment, a statement that does not start with `SELECT`, `INSERT`, `UPDATE`, `DELETE`,
+  `WITH`, `CREATE TABLE` or `CREATE [UNIQUE] INDEX`, and more than one statement in a template
+  ("SQL G4 cannot analyse");
+- fails on `.exec(` and `.prepare(` anywhere except the module's `database.ts` (a value import of
+  `node:sqlite` outside it is already G2's).
 
 The factory's own SQL (creating tables, the outbox, receipts and dead letters) is in `database.ts`
 and is owned by the module. The same rules run again at runtime inside the capability (J05).
