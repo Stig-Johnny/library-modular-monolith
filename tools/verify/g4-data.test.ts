@@ -32,6 +32,10 @@ test('B: each broken fixture reports exactly one violation', () => {
       expected: { gate: 'G4', file: 'lending/database.ts', line: 1, message: '.prepare argument must be a string literal' },
     },
     {
+      name: 'other-tag-typed',
+      expected: { gate: 'G4', file: 'lending/book/infrastructure/a.ts', line: 1, message: 'tagged template other than db.sql`...` not allowed' },
+    },
+    {
       name: 'other-tag',
       expected: { gate: 'G4', file: 'lending/book/infrastructure/a.ts', line: 1, message: 'tagged template other than db.sql`...` not allowed' },
     },

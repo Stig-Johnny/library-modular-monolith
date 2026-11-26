@@ -359,7 +359,8 @@ export function tokenize(
     const last = tokens[tokens.length - 1]
     if (last === undefined) return false
     if (last.type === 'identifier') return !REGEX_AFTER_KEYWORD.has(last.value)
-    return last.type === 'punctuation' && (last.value === ')' || last.value === ']')
+    // ">" closes type arguments (db.all<Row>`...`); "x > `s`" is rare and fails closed.
+    return last.type === 'punctuation' && (last.value === ')' || last.value === ']' || last.value === '>')
   }
 
   function skipTemplate(startLine: number): void {
