@@ -168,6 +168,12 @@ test('B: every broken fixture is rejected at the expected line', () => {
       line: 5,
       message: 'malformed contract marker',
     },
+    // Added in review: every error path in contracts.ts has a fixture.
+    { name: 'marker-case.md', line: 5, message: 'malformed contract marker' },
+    { name: 'unsupported-diagram-type.md', line: 4, message: 'unsupported diagram type for contract' },
+    { name: 'unterminated-block.md', line: 3, message: 'unterminated mermaid block' },
+    { name: 'duplicate-declaration.md', line: 9, message: 'duplicate actor or participant name' },
+    { name: 'sequence-not-flow.md', line: 5, message: 'sequence contract must be named "flow"' },
   ]
 
   const fixtureNames = readdirSync(fixtureDir)

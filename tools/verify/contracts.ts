@@ -88,7 +88,7 @@ export function extractContracts(markdown: string, file: string): Contract[] {
     if (second === '%% example') {
       continue
     }
-    if (!second.startsWith('%%') || !second.includes('contract')) {
+    if (!second.startsWith('%%') || !/contract/i.test(second)) {
       continue
     }
 
