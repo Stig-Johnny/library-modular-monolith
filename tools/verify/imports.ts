@@ -24,9 +24,17 @@ type Token =
   | { type: 'identifier'; value: string; line: number }
   | { type: 'string'; value: string; line: number }
   | { type: 'punctuation'; value: string; line: number }
+  | { type: 'number'; value: string; line: number }
 
 const IDENTIFIER_START = /[A-Za-z_$]/
 const IDENTIFIER_PART = /[A-Za-z0-9_$]/
+const DIGIT = /[0-9]/
+const NUMBER_PART = /[0-9A-Za-z_.]/
+// Review addition: after these keywords a "/" starts a regular expression, not a division.
+const REGEX_AFTER_KEYWORD = new Set([
+  'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do',
+  'else', 'yield', 'await',
+])
 
 function tokenize(source: string, file: string): Token[] {
   let index = 0
@@ -193,6 +201,38 @@ function tokenize(source: string, file: string): Token[] {
     fail(templateStartLine)
   }
 
+  /** Review addition: is a "/" here the start of a regular expression literal? */
+  function regexAllowed(): boolean {
+    const previous = tokens[tokens.length - 1]
+    if (previous === undefined) return true
+    if (previous.type === 'number' || previous.type === 'string') return false
+    if (previous.type === 'identifier') return REGEX_AFTER_KEYWORD.has(previous.value)
+    return ![')', ']', '}'].includes(previous.value)
+  }
+
+  /** Review addition: skip a regular expression literal so quotes and backticks inside it are not strings. */
+  function skipRegex(startLine: number): void {
+    index += 1
+    let inClass = false
+    while (index < source.length) {
+      const c = source[index]
+      if (c === '\\') {
+        index += 2
+        continue
+      }
+      if (c === '\n' || c === '\r') fail(startLine)
+      if (c === '[') inClass = true
+      else if (c === ']') inClass = false
+      else if (c === '/' && !inClass) {
+        index += 1
+        while (index < source.length && IDENTIFIER_PART.test(source[index])) index += 1
+        return
+      }
+      index += 1
+    }
+    fail(startLine)
+  }
+
   function skipTemplate(startLine: number): void {
     index += 1
     while (index < source.length) {
@@ -253,6 +293,20 @@ function tokenize(source: string, file: string): Token[] {
     }
     if (c === '`') {
       skipTemplate(line)
+      continue
+    }
+    if (c === '/' && regexAllowed()) {
+      skipRegex(line)
+      continue
+    }
+    if (DIGIT.test(c)) {
+      const startLine = line
+      let value = ''
+      while (index < source.length && NUMBER_PART.test(source[index])) {
+        value += source[index]
+        index += 1
+      }
+      tokens.push({ type: 'number', value, line: startLine })
       continue
     }
     if (IDENTIFIER_START.test(c)) {

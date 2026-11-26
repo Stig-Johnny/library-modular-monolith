@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -284,4 +285,36 @@ test('E: buildImportGraph rejects missing, package and escaping imports', () => 
       fixture.text,
     )
   }
+})
+
+// Review addition: regular expression literals and numbers.
+test('A: quotes and backticks inside a regex literal do not hide imports', () => {
+  const source = [
+    "const fence = /^(`{3,}|~{3,})(.*)$/",
+    "const quote = /'/g",
+    "import { a } from './a.ts'",
+    'const half = 4 / 2',
+    'const ratio = (a + 1) / 2 / 3',
+    "function f() { return /[/']/.test('x') }",
+    "import './b.ts'",
+  ].join('\n')
+  assert.deepEqual(
+    scanImports(source, 'f.ts').map((ref) => [ref.specifier, ref.line]),
+    [
+      ['./a.ts', 3],
+      ['./b.ts', 7],
+    ],
+  )
+})
+
+test('A: an unterminated regex literal cannot be analysed', () => {
+  expectImportError(() => scanImports("const r = /abc\nimport './x.ts'", 'f.ts'), 'f.ts', 1, 'cannot analyse file')
+})
+
+// Review addition: the scanner reads the verify tools themselves (they contain regexes with backticks and quotes).
+test('A: the verify tools scan to exactly their built-in imports', () => {
+  const specifiers = (name: string): string[] =>
+    scanImports(readFileSync(path.join(import.meta.dirname, name), 'utf8'), name).map((ref) => ref.specifier)
+  assert.deepEqual(specifiers('contracts.ts'), ['node:fs', 'node:path'])
+  assert.deepEqual(specifiers('imports.ts'), ['node:fs', 'node:path'])
 })
