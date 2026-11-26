@@ -26,6 +26,15 @@ test('B: each broken fixture reports exactly one violation', () => {
         message: 'table of another owner: catalogue_book (owned by catalogue)',
       },
     },
+    // Re-review additions: concatenated factory SQL; a template tagged by anything but sql.
+    {
+      name: 'factory-concat-exec',
+      expected: { gate: 'G4', file: 'lending/database.ts', line: 1, message: '.prepare argument must be a string literal' },
+    },
+    {
+      name: 'other-tag',
+      expected: { gate: 'G4', file: 'lending/book/infrastructure/a.ts', line: 1, message: 'tagged template other than db.sql`...` not allowed' },
+    },
     {
       name: 'attach',
       expected: {

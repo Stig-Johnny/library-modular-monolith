@@ -427,7 +427,9 @@ export function checkData(srcDir: string, contractsDir: string): Violation[] {
       gate: 'G4',
       file: relativeName(misuse.file, srcDir),
       line: misuse.line,
-      message: 'sql tag must be written db.sql`...` (no type arguments, alias or brackets)',
+      message: misuse.otherTag === true
+        ? 'tagged template other than db.sql`...` not allowed'
+        : 'sql tag must be written db.sql`...` (no type arguments, alias or brackets)',
     })
   }
 

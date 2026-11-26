@@ -24,7 +24,7 @@ export type Hazard = { name: string; line: number }
 
 export type SqlTemplate = { line: number; text: string }
 
-export type SqlMisuse = { line: number }
+export type SqlMisuse = { line: number; otherTag?: boolean }
 
 export type Call = { line: number; name: 'exec' | 'prepare'; arg: string | null }
 
@@ -354,8 +354,19 @@ export function tokenize(
     return last !== undefined && last.type === 'identifier' && last.value === 'sql'
   }
 
+  /** Re-review addition: is the template about to start tagged (by a name, a call or an index)? */
+  function isTagged(): boolean {
+    const last = tokens[tokens.length - 1]
+    if (last === undefined) return false
+    if (last.type === 'identifier') return !REGEX_AFTER_KEYWORD.has(last.value)
+    return last.type === 'punctuation' && (last.value === ')' || last.value === ']')
+  }
+
   function skipTemplate(startLine: number): void {
     const taggedSql = isSqlTag()
+    // Re-review addition: a template tagged by anything but sql (db.all`...`, sql.all`...`,
+    // db[`sql`]`...`) would run unchecked SQL, so every other tag is recorded as a misuse.
+    if (!taggedSql && isTagged()) sqlMisuses.push({ line: startLine, otherTag: true })
     const text: string[] = []
     index += 1
     while (index < source.length) {
@@ -741,7 +752,9 @@ function findCalls(tokens: Token[]): Call[] {
     if (name.value !== 'exec' && name.value !== 'prepare') continue
     // Record the access whatever follows (`.exec?.()`, `.exec.call()`), and the string argument
     // only for the direct `.exec('...')` / `.prepare('...')` form.
-    const arg = isPunctuation(tokens[index + 2], '(') && isString(tokens[index + 3])
+    // Re-review fix: only a single string literal counts ("'SELECT ' + table" is not one).
+    const arg = isPunctuation(tokens[index + 2], '(') && isString(tokens[index + 3]) &&
+      isPunctuation(tokens[index + 4], ')')
       ? tokens[index + 3].value
       : null
     calls.push({ line: name.line, name: name.value, arg })
@@ -855,7 +868,7 @@ export type ImportHazard = { file: string; line: number; name: string }
 
 export type ImportSqlTemplate = { file: string; line: number; text: string }
 
-export type ImportSqlMisuse = { file: string; line: number }
+export type ImportSqlMisuse = { file: string; line: number; otherTag: boolean }
 
 export type ImportCall = {
   file: string
@@ -912,7 +925,7 @@ export function buildImportGraph(srcDir: string): ImportGraph {
       sqlTemplates.push({ file, line: template.line, text: template.text })
     }
     for (const misuse of scanned.sqlMisuses) {
-      sqlMisuses.push({ file, line: misuse.line })
+      sqlMisuses.push({ file, line: misuse.line, otherTag: misuse.otherTag === true })
     }
     for (const call of scanned.calls) {
       calls.push({ file, line: call.line, name: call.name, arg: call.arg })
