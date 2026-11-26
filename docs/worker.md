@@ -82,7 +82,8 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | J03b plan | #14 | 5 | 0.023 | 5 of 5 | 1 ambiguity (one violation per edge) | — |
 | J03b build | #14 | 15 | 0.182 | 15 of 15 | 2 rules without a fixture (type-only imports, commons); fixture table not tied to the folders | — |
 | J03c build | #14 | 11 | 0.115 | 11 of 15 | G2 copied G1's helpers: the clone G6 would flag; extracted to `gate.ts` by the reviewer | — |
+| J03 fix | #14 | 45 (three rounds of 15) | 0.962 | 15, 15, 15 | Code review B1–B2, S1–S7: imports inside `${}` and loading without an import (`process.getBuiltinModule`, `eval`) passed both gates; URL vs path; symlinks; `database.ts` wiring. Reviewer then found `?`/`#` in specifiers and a face rule too wide | — |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 
-**J03 totals:** 51 worker requests, USD 0.54; 3 accepted worker patches plus 3 reviewer commits.
+**J03 totals:** 96 worker requests, USD 1.50; 4 accepted worker patches plus 4 reviewer commits. A long fix round costs more per request: each round re-reads a growing context (USD 0.20, 0.35, 0.41).
