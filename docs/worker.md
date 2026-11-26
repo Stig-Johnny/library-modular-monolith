@@ -86,4 +86,4 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 
-**J03 totals:** 96 worker requests, USD 1.50; 4 accepted worker patches plus 4 reviewer commits. A long fix round costs more per request: each round re-reads a growing context (USD 0.20, 0.35, 0.41).
+**J03 totals:** 96 worker requests, USD 1.50; 4 accepted worker patches plus 5 reviewer commits. A second code review found three more lexer routes (a lone CR ending a comment, unicode escapes and spread around the hazard list, an unrecognised export dropping its edge); the reviewer made the scanner fail closed there and added `--disallow-code-generation-from-strings` to every check. A long fix round costs more per request: each round re-reads a growing context (USD 0.20, 0.35, 0.41).
