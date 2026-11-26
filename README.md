@@ -1,2 +1,45 @@
-# library-modular-monolith
-A Node/TypeScript modular monolith whose Mermaid diagrams are contracts checked against the code: module, layer, event, data and flow gates, an outbox with receipts and dead letters, ported from ddd-by-examples/library.
+# Library: a modular monolith whose diagrams CI will enforce
+
+Node/TypeScript port of [`ddd-by-examples/library`](https://github.com/ddd-by-examples/library)
+(Jakub Pilimon, Bartłomiej Słota; MIT). **Status: design only. No code yet; the first slice is next.**
+
+- **Contracts are diagrams.** Module, layer, event, data and flow diagrams will be parsed in CI;
+  code that drifts from them will fail the build.
+- **Every gate is proven able to fail** against a deliberately broken fixture before it is trusted.
+- **AI writes code under the gates.** A sandboxed DeepSeek worker implements bounded jobs, Claude
+  reviews, and only the owner changes contracts and merges.
+
+**10-minute path:** this page → [Architecture](docs/architecture/README.md) →
+[Verification](docs/verification/README.md) → [What reading the original found](docs/java-reference/README.md#findings).
+
+## Why this exists
+
+When code gets cheap to write, verification becomes the bottleneck. This project is a small,
+complete example of a **paved road** for a modular monolith: bounded contexts found by Event
+Storming, contracts kept as diagrams, gates that hold the code to them, and event plumbing
+(outbox, idempotent handlers, retries, dead letters, replay) that a product team gets for free.
+
+## All documents
+
+| Document | Answers |
+|---|---|
+| [Plan](docs/00-plan.md) | Phases, the pilot slice and how it is measured |
+| [Event Storming](docs/domain/event-storming.md) | What happens in a library; where the boundary is |
+| [Architecture](docs/architecture/README.md) | C4 views and the five contracts |
+| [Verification](docs/verification/README.md) | Gates G1–G7, how each can fail, the test layers |
+| [Java reference](docs/java-reference/README.md) | Scenarios to reproduce, and findings in the original |
+| [Worker](docs/worker.md) | How the AI worker is bounded, and what each job records |
+| [Decisions](docs/adr/) and [log](docs/decisions-log.md) | ADRs 0001–0006, and who decided what |
+
+## Commands (once code exists)
+
+```sh
+node --test --experimental-test-coverage   # tests
+node tools/verify/all.ts                    # gates G1–G6
+node src/main.ts                            # the app
+```
+
+## Credits
+
+Domain model, rules, Event Storming material and test scenarios come from the original authors
+(MIT, see `LICENSE-original`). The port, the gates and these docs are new work.

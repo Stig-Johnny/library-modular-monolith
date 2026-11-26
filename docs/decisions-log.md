@@ -1,0 +1,43 @@
+---
+title: Decisions log
+status: living document
+---
+
+# Decisions log
+
+On 2026-11-26 the owner asked Claude to run independent reviews and to decide **acting as the
+owner**. Claude takes review, design and fix-or-keep decisions; **spending, credentials,
+infrastructure changes and approving third-party code stay with the owner**. Every row can be
+overruled.
+
+| # | Decision | Decided | By |
+|---|---|---|---|
+| D1 | Repo home | **`Stig-Johnny/library-modular-monolith`**, created through OpenTofu. It starts **private** and becomes **public** only after a pre-publication check: full-history secret scan, noreply commit emails, no links to private resources | **Owner**, 2026-11-26 |
+| D2 | May the worker see this repo's code? | **Yes.** It is a port of public MIT code plus our design; no customer data or secrets (see [worker](worker.md)) | Claude as owner |
+| D3 | Raise the worker's caps | **1,000 requests / USD 25** (the gateway's code maximum after raising its hard ceiling from 450 requests); the account held USD 99.46. Recorded in the sandbox's budget policy with the ledger hash, and the restart verified | **Owner**, 2026-11-26 ("I think it is ok to spend more") |
+| D4 | `typescript` | **Approved: 6.0.3**, with the conditions in [security/typescript-review.md](security/typescript-review.md) (exact pin, lockfile, `npm ci --ignore-scripts`, never `npx tsc`, `NODE_DISABLE_COMPILE_CACHE=1`, no plugins or tsserver, re-review on any version change) | **Owner**, 2026-11-26 |
+| D5 | Findings F1–F13 | **Fix all thirteen**, each with a test for the intended behaviour | Claude as owner |
+| D6 | Pilot scope | Add copy → place hold → duplicate → compensation; G1–G5 and G7; G6 in P3 (Codex's minimum) | Claude as owner |
+| D7 | PostgreSQL | **Yes, in P7**; the `pg` security review runs **after the pilot** | **Owner**, 2026-11-26 |
+| D8 | Duplicate compensation | New `CancelDuplicateHold` command on the patron side, not the normal cancel path (which, after F2's fix, would refuse) | Claude as owner |
+| D9 | Delivery semantics | FIFO per module outbox; receipts per `(eventId, handlerId)`; retries then dead letter; held stream per publishing aggregate | Claude as owner |
+| D10 | Flow comparison | Order across deliveries is the contract (deterministic dispatch); handlers of one publication compared as a set; plus final state | Claude as owner |
+| D11 | Worker profile (P0) | **Option A: a second, separately sealed VM** for this repo, sharing the gateway and ledger; Node 24 LTS as a new toolchain entry (official tarball, checksum from the signed `SHASUMS256.txt`) | **Owner**, 2026-11-26 |
+
+## Review round, 2026-11-26
+
+Four independent reviewers read the drafts: an engineering-leader reviewer, a fact checker against
+the Java source, a brevity reviewer, and Codex (twice). What changed as a result:
+
+- **Corrected facts:** a rejected hold returns 500 in the original, not 200 (F7); the three
+  failure events are never published (F1); the claim that Spock helper calls assert nothing was
+  wrong and is dropped (F9 keeps the `ui` rules); a new finding, F13 (whitespace-only titles).
+- **Contract gaps closed:** missing `patron --> catalogue` and `--> commons` edges, the module
+  composition root, the `FindCheckedOutBook` port, initiating commands in the duplicate flow,
+  `PatronCreated`.
+- **Design fixes:** dedicated compensation command (D8); exact delivery and receipt rules (D9);
+  flow comparison rules (D10); the race test split into a deterministic duplicate test and a real
+  version-conflict test between two dispatchers; G4 enforced at runtime per owner, not only by
+  scanning; a contract grammar; ADR 0006 for what gates cannot catch.
+- **Tone:** future tense for everything not built; no audience-specific wording in the repo; one
+  place for each repeated point; reading path cut to about 10 minutes.
