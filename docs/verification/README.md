@@ -58,7 +58,10 @@ assertFinalState(app, { book: 'onHold', heldBy: 'A' });
   of an event finish before any event they caused is dispatched. So the order across deliveries is
   part of the contract.
 - **Order within one delivery group is not.** Consecutive `-->>` lines with the same sender and
-  event name are one publication delivered to several handlers; they are compared as a set.
+  event name are one publication delivered to several handlers; they are compared as a set. **A
+  receiver that repeats starts the next publication** (D12): in `duplicate-hold`, the four
+  `BookPlacedOnHold` lines are patron A's publication (to `book` and `dailysheet`, in any order),
+  then patron B's, and A's must come first.
 - Every flow also asserts **final state**: a correct sequence can still end in the wrong state.
 
 ## Event delivery
