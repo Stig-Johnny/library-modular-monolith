@@ -131,7 +131,9 @@ export const manifest = {
 
 Keys of `publishes` and `handles` are components of that module (`catalogue` for catalogue); values
 are arrays of event names as string literals. G3 reads it with the scanner's tokens and does not
-run it; any other shape fails. G3 fails when the manifests and the `events` contract differ in
+run it; any other shape fails, as do a template literal anywhere in the file and a component listed
+twice in one section (JavaScript would keep only the last). Once a module's `index.ts` exists, its
+`module.ts` must exist too. Neither `module.ts` nor `database.ts` may be re-exported. G3 fails when the manifests and the `events` contract differ in
 either direction: a publish or handle edge in one and not the other, a component that is not in the
 module, or an event listed twice. `module.ts` is imported only by its module's face and by
 `main.ts`; G2 allows it no built-in. At start-up the bus compares the handlers actually registered,
@@ -139,19 +141,28 @@ and the publisher each `publish` names, with the same manifests (J05).
 
 **SQL (G4).** An owner runs SQL only through the capability its module's factory hands it, as a
 tagged template whose tag is a member named `sql`: `` db.sql`SELECT version FROM books WHERE id = ${id}` ``.
-`${ … }` stands for a bound value, never a name. G4 reads every such template in `src/` (the scanner
-keeps the text of templates tagged `.sql`) and:
+`${ … }` stands for a bound value, never a name. The tag is written exactly so: no type arguments
+(`db.sql<Row>`), no alias (`const q = db.sql`), no brackets (`db['sql']`); any `.sql` not followed
+directly by a backtick, and any `'sql'` string, fails. G4 reads every such template in `src/` (the
+scanner keeps the raw text of templates tagged `.sql`) and:
 
 - finds the tables after `FROM` (a comma list too), `JOIN`, `INTO`, `UPDATE`, `TABLE` and the `ON`
   of `CREATE INDEX`; each must be a table the file's owner has in `data`, or a name its own `WITH`
-  defines. The owner is the file's component, or its module for the factory; `main.ts`, `commons`,
+  defines. A `WITH` name may not equal a table in `data`. As a backstop for positions the extractor
+  does not read, every word or `'…'` string in the SQL that equals a table in `data`, or starts with
+  `sqlite_`, must also be the owner's. The owner is the file's component, or its module for the factory; `main.ts`, `commons`,
   `lending/index.ts` and `module.ts` own no table and may hold no `sql` template;
-- fails on `ATTACH`, `DETACH`, `PRAGMA`, a `${ … }` where a table name goes, a quoted identifier,
+- fails on `ATTACH`, `DETACH`, `PRAGMA`, `load_extension`, a backslash (template text is raw; an
+  escape would change the SQL at runtime), a `${ … }` where a table name goes, a quoted identifier,
   an SQL comment, a statement that does not start with `SELECT`, `INSERT`, `UPDATE`, `DELETE`,
   `WITH`, `CREATE TABLE` or `CREATE [UNIQUE] INDEX`, and more than one statement in a template
   ("SQL G4 cannot analyse");
-- fails on `.exec(` and `.prepare(` anywhere except the module's `database.ts` (a value import of
-  `node:sqlite` outside it is already G2's).
+- fails on `.exec` and `.prepare` (also `.exec?.(` and `['exec']`) anywhere except the module's
+  `database.ts` (a value import of `node:sqlite` outside it is already G2's). Inside the factory,
+  their argument must be a string literal, and G4 analyses it like a template, owned by the module.
+
+The static rules are a detector. Aliases the scanner cannot follow (`const { sql: q } = db`) are
+caught at runtime: each capability belongs to one owner and checks every statement itself (J05).
 
 The factory's own SQL (creating tables, the outbox, receipts and dead letters) is in `database.ts`
 and is owned by the module. The same rules run again at runtime inside the capability (J05).
