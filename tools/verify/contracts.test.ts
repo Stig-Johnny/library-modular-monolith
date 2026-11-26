@@ -7,24 +7,17 @@ import {
   ContractError,
   extractContracts,
   loadContracts,
+  requireContract,
 } from './contracts.ts'
 import type {
-  Contract,
   FlowchartContract,
   SequenceContract,
 } from './contracts.ts'
 
 const architectureDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const fixtureDir = path.join(import.meta.dirname, 'fixtures/contracts')
+const okFixtureDir = path.join(import.meta.dirname, 'fixtures/ok')
 const duplicateAcrossDir = path.join(import.meta.dirname, 'fixtures/duplicate-across')
-
-function findFlowchart(contracts: Contract[], name: string): FlowchartContract {
-  const matches = contracts.filter(
-    (contract) => contract.kind === 'flowchart' && contract.name === name,
-  )
-  assert.equal(matches.length, 1, `expected exactly one flowchart contract named "${name}"`)
-  return matches[0] as FlowchartContract
-}
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -61,27 +54,64 @@ test('A: real contracts have the documented shapes', async (t) => {
   const contracts = loadContracts(architectureDir)
 
   await t.test('modules.md: modules has 6 edges, lending-components has 16', () => {
-    assert.equal(findFlowchart(contracts, 'modules').edges.length, 6)
-    assert.equal(findFlowchart(contracts, 'lending-components').edges.length, 16)
+    const modules = requireContract(contracts, 'flowchart', 'modules') as FlowchartContract
+    const lendingComponents = requireContract(
+      contracts,
+      'flowchart',
+      'lending-components',
+    ) as FlowchartContract
+    assert.equal(modules.edges.length, 6)
+    assert.equal(lendingComponents.edges.length, 16)
   })
 
-  await t.test('layers.md: layers has 5 edges', () => {
-    assert.equal(findFlowchart(contracts, 'layers').edges.length, 5)
+  await t.test('layers.md: layers has the documented edges and lines', () => {
+    const layers = requireContract(contracts, 'flowchart', 'layers') as FlowchartContract
+    assert.deepEqual(layers.edges, [
+      { from: 'application', to: 'domain', line: 13 },
+      { from: 'infrastructure', to: 'application', line: 14 },
+      { from: 'infrastructure', to: 'domain', line: 15 },
+      { from: 'web', to: 'application', line: 16 },
+      { from: 'web', to: 'domain', line: 17 },
+    ])
   })
 
   await t.test('events.md: events has 26 edges and 13 event nodes', () => {
-    const events = findFlowchart(contracts, 'events')
+    const events = requireContract(contracts, 'flowchart', 'events') as FlowchartContract
     assert.equal(events.edges.length, 26)
     assert.equal(events.eventNodes.length, 13)
   })
 
   await t.test('data.md: data has 14 edges and 2 database nodes', () => {
-    const data = findFlowchart(contracts, 'data')
+    const data = requireContract(contracts, 'flowchart', 'data') as FlowchartContract
     assert.equal(data.edges.length, 14)
     assert.deepEqual(
       data.databaseNodes.map((node) => node.label),
       ['catalogue.db', 'lending.db'],
     )
+  })
+
+  await t.test('flows/add-book-instance.md: exact line, actors, participants and messages', () => {
+    const file = path.join(architectureDir, 'flows/add-book-instance.md')
+    const flow = requireContract(contracts, 'sequence', 'flow', file) as SequenceContract
+    assert.equal(flow.line, 9)
+    assert.deepEqual(flow.actors, ['Librarian'])
+    assert.deepEqual(flow.participants, ['catalogue', 'book'])
+    assert.deepEqual(flow.messages, [
+      {
+        from: 'Librarian',
+        to: 'catalogue',
+        kind: 'command',
+        text: 'AddBookInstance',
+        line: 16,
+      },
+      {
+        from: 'catalogue',
+        to: 'book',
+        kind: 'event',
+        text: 'BookInstanceAddedToCatalogue',
+        line: 17,
+      },
+    ])
   })
 
   await t.test('flows: seven sequence contracts with exact message counts', () => {
@@ -126,6 +156,18 @@ test('A: real contracts have the documented shapes', async (t) => {
   })
 })
 
+test('D: docs/architecture has exactly 12 contracts', () => {
+  assert.equal(loadContracts(architectureDir).length, 12)
+})
+
+test('D: requireContract throws for a missing name', () => {
+  const contracts = loadContracts(architectureDir)
+  assert.throws(
+    () => requireContract(contracts, 'flowchart', 'no-such-contract'),
+    /missing contract no-such-contract/,
+  )
+})
+
 test('B: every broken fixture is rejected at the expected line', () => {
   const cases = [
     {
@@ -139,8 +181,18 @@ test('B: every broken fixture is rejected at the expected line', () => {
       message: /\.test\.ts/,
     },
     {
+      name: 'absolute-test-path.md',
+      line: 6,
+      message: /third line/,
+    },
+    {
       name: 'unknown-line.md',
       line: 6,
+      message: 'unsupported line',
+    },
+    {
+      name: 'sequence-unknown-line.md',
+      line: 9,
       message: 'unsupported line',
     },
     {
@@ -152,6 +204,16 @@ test('B: every broken fixture is rejected at the expected line', () => {
       name: 'undeclared-participant.md',
       line: 9,
       message: 'undeclared participant',
+    },
+    {
+      name: 'undeclared-sender.md',
+      line: 9,
+      message: 'undeclared participant',
+    },
+    {
+      name: 'empty-message-text.md',
+      line: 9,
+      message: 'message text must not be empty',
     },
     {
       name: 'duplicate-name.md',
@@ -168,12 +230,12 @@ test('B: every broken fixture is rejected at the expected line', () => {
       line: 5,
       message: 'malformed contract marker',
     },
-    // Added in review: every error path in contracts.ts has a fixture.
     { name: 'marker-case.md', line: 5, message: 'malformed contract marker' },
     { name: 'unsupported-diagram-type.md', line: 4, message: 'unsupported diagram type for contract' },
     { name: 'unterminated-block.md', line: 3, message: 'unterminated mermaid block' },
     { name: 'duplicate-declaration.md', line: 9, message: 'duplicate actor or participant name' },
     { name: 'sequence-not-flow.md', line: 5, message: 'sequence contract must be named "flow"' },
+    { name: 'flowchart-named-flow.md', line: 5, message: 'flowchart contract must not be named "flow"' },
   ]
 
   const fixtureNames = readdirSync(fixtureDir)
@@ -223,4 +285,10 @@ test('C: example and unmarked mermaid blocks are ignored', () => {
     '```',
   ].join('\n')
   assert.deepEqual(extractContracts(unmarkedBlock, 'prose.md'), [])
+})
+
+test('C: a mermaid block inside another fence is not a contract', () => {
+  const file = path.join(okFixtureDir, 'nested-fence.md')
+  const markdown = readFileSync(file, 'utf8')
+  assert.deepEqual(extractContracts(markdown, file), [])
 })

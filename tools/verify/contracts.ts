@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
-export type Edge = { from: string; to: string }
+export type Edge = { from: string; to: string; line: number }
 export type DatabaseNode = { id: string; label: string }
 
 export type FlowchartContract = {
@@ -19,6 +19,7 @@ export type SequenceMessage = {
   to: string
   kind: 'command' | 'event'
   text: string
+  line: number
 }
 
 export type SequenceContract = {
@@ -54,7 +55,8 @@ const EVENT_LINE = new RegExp(`^(${ID}) --> (${ID})\\{\\{(${ID})\\}\\}$`)
 const DATABASE_LINE = new RegExp(`^(${ID}) --> (${ID})\\[\\(([^)\\]]+)\\)\\]$`)
 const EDGE_LINE = new RegExp(`^(${ID}) --> (${ID})$`)
 const DECLARATION_LINE = new RegExp(`^(actor|participant) (${ID})$`)
-const MESSAGE_LINE = new RegExp(`^(${ID})(->>|-->>)(${ID}): (.*)$`)
+const FENCE = /^(`{3,}|~{3,})(.*)$/
+const MESSAGE_LINE = new RegExp(`^(${ID})(->>|-->>)(${ID}):(?: (.*))?$`)
 
 /** Parse every contract block in one markdown document. */
 export function extractContracts(markdown: string, file: string): Contract[] {
@@ -64,16 +66,38 @@ export function extractContracts(markdown: string, file: string): Contract[] {
   let index = 0
 
   while (index < lines.length) {
-    if (lines[index].trimEnd() !== '```mermaid') {
+    const fence = FENCE.exec(lines[index].trimEnd())
+    if (fence === null) {
       index += 1
       continue
     }
 
+    const fenceChar = fence[1][0]
+    const fenceLength = fence[1].length
+    const info = fence[2].trim()
+    const isMermaid =
+      fenceChar === '`' && fenceLength === 3 && info === 'mermaid'
     const fenceLine = index + 1
+
     let closing = index + 1
-    while (closing < lines.length && lines[closing].trim() !== '```') {
+    while (closing < lines.length) {
+      const candidate = FENCE.exec(lines[closing].trim())
+      if (
+        candidate !== null &&
+        candidate[1][0] === fenceChar &&
+        candidate[1].length >= fenceLength &&
+        candidate[2].trim() === ''
+      ) {
+        break
+      }
       closing += 1
     }
+
+    if (!isMermaid) {
+      index = closing + 1
+      continue
+    }
+
     if (closing >= lines.length) {
       throw new ContractError(file, fenceLine, 'unterminated mermaid block')
     }
@@ -106,6 +130,13 @@ export function extractContracts(markdown: string, file: string): Contract[] {
     }
 
     const name = marker[1]
+    if (first !== 'sequenceDiagram' && name === 'flow') {
+      throw new ContractError(
+        file,
+        markerLine,
+        'flowchart contract must not be named "flow"',
+      )
+    }
     if (name !== 'flow') {
       if (seen.has(name)) {
         throw new ContractError(file, fenceLine, `duplicate contract name "${name}"`)
@@ -160,6 +191,26 @@ export function loadContracts(rootDir: string): Contract[] {
   return contracts
 }
 
+/** Find exactly one contract by kind and name, optionally restricted to one file. */
+export function requireContract(
+  contracts: Contract[],
+  kind: 'flowchart' | 'sequence',
+  name: string,
+  file?: string,
+): Contract {
+  const matches = contracts.filter(
+    (contract) =>
+      contract.kind === kind &&
+      contract.name === name &&
+      (file === undefined || contract.file === file),
+  )
+  if (matches.length !== 1) {
+    const suffix = file === undefined ? '' : ` in ${file}`
+    throw new Error(`missing contract ${name}${suffix}`)
+  }
+  return matches[0]
+}
+
 function parseFlowchart(
   content: string[],
   file: string,
@@ -191,7 +242,7 @@ function parseFlowchart(
           `event node id and label differ: "${id}" vs "${label}"`,
         )
       }
-      edges.push({ from, to: id })
+      edges.push({ from, to: id, line })
       if (!seenEvents.has(id)) {
         seenEvents.add(id)
         eventNodes.push(id)
@@ -204,7 +255,7 @@ function parseFlowchart(
       const from = database[1]
       const id = database[2]
       const label = database[3]
-      edges.push({ from, to: id })
+      edges.push({ from, to: id, line })
       if (!seenDatabases.has(id)) {
         seenDatabases.add(id)
         databaseNodes.push({ id, label })
@@ -214,7 +265,7 @@ function parseFlowchart(
 
     const edge = EDGE_LINE.exec(text)
     if (edge !== null) {
-      edges.push({ from: edge[1], to: edge[2] })
+      edges.push({ from: edge[1], to: edge[2], line })
       continue
     }
 
@@ -258,7 +309,7 @@ function parseSequence(
   const actors: string[] = []
   const participants: string[] = []
   const declared = new Set<string>()
-  const pending: { message: SequenceMessage; line: number }[] = []
+  const pending: SequenceMessage[] = []
 
   for (let index = testIndex + 1; index < content.length; index += 1) {
     const text = content[index].trim()
@@ -289,18 +340,16 @@ function parseSequence(
 
     const message = MESSAGE_LINE.exec(text)
     if (message !== null) {
-      const textPart = message[4].trim()
+      const textPart = (message[4] ?? '').trim()
       if (textPart === '') {
         throw new ContractError(file, line, 'message text must not be empty')
       }
       pending.push({
+        from: message[1],
+        to: message[3],
+        kind: message[2] === '->>' ? 'command' : 'event',
+        text: textPart,
         line,
-        message: {
-          from: message[1],
-          to: message[3],
-          kind: message[2] === '->>' ? 'command' : 'event',
-          text: textPart,
-        },
       })
       continue
     }
@@ -308,18 +357,18 @@ function parseSequence(
     throw new ContractError(file, line, `unsupported line: ${text}`)
   }
 
-  for (const { message, line } of pending) {
+  for (const message of pending) {
     if (!declared.has(message.from)) {
       throw new ContractError(
         file,
-        line,
+        message.line,
         `undeclared participant "${message.from}" in message`,
       )
     }
     if (!declared.has(message.to)) {
       throw new ContractError(
         file,
-        line,
+        message.line,
         `undeclared participant "${message.to}" in message`,
       )
     }
@@ -333,6 +382,6 @@ function parseSequence(
     test,
     actors,
     participants,
-    messages: pending.map((entry) => entry.message),
+    messages: pending,
   }
 }
