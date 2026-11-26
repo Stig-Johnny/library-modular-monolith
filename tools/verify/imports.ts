@@ -22,7 +22,7 @@ export type ImportRef = {
 
 export type Hazard = { name: string; line: number }
 
-type Token =
+export type Token =
   | { type: 'identifier'; value: string; line: number }
   | { type: 'string'; value: string; line: number }
   | { type: 'punctuation'; value: string; line: number }
@@ -50,7 +50,7 @@ const NOT_AFTER_DOT = new Set(['process', 'globalThis', 'global', 'eval', 'Funct
 // Hazards that matter wherever they appear, including after a dot.
 const ANYWHERE = new Set(['getBuiltinModule', 'createRequire', 'dlopen'])
 
-function tokenize(
+export function tokenize(
   source: string,
   file: string,
 ): { tokens: Token[]; regexLines: number[] } {

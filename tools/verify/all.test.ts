@@ -12,7 +12,7 @@ const goodSrc = path.join(fixturesDir, 'good/src')
 test('A: the good project passes every gate', () => {
   const result = runAll(goodSrc, contractsDir)
   assert.equal(result.exitCode, 0)
-  assert.equal(result.lines.at(-1), 'G1: 0 violation(s); G2: 0 violation(s)')
+  assert.equal(result.lines.at(-1), 'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s)')
 })
 
 test('B: a broken G2 fixture fails with its message', () => {
@@ -36,7 +36,20 @@ test('C: a missing src directory is reported, not failed', () => {
   assert.equal(result.exitCode, 0)
   assert.ok(
     result.lines.includes(
-      'G1, G2: src/ does not exist yet; nothing to check',
+      'G1, G2, G3: src/ does not exist yet; nothing to check',
+    ),
+  )
+})
+
+test('F: a broken G3 fixture fails with its message', () => {
+  const result = runAll(
+    path.join(fixturesDir, 'g3/missing-publish/src'),
+    contractsDir,
+  )
+  assert.equal(result.exitCode, 1)
+  assert.ok(
+    result.lines.includes(
+      'G3 src/catalogue/module.ts:1: manifest misses publish: catalogue -> BookInstanceAddedToCatalogue',
     ),
   )
 })
@@ -51,7 +64,7 @@ test('E: the real repository parses its contracts and passes', () => {
   const result = runAll(path.join(repo, 'src'), contractsDir)
   assert.deepEqual(result.lines, [
     'contracts: 12 parsed',
-    'G1, G2: src/ does not exist yet; nothing to check',
+    'G1, G2, G3: src/ does not exist yet; nothing to check',
   ])
   assert.equal(result.exitCode, 0)
 })

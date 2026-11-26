@@ -4,7 +4,7 @@ export type Location = {
   module: string
   component: string | null
   layer: string | null
-  role: 'main' | 'commons' | 'face' | 'layer' | 'factory' | 'root'
+  role: 'main' | 'commons' | 'face' | 'layer' | 'factory' | 'root' | 'manifest'
 }
 
 const LENDING_COMPONENTS = new Set(['patron', 'book', 'dailysheet', 'patronprofile'])
@@ -61,6 +61,14 @@ export function locate(file: string, srcDir: string): Location | null {
         role: 'factory',
       }
     }
+    if (parts.length === 2 && parts[1] === 'module.ts') {
+      return {
+        module: 'catalogue',
+        component: null,
+        layer: null,
+        role: 'manifest',
+      }
+    }
     if (parts.length >= 3 && LAYERS.has(parts[1])) {
       return {
         module: 'catalogue',
@@ -82,6 +90,14 @@ export function locate(file: string, srcDir: string): Location | null {
         component: null,
         layer: null,
         role: 'factory',
+      }
+    }
+    if (parts.length === 2 && parts[1] === 'module.ts') {
+      return {
+        module: 'lending',
+        component: null,
+        layer: null,
+        role: 'manifest',
       }
     }
     if (parts.length >= 3 && LENDING_COMPONENTS.has(parts[1])) {

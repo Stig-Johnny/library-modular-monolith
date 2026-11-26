@@ -57,6 +57,15 @@ test('A: locate follows the source layout table', () => {
       },
     ],
     [
+      'catalogue/module.ts',
+      {
+        module: 'catalogue',
+        component: null,
+        layer: null,
+        role: 'manifest',
+      },
+    ],
+    [
       'lending/index.ts',
       { module: 'lending', component: 'root', layer: null, role: 'root' },
     ],
@@ -67,6 +76,15 @@ test('A: locate follows the source layout table', () => {
         component: null,
         layer: null,
         role: 'factory',
+      },
+    ],
+    [
+      'lending/module.ts',
+      {
+        module: 'lending',
+        component: null,
+        layer: null,
+        role: 'manifest',
       },
     ],
     [
@@ -378,6 +396,25 @@ test('C: each broken fixture reports exactly one violation', () => {
         file: 'catalogue/index.ts',
         line: 1,
         message: 'import not in modules: catalogue -> lending',
+      },
+    },
+    {
+      name: 'manifest-imported-by-layer',
+      expected: {
+        gate: 'G1',
+        file: 'lending/book/application/a.ts',
+        line: 1,
+        message:
+          'module.ts may be imported only by its module face or main.ts: lending/module.ts',
+      },
+    },
+    {
+      name: 'manifest-imports',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/module.ts',
+        line: 1,
+        message: 'module.ts may not import anything',
       },
     },
   ]
