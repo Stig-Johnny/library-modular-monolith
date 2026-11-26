@@ -236,7 +236,7 @@ test('C: each broken fixture reports exactly one violation', () => {
         gate: 'G1',
         file: 'catalogue/domain/a.ts',
         line: 1,
-        message: 'specifier may not contain %, \\, ? or #: ./%2e%2e/b.ts',
+        message: 'specifier may only use A-Z a-z 0-9 . _ / -: "./%2e%2e/b.ts"',
       },
     },
     {
@@ -301,7 +301,7 @@ test('C: each broken fixture reports exactly one violation', () => {
         file: 'lending/patron/domain/a.ts',
         line: 1,
         message:
-          'specifier may not contain %, \\, ? or #: ../../../catalogue/domain/book.ts?/../../../lending/patron/domain/ok.ts',
+          'specifier may only use A-Z a-z 0-9 . _ / -: "../../../catalogue/domain/book.ts?/../../../lending/patron/domain/ok.ts"',
       },
     },
     {
@@ -312,6 +312,25 @@ test('C: each broken fixture reports exactly one violation', () => {
         line: 1,
         message:
           'database.ts may be imported only by its module face (or as a type by infrastructure): lending/database.ts',
+      },
+    },
+    // Second review additions: a face re-exporting its database; main.ts may use process only.
+    {
+      name: 'face-reexports-database',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/index.ts',
+        line: 1,
+        message: 'database.ts may not be re-exported: catalogue/database.ts',
+      },
+    },
+    {
+      name: 'main-uses-createrequire',
+      expected: {
+        gate: 'G1',
+        file: 'main.ts',
+        line: 1,
+        message: 'dynamic loading not allowed: getBuiltinModule',
       },
     },
     {

@@ -286,11 +286,11 @@ test('B: resolveImport rejects % and backslash before anything else', () => {
   const fromFile = path.join(srcDir, 'a.ts')
   expectPlainError(
     () => resolveImport(fromFile, './%2e%2e/b.ts', srcDir),
-    'specifier may not contain %, \\, ? or #: ./%2e%2e/b.ts',
+    'specifier may only use A-Z a-z 0-9 . _ / -: "./%2e%2e/b.ts"',
   )
   expectPlainError(
     () => resolveImport(fromFile, '..\\b.ts', srcDir),
-    'specifier may not contain %, \\, ? or #: ..\\b.ts',
+    'specifier may only use A-Z a-z 0-9 . _ / -: "..\\\\b.ts"',
   )
 })
 
@@ -411,4 +411,45 @@ test('A: the verify tools scan to exactly their built-in imports', () => {
     scanImports(readFileSync(path.join(import.meta.dirname, name), 'utf8'), name).map((ref) => ref.specifier)
   assert.deepEqual(specifiers('contracts.ts'), ['node:fs', 'node:path'])
   assert.deepEqual(specifiers('imports.ts'), ['node:fs', 'node:path'])
+})
+
+// Second review additions: each hole the re-review found has a test that fails on the old scanner.
+test('A: characters a "//" comment ends on, and non-ASCII, cannot be analysed', () => {
+  for (const [label, source] of [
+    ['lone CR', "// note\rimport { b } from '../b.ts'"],
+    ['U+2028', "// note import { b } from '../b.ts'"],
+    ['no-break space', "export * from './x.ts'"],
+  ]) {
+    assert.throws(() => scanSource(source as string, 'f.ts'), /character not allowed \(ASCII and LF only\)/, label as string)
+  }
+})
+
+test('A: a backslash in code (a unicode escape in a name) cannot be analysed', () => {
+  assert.throws(() => scanSource('\\u0070rocess.exit()', 'f.ts'), /backslash outside a string/)
+})
+
+test('A: an unrecognised from-string fails instead of dropping the edge', () => {
+  assert.throws(() => scanSource("export * as \"ns\" from './x.ts'", 'f.ts'), /unrecognised import or export/)
+})
+
+test('A: a division followed by a quote is a missed regex and fails closed', () => {
+  assert.throws(
+    () => scanSource("if (ok) /\"/.test(s); await import('./x.ts') // \"", 'f.ts'),
+    /cannot analyse file/,
+  )
+})
+
+test('A: spread and constructor keys are hazards', () => {
+  const names = (source: string): string[] => scanSource(source, 'f.ts').hazards.map((hazard) => hazard.name)
+  assert.deepEqual(names('const g = { ...globalThis }'), ['globalThis'])
+  assert.deepEqual(names('const { constructor: F } = () => 1'), ['constructor'])
+  assert.deepEqual(names("const F = f['constructor']"), ['constructor'])
+  assert.deepEqual(names('class A { constructor() {} }'), [])
+})
+
+test('B: a tab in a relative specifier is rejected', () => {
+  assert.throws(
+    () => resolveImport(path.join(fixtureDir, 'ok/src/a.ts'), './.\t./b.ts', path.join(fixtureDir, 'ok/src')),
+    /specifier may only use/,
+  )
 })

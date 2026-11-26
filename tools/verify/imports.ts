@@ -35,8 +35,15 @@ const NUMBER_PART = /[0-9A-Za-z_.]/
 // Review addition: after these keywords a "/" starts a regular expression, not a division.
 const REGEX_AFTER_KEYWORD = new Set([
   'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do',
-  'else', 'yield', 'await',
+  'else', 'yield', 'await', 'default', 'extends',
 ])
+// Second review addition: source files are printable ASCII, tabs and LF only. A lone CR, U+2028 or
+// U+2029 ends a "//" comment for JavaScript but not for this scanner, and a non-ASCII space or
+// letter could split or disguise a token, so such a file cannot be analysed.
+const DISALLOWED_CHARACTER = /[^\t\n\x20-\x7e]/
+// Second review addition: relative specifiers use only these characters (URL and path agree).
+const RELATIVE_SPECIFIER = /^\.\.?\/[A-Za-z0-9._/-]+$/
+const BUILTIN_SPECIFIER = /^node:[a-z0-9_/]+$/
 
 // Hazards that matter only when they are not a property name.
 const NOT_AFTER_DOT = new Set(['process', 'globalThis', 'global', 'eval', 'Function'])
@@ -51,6 +58,13 @@ function tokenize(
   let line = 1
   const tokens: Token[] = []
   const regexLines: number[] = []
+
+  const disallowed = DISALLOWED_CHARACTER.exec(source)
+  if (disallowed !== null) {
+    const at = source.slice(0, disallowed.index).split('\n').length
+    const code = disallowed[0].codePointAt(0)?.toString(16).toUpperCase().padStart(4, '0')
+    throw new ImportError(file, at, `character not allowed (ASCII and LF only): U+${code}`)
+  }
 
   // Skip a hashbang, but only if it is the first line.
   if (source.startsWith('#!')) {
@@ -181,6 +195,22 @@ function tokenize(
     fail(startLine)
   }
 
+  /** Second review addition: fail closed on punctuation this scanner cannot classify safely. */
+  function checkPunctuation(c: string): void {
+    if (c === '\\') {
+      // Unicode escapes in identifiers ("\u0070rocess") would hide a name from the hazard check.
+      throw new ImportError(file, line, 'backslash outside a string')
+    }
+    if (c === '/') {
+      // A "/" read as division but followed by a quote or backtick is probably a regex the
+      // heuristic missed; reading on would let a string swallow the rest of the line.
+      let ahead = index + 1
+      while (source[ahead] === ' ' || source[ahead] === '\t') ahead += 1
+      const next = source[ahead]
+      if (next === "'" || next === '"' || next === '`') fail(line)
+    }
+  }
+
   /** Read a number token at the current index. */
   function readNumber(): void {
     const startLine = line
@@ -258,6 +288,7 @@ function tokenize(
         tokens.push({ type: 'punctuation', value: '}', line })
         continue
       }
+      checkPunctuation(c)
       tokens.push({ type: 'punctuation', value: c, line })
       index += 1
     }
@@ -371,6 +402,7 @@ function tokenize(
       readIdentifier()
       continue
     }
+    checkPunctuation(c)
     tokens.push({ type: 'punctuation', value: c, line })
     index += 1
   }
@@ -581,6 +613,13 @@ function scanRefs(tokens: Token[], file: string): ImportRef[] {
       continue
     }
 
+    // Second review addition: a recognised import or export jumps past its "from '<spec>'", so a
+    // "from" followed by a string that is reached here belongs to a form this scanner does not
+    // understand (for example export * as "ns" from '...'). Fail instead of dropping the edge.
+    if (token.value === 'from' && !isPunctuation(previous, '.') && isString(tokens[index + 1])) {
+      throw new ImportError(file, token.line, 'unrecognised import or export')
+    }
+
     if (token.value === 'require') {
       if (isPunctuation(previous, '.')) continue
       if (isPunctuation(tokens[index + 1], '(')) {
@@ -596,10 +635,24 @@ function findHazards(tokens: Token[], regexLines: number[]): Hazard[] {
   const hazards: Hazard[] = []
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]
+    // Second review addition: the Function constructor reached by a key ({ constructor: F }) or a
+    // computed name (x['constructor']).
+    if (token.type === 'string' && token.value === 'constructor') {
+      hazards.push({ name: 'constructor', line: token.line })
+      continue
+    }
     if (token.type !== 'identifier') continue
-    const afterDot = isPunctuation(tokens[index - 1], '.')
+    // "...process" is a spread, not a property access.
+    const spread =
+      isPunctuation(tokens[index - 1], '.') &&
+      isPunctuation(tokens[index - 2], '.') &&
+      isPunctuation(tokens[index - 3], '.')
+    const afterDot = isPunctuation(tokens[index - 1], '.') && !spread
     if (afterDot && token.value === 'constructor') {
       hazards.push({ name: '.constructor', line: token.line })
+    }
+    if (!afterDot && token.value === 'constructor' && isPunctuation(tokens[index + 1], ':')) {
+      hazards.push({ name: 'constructor', line: token.line })
     }
     if (ANYWHERE.has(token.value) || (!afterDot && NOT_AFTER_DOT.has(token.value))) {
       hazards.push({ name: token.value, line: token.line })
@@ -636,10 +689,11 @@ export function resolveImport(
   specifier: string,
   srcDir: string,
 ): Resolved {
-  // Review addition: "?" and "#" too. Node drops a URL's query and fragment, path.resolve does
-  // not, so "book.ts?/../../ok.ts" would be checked as ok.ts and loaded as book.ts.
-  if (/[%\\?#]/.test(specifier)) {
-    throw new Error(`specifier may not contain %, \\, ? or #: ${specifier}`)
+  // Review additions: Node resolves a specifier as a URL and this gate as a path. Node drops a
+  // query or fragment, decodes %XX, reads "\\" as "/" and deletes tabs and newlines, so anything
+  // outside a plain character set could make the two disagree.
+  if (specifier.startsWith('node:') ? !BUILTIN_SPECIFIER.test(specifier) : (specifier.startsWith('.') && !RELATIVE_SPECIFIER.test(specifier))) {
+    throw new Error(`specifier may only use A-Z a-z 0-9 . _ / -: ${JSON.stringify(specifier)}`)
   }
 
   if (specifier.startsWith('node:')) {

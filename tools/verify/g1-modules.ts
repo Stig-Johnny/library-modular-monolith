@@ -57,7 +57,8 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
   const reportedHazards = new Set<string>()
   for (const hazard of graph.hazards) {
     const name = relativeName(hazard.file, srcDir)
-    if (name === 'main.ts') continue
+    // Second review: main.ts may read the environment (process) and nothing else on the list.
+    if (name === 'main.ts' && hazard.name === 'process') continue
     const key = `${name}:${hazard.line}`
     if (reportedHazards.has(key)) continue
     reportedHazards.add(key)
@@ -82,7 +83,13 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
     const target = relativeName(edge.to, srcDir)
     let message: string | null = null
 
-    if (from.module !== to.module) {
+    // Second review addition: a re-export would hand the database factory to anyone who may
+    // import the face, so database.ts is never re-exported.
+    if (edge.kind === 'export' && to.role === 'factory') {
+      message = `database.ts may not be re-exported: ${target}`
+    }
+
+    if (message === null && from.module !== to.module) {
       if (!moduleEdges.has(`${from.module} -> ${to.module}`)) {
         message = `import not in modules: ${from.module} -> ${to.module}`
       } else if (to.role === 'factory') {
