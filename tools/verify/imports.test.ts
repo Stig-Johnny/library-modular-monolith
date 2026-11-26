@@ -456,3 +456,29 @@ test('B: a tab in a relative specifier is rejected', () => {
     /specifier may only use/,
   )
 })
+
+test('A: sql-tagged templates are recorded with ? placeholders', () => {
+  const source = [
+    'const a = db.sql`SELECT * FROM books WHERE id = ${1} AND name = ${name}`',
+    'const b = sql`SELECT 1`',
+    'const c = other`SELECT 2`',
+  ].join('\n')
+  assert.deepEqual(scanSource(source, 'f.ts').sqlTemplates, [
+    { line: 1, text: 'SELECT * FROM books WHERE id = ? AND name = ?' },
+    { line: 2, text: 'SELECT 1' },
+  ])
+})
+
+test('A: .exec( and .prepare( calls are recorded', () => {
+  const source = [
+    "d.exec('SELECT 1')",
+    "db.prepare('SELECT 2')",
+    'obj.exec',
+    'f(x.exec(1))',
+  ].join('\n')
+  assert.deepEqual(scanSource(source, 'f.ts').calls, [
+    { line: 1, name: 'exec' },
+    { line: 2, name: 'prepare' },
+    { line: 4, name: 'exec' },
+  ])
+})
