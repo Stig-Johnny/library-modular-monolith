@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { readdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -96,4 +97,18 @@ test('B: each broken fixture reports exactly one violation', () => {
 test('C: a missing src directory returns no violations', () => {
   const srcDir = path.join(fixturesDir, 'g3/does-not-exist/src')
   assert.deepEqual(checkEvents(srcDir, contractsDir), [])
+})
+
+// Review addition: a manifest the scanner cannot read is reported, not thrown.
+test('G3: an unreadable manifest is a violation', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'g3-'))
+  try {
+    mkdirSync(path.join(dir, 'catalogue'))
+    writeFileSync(path.join(dir, 'catalogue', 'module.ts'), "export const manifest = { publishes: { catalogue: ['Caf\u00e9'] }, handles: {} } as const\n")
+    assert.deepEqual(checkEvents(dir, contractsDir), [
+      { gate: 'G3', file: 'catalogue/module.ts', line: 1, message: 'manifest not in the accepted shape' },
+    ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

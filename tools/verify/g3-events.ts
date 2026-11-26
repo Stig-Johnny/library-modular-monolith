@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { loadContracts, requireContract } from './contracts.ts'
 import { sortViolations, type Violation } from './gate.ts'
-import { tokenize, type Token } from './imports.ts'
+import { ImportError, tokenize, type Token } from './imports.ts'
 import { relativeName } from './layout.ts'
 
 type ManifestModule = 'catalogue' | 'lending'
@@ -254,6 +254,11 @@ export function checkEvents(srcDir: string, contractsDir: string): Violation[] {
       const tokens = tokenize(readFileSync(file, 'utf8'), file).tokens
       present.push({ module, file, manifest: parseManifest(tokens) })
     } catch (error) {
+      // Review addition: a file the scanner cannot read is a G3 violation, not a crash of all.ts.
+      if (error instanceof ImportError) {
+        violations.push({ gate: 'G3', file: relative, line: error.line, message: 'manifest not in the accepted shape' })
+        continue
+      }
       if (!(error instanceof ManifestShapeError)) throw error
       violations.push({
         gate: 'G3',
