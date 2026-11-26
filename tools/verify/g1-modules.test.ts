@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { readdirSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -16,6 +24,10 @@ test('A: locate follows the source layout table', () => {
     [
       'commons/bus.ts',
       { module: 'commons', component: null, layer: null, role: 'commons' },
+    ],
+    [
+      'commons/index.ts',
+      { module: 'commons', component: null, layer: null, role: 'face' },
     ],
     [
       'catalogue/index.ts',
@@ -182,6 +194,142 @@ test('C: each broken fixture reports exactly one violation', () => {
         message: 'import not in modules: commons -> catalogue',
       },
     },
+    {
+      name: 'template-import',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/domain/a.ts',
+        line: 1,
+        message: 'import not in modules: catalogue -> lending',
+      },
+    },
+    {
+      name: 'builtin-module',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/domain/a.ts',
+        line: 1,
+        message: 'dynamic loading not allowed: process',
+      },
+    },
+    {
+      name: 'eval-call',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/domain/a.ts',
+        line: 1,
+        message: 'dynamic loading not allowed: eval',
+      },
+    },
+    {
+      name: 'regex-literal',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/domain/a.ts',
+        line: 1,
+        message: 'regex literal not allowed (use new RegExp)',
+      },
+    },
+    {
+      name: 'percent-specifier',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/domain/a.ts',
+        line: 1,
+        message: 'specifier may not contain % or \\: ./%2e%2e/b.ts',
+      },
+    },
+    {
+      name: 'wrong-case',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/domain/a.ts',
+        line: 1,
+        message: 'unresolved import ./book.ts',
+      },
+    },
+    {
+      name: 'non-ts-file',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/domain/a.js',
+        line: 1,
+        message: 'file outside the source layout',
+      },
+    },
+    {
+      name: 'component-past-index',
+      expected: {
+        gate: 'G1',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: 'import past index.ts: lending/patron/domain/patron.ts',
+      },
+    },
+    {
+      name: 'main-past-index',
+      expected: {
+        gate: 'G1',
+        file: 'main.ts',
+        line: 1,
+        message: 'import past index.ts: catalogue/domain/book.ts',
+      },
+    },
+    {
+      name: 'component-imports-root',
+      expected: {
+        gate: 'G1',
+        file: 'lending/patron/application/a.ts',
+        line: 1,
+        message: 'import not in lending-components: patron -> root',
+      },
+    },
+    {
+      name: 'root-imports-catalogue',
+      expected: {
+        gate: 'G1',
+        file: 'lending/index.ts',
+        line: 1,
+        message: 'import not in lending-components: root -> catalogue',
+      },
+    },
+    {
+      name: 'domain-imports-database',
+      expected: {
+        gate: 'G1',
+        file: 'lending/patron/domain/a.ts',
+        line: 1,
+        message:
+          'database.ts may be imported only by its module face (or as a type by infrastructure): lending/database.ts',
+      },
+    },
+    {
+      name: 'commons-past-index',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/domain/a.ts',
+        line: 1,
+        message: 'import past index.ts: commons/bus.ts',
+      },
+    },
+    {
+      name: 'dynamic-import-edge',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/index.ts',
+        line: 1,
+        message: 'import not in modules: catalogue -> lending',
+      },
+    },
+    {
+      name: 'reexport-edge',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/index.ts',
+        line: 1,
+        message: 'import not in modules: catalogue -> lending',
+      },
+    },
   ]
 
   // Review addition: every fixture directory is in the table, and only those.
@@ -203,4 +351,31 @@ test('C: each broken fixture reports exactly one violation', () => {
 test('D: a missing src directory returns no violations', () => {
   const srcDir = path.join(fixturesDir, 'g1/does-not-exist/src')
   assert.deepEqual(checkModules(srcDir, contractsDir), [])
+})
+
+test('E: a symlink under src is outside the source layout', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'g1-symlink-'))
+  try {
+    const srcDir = path.join(root, 'src')
+    mkdirSync(path.join(srcDir, 'catalogue', 'domain'), { recursive: true })
+    writeFileSync(path.join(srcDir, 'catalogue', 'index.ts'), 'export const x = 1\n')
+    writeFileSync(
+      path.join(srcDir, 'catalogue', 'domain', 'real.ts'),
+      'export const x = 1\n',
+    )
+    symlinkSync(
+      path.join(srcDir, 'catalogue', 'domain', 'real.ts'),
+      path.join(srcDir, 'catalogue', 'domain', 'link.ts'),
+    )
+    assert.deepEqual(checkModules(srcDir, contractsDir), [
+      {
+        gate: 'G1',
+        file: 'catalogue/domain/link.ts',
+        line: 1,
+        message: 'file outside the source layout',
+      },
+    ])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

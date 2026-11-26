@@ -10,7 +10,13 @@ export type { Violation } from './gate.ts'
 function isModuleFace(module: string, target: string): boolean {
   if (module === 'catalogue') return target === 'catalogue/index.ts'
   if (module === 'lending') return target === 'lending/index.ts'
+  if (module === 'commons') return target === 'commons/index.ts'
   return false
+}
+
+/** The module face: catalogue/index.ts or lending/index.ts (role root). */
+function mayValueImportDatabase(where: Location): boolean {
+  return where.role === 'face' || where.role === 'root'
 }
 
 /** Check the import graph against the modules and lending-components contracts. */
@@ -26,6 +32,15 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
 
   const violations: Violation[] = []
 
+  for (const entry of graph.others) {
+    violations.push({
+      gate: 'G1',
+      file: relativeName(entry, srcDir),
+      line: 1,
+      message: 'file outside the source layout',
+    })
+  }
+
   for (const file of graph.files) {
     if (locate(file, srcDir) === null) {
       violations.push({
@@ -35,6 +50,25 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
         message: 'file outside the source layout',
       })
     }
+  }
+
+  // At most one hazard violation per file and line: the first hazard in source order.
+  const reportedHazards = new Set<string>()
+  for (const hazard of graph.hazards) {
+    const name = relativeName(hazard.file, srcDir)
+    if (name === 'main.ts') continue
+    const key = `${name}:${hazard.line}`
+    if (reportedHazards.has(key)) continue
+    reportedHazards.add(key)
+    violations.push({
+      gate: 'G1',
+      file: name,
+      line: hazard.line,
+      message:
+        hazard.name === 'regex literal'
+          ? 'regex literal not allowed (use new RegExp)'
+          : `dynamic loading not allowed: ${hazard.name}`,
+    })
   }
 
   for (const edge of graph.edges) {
@@ -52,11 +86,19 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
         message = `import not in modules: ${from.module} -> ${to.module}`
       } else if (to.role === 'factory') {
         message = `database.ts of another module: ${target}`
-      } else if (
-        to.module !== 'commons' &&
-        !isModuleFace(to.module, target)
-      ) {
+      } else if (!isModuleFace(to.module, target)) {
         message = `import past index.ts: ${target}`
+      }
+    }
+
+    // A module's own database.ts: value imports only from its face, type imports only from
+    // that module's infrastructure.
+    if (message === null && from.module === to.module && to.role === 'factory') {
+      const valueFromFace = !edge.typeOnly && mayValueImportDatabase(from)
+      const typeFromInfrastructure =
+        edge.typeOnly && from.role === 'layer' && from.layer === 'infrastructure'
+      if (!valueFromFace && !typeFromInfrastructure) {
+        message = `database.ts may be imported only by its module face (or as a type by infrastructure): ${target}`
       }
     }
 
@@ -64,13 +106,10 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
       message === null &&
       from.module === 'lending' &&
       to.module === 'lending' &&
-      from.component !== to.component
+      from.component !== to.component &&
+      to.role !== 'factory'
     ) {
-      if (to.role === 'factory') {
-        // Any file whose module is lending may import lending/database.ts.
-      } else if (
-        !componentEdges.has(`${from.component} -> ${to.component}`)
-      ) {
+      if (!componentEdges.has(`${from.component} -> ${to.component}`)) {
         message = `import not in lending-components: ${from.component} -> ${to.component}`
       } else if (to.role !== 'face') {
         message = `import past index.ts: ${target}`
@@ -81,7 +120,6 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
       message === null &&
       from.module === 'lending' &&
       from.component !== null &&
-      from.component !== 'root' &&
       (to.module === 'catalogue' || to.module === 'commons')
     ) {
       if (!componentEdges.has(`${from.component} -> ${to.module}`)) {

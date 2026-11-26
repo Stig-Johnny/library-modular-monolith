@@ -70,6 +70,33 @@ test('B: each broken fixture reports exactly one violation', () => {
         message: 'built-in not allowed in main: node:fs',
       },
     },
+    {
+      name: 'infrastructure-imports-web',
+      expected: {
+        gate: 'G2',
+        file: 'lending/patronprofile/infrastructure/a.ts',
+        line: 1,
+        message: 'import not in layers: infrastructure -> web (patronprofile)',
+      },
+    },
+    {
+      name: 'infrastructure-uses-fs',
+      expected: {
+        gate: 'G2',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: 'built-in not allowed in infrastructure: node:fs',
+      },
+    },
+    {
+      name: 'database-reexports-sqlite',
+      expected: {
+        gate: 'G2',
+        file: 'lending/database.ts',
+        line: 1,
+        message: 'database.ts may not re-export node:sqlite',
+      },
+    },
   ]
 
   assert.deepEqual(

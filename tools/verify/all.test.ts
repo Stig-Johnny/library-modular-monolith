@@ -49,6 +49,9 @@ test('D: broken contracts fail before any gate runs', () => {
 
 test('E: the real repository parses its contracts and passes', () => {
   const result = runAll(path.join(repo, 'src'), contractsDir)
-  assert.equal(result.lines[0], 'contracts: 12 parsed')
+  assert.deepEqual(result.lines, [
+    'contracts: 12 parsed',
+    'G1, G2: src/ does not exist yet; nothing to check',
+  ])
   assert.equal(result.exitCode, 0)
 })

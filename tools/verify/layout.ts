@@ -36,6 +36,10 @@ export function locate(file: string, srcDir: string): Location | null {
     return { module: 'main', component: null, layer: null, role: 'main' }
   }
 
+  if (parts[0] === 'commons' && parts.length === 2 && parts[1] === 'index.ts') {
+    return { module: 'commons', component: null, layer: null, role: 'face' }
+  }
+
   if (parts[0] === 'commons' && parts.length >= 2) {
     return { module: 'commons', component: null, layer: null, role: 'commons' }
   }

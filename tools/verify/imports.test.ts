@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -9,6 +17,7 @@ import {
   findCycles,
   resolveImport,
   scanImports,
+  scanSource,
 } from './imports.ts'
 
 const fixtureDir = path.join(import.meta.dirname, 'fixtures/imports')
@@ -97,20 +106,74 @@ test('A: multi-line import reports the line of its import token', () => {
   ])
 })
 
-test('A: comments, strings, templates and properties are skipped', () => {
+test('A: comments, strings and template text are skipped', () => {
   const source = [
     "// import './a.ts'",
     "/* import './b.ts' */",
     'const s = "import \'./c.ts\'"',
-    "const t = `import './d.ts' ${`import './e.ts'`}`",
-    "const u = `${ \"import './f.ts'\" }`",
-    "const v = `${ `nested ${ 'import \"./g.ts\"' }` }`",
+    'const t = `import "./d.ts"`',
+    'const u = `${ "import \'./f.ts\'" }`',
+    'const v = `${ `nested ${ \'import "./g.ts"\' }` }`',
     'const w = `nothing to see here`',
   ].join('\n')
   assert.deepEqual(scanImports(source, 'f.ts'), [])
   assert.deepEqual(scanImports('const d = import.meta.dirname', 'f.ts'), [])
   assert.deepEqual(scanImports('obj.require(x)', 'f.ts'), [])
   assert.deepEqual(scanImports('obj.import(x)', 'f.ts'), [])
+})
+
+test('A: code inside a template expression is scanned', () => {
+  const source = [
+    'const a = `text import "./no.ts"`',
+    "const b = `x ${ await import('./yes.ts') }`",
+    'const c = `${`nested ${ (await import("./nested.ts")).y }`}`',
+  ].join('\n')
+  assert.deepEqual(scanImports(source, 'f.ts'), [
+    { specifier: './yes.ts', line: 2, typeOnly: false, kind: 'dynamic' },
+    { specifier: './nested.ts', line: 3, typeOnly: false, kind: 'dynamic' },
+  ])
+})
+
+test('A: a hashbang first line is skipped', () => {
+  assert.deepEqual(
+    scanImports("#!/usr/bin/env node\nimport { a } from './x.ts'", 'f.ts'),
+    [{ specifier: './x.ts', line: 2, typeOnly: false, kind: 'import' }],
+  )
+})
+
+test('A: scanSource reports each hazard and ignores property access and strings', () => {
+  const source = [
+    'process',
+    'globalThis',
+    'global',
+    "eval('1')",
+    "Function('1')",
+    'getBuiltinModule',
+    'createRequire',
+    'dlopen',
+    'obj.constructor',
+    'const r = /x/',
+    'obj.process',
+    "const s = 'eval'",
+    'globalThis.process',
+  ].join('\n')
+  assert.deepEqual(scanSource(source, 'f.ts').hazards, [
+    { name: 'process', line: 1 },
+    { name: 'globalThis', line: 2 },
+    { name: 'global', line: 3 },
+    { name: 'eval', line: 4 },
+    { name: 'Function', line: 5 },
+    { name: 'getBuiltinModule', line: 6 },
+    { name: 'createRequire', line: 7 },
+    { name: 'dlopen', line: 8 },
+    { name: '.constructor', line: 9 },
+    { name: 'regex literal', line: 10 },
+    { name: 'globalThis', line: 13 },
+  ])
+  assert.deepEqual(scanSource('process.getBuiltinModule', 'f.ts').hazards, [
+    { name: 'process', line: 1 },
+    { name: 'getBuiltinModule', line: 1 },
+  ])
 })
 
 test('A: malformed input fails', () => {
@@ -216,6 +279,37 @@ test('B: resolveImport reports each rejection', () => {
     () => resolveImport(fromFile, 'fs', srcDir),
     'package import not allowed: fs',
   )
+})
+
+test('B: resolveImport rejects % and backslash before anything else', () => {
+  const srcDir = path.join(fixtureDir, 'ok/src')
+  const fromFile = path.join(srcDir, 'a.ts')
+  expectPlainError(
+    () => resolveImport(fromFile, './%2e%2e/b.ts', srcDir),
+    'specifier may not contain % or \\: ./%2e%2e/b.ts',
+  )
+  expectPlainError(
+    () => resolveImport(fromFile, '..\\b.ts', srcDir),
+    'specifier may not contain % or \\: ..\\b.ts',
+  )
+})
+
+test('B: resolveImport refuses a path through a symlink', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'imports-symlink-'))
+  try {
+    const srcDir = path.join(root, 'src')
+    mkdirSync(path.join(srcDir, 'real'), { recursive: true })
+    writeFileSync(path.join(srcDir, 'real', 'target.ts'), 'export const x = 1\n')
+    symlinkSync(path.join(srcDir, 'real'), path.join(srcDir, 'link'))
+    const fromFile = path.join(srcDir, 'a.ts')
+    writeFileSync(fromFile, 'export const x = 1\n')
+    expectPlainError(
+      () => resolveImport(fromFile, './link/target.ts', srcDir),
+      'import through a symlink: ./link/target.ts',
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 function relativeTo(directory: string, file: string): string {

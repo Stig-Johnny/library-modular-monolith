@@ -46,7 +46,15 @@ export function checkLayers(srcDir: string, contractsDir: string): Violation[] {
     let message: string | null = null
 
     if (edge.to.startsWith('node:')) {
-      message = builtinViolation(from, edge.to, edge.typeOnly)
+      if (
+        from.role === 'factory' &&
+        edge.kind === 'export' &&
+        edge.to === 'node:sqlite'
+      ) {
+        message = 'database.ts may not re-export node:sqlite'
+      } else {
+        message = builtinViolation(from, edge.to, edge.typeOnly)
+      }
     } else {
       const to: Location | null = locate(edge.to, srcDir)
       if (

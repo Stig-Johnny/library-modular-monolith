@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 export class ImportError extends Error {
@@ -20,6 +20,8 @@ export type ImportRef = {
   kind: 'import' | 'export' | 'side-effect' | 'dynamic'
 }
 
+export type Hazard = { name: string; line: number }
+
 type Token =
   | { type: 'identifier'; value: string; line: number }
   | { type: 'string'; value: string; line: number }
@@ -36,10 +38,24 @@ const REGEX_AFTER_KEYWORD = new Set([
   'else', 'yield', 'await',
 ])
 
-function tokenize(source: string, file: string): Token[] {
+// Hazards that matter only when they are not a property name.
+const NOT_AFTER_DOT = new Set(['process', 'globalThis', 'global', 'eval', 'Function'])
+// Hazards that matter wherever they appear, including after a dot.
+const ANYWHERE = new Set(['getBuiltinModule', 'createRequire', 'dlopen'])
+
+function tokenize(
+  source: string,
+  file: string,
+): { tokens: Token[]; regexLines: number[] } {
   let index = 0
   let line = 1
   const tokens: Token[] = []
+  const regexLines: number[] = []
+
+  // Skip a hashbang, but only if it is the first line.
+  if (source.startsWith('#!')) {
+    while (index < source.length && source[index] !== '\n') index += 1
+  }
 
   function fail(atLine: number): never {
     throw new ImportError(file, atLine, 'cannot analyse file')
@@ -165,10 +181,42 @@ function tokenize(source: string, file: string): Token[] {
     fail(startLine)
   }
 
-  function skipTemplateExpression(templateStartLine: number): void {
+  /** Read a number token at the current index. */
+  function readNumber(): void {
+    const startLine = line
+    let value = ''
+    while (index < source.length && NUMBER_PART.test(source[index])) {
+      value += source[index]
+      index += 1
+    }
+    tokens.push({ type: 'number', value, line: startLine })
+  }
+
+  /** Read an identifier token at the current index. */
+  function readIdentifier(): void {
+    const startLine = line
+    let value = ''
+    while (index < source.length && IDENTIFIER_PART.test(source[index])) {
+      value += source[index]
+      index += 1
+    }
+    tokens.push({ type: 'identifier', value, line: startLine })
+  }
+
+  /** Tokenize the code inside `${ ... }` of a template literal. */
+  function scanTemplateExpression(templateStartLine: number): void {
     let depth = 1
     while (index < source.length) {
       const c = source[index]
+      if (c === '\n') {
+        line += 1
+        index += 1
+        continue
+      }
+      if (c === ' ' || c === '\t' || c === '\r' || c === '\f' || c === '\v') {
+        index += 1
+        continue
+      }
       if (c === '/' && source[index + 1] === '/') {
         skipLineComment()
         continue
@@ -178,14 +226,27 @@ function tokenize(source: string, file: string): Token[] {
         continue
       }
       if (c === "'" || c === '"') {
-        readString(c, line)
+        tokens.push(readString(c, line))
         continue
       }
       if (c === '`') {
         skipTemplate(line)
         continue
       }
+      if (c === '/' && regexAllowed()) {
+        skipRegex(line)
+        continue
+      }
+      if (DIGIT.test(c)) {
+        readNumber()
+        continue
+      }
+      if (IDENTIFIER_START.test(c)) {
+        readIdentifier()
+        continue
+      }
       if (c === '{') {
+        tokens.push({ type: 'punctuation', value: '{', line })
         depth += 1
         index += 1
         continue
@@ -194,9 +255,11 @@ function tokenize(source: string, file: string): Token[] {
         depth -= 1
         index += 1
         if (depth === 0) return
+        tokens.push({ type: 'punctuation', value: '}', line })
         continue
       }
-      bump()
+      tokens.push({ type: 'punctuation', value: c, line })
+      index += 1
     }
     fail(templateStartLine)
   }
@@ -212,6 +275,7 @@ function tokenize(source: string, file: string): Token[] {
 
   /** Review addition: skip a regular expression literal so quotes and backticks inside it are not strings. */
   function skipRegex(startLine: number): void {
+    regexLines.push(startLine)
     index += 1
     let inClass = false
     while (index < source.length) {
@@ -260,7 +324,7 @@ function tokenize(source: string, file: string): Token[] {
       }
       if (c === '$' && source[index + 1] === '{') {
         index += 2
-        skipTemplateExpression(startLine)
+        scanTemplateExpression(startLine)
         continue
       }
       bump()
@@ -300,30 +364,18 @@ function tokenize(source: string, file: string): Token[] {
       continue
     }
     if (DIGIT.test(c)) {
-      const startLine = line
-      let value = ''
-      while (index < source.length && NUMBER_PART.test(source[index])) {
-        value += source[index]
-        index += 1
-      }
-      tokens.push({ type: 'number', value, line: startLine })
+      readNumber()
       continue
     }
     if (IDENTIFIER_START.test(c)) {
-      const startLine = line
-      let value = ''
-      while (index < source.length && IDENTIFIER_PART.test(source[index])) {
-        value += source[index]
-        index += 1
-      }
-      tokens.push({ type: 'identifier', value, line: startLine })
+      readIdentifier()
       continue
     }
     tokens.push({ type: 'punctuation', value: c, line })
     index += 1
   }
 
-  return tokens
+  return { tokens, regexLines }
 }
 
 function isPunctuation(token: Token | undefined, value: string): boolean {
@@ -457,9 +509,8 @@ function matchExport(
   }
 }
 
-/** Scan one source file for import and re-export references. */
-export function scanImports(source: string, file: string): ImportRef[] {
-  const tokens = tokenize(source, file)
+/** Scan one token stream for import and re-export references. */
+function scanRefs(tokens: Token[], file: string): ImportRef[] {
   const refs: ImportRef[] = []
 
   for (let index = 0; index < tokens.length; index += 1) {
@@ -541,6 +592,40 @@ export function scanImports(source: string, file: string): ImportRef[] {
   return refs
 }
 
+function findHazards(tokens: Token[], regexLines: number[]): Hazard[] {
+  const hazards: Hazard[] = []
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]
+    if (token.type !== 'identifier') continue
+    const afterDot = isPunctuation(tokens[index - 1], '.')
+    if (afterDot && token.value === 'constructor') {
+      hazards.push({ name: '.constructor', line: token.line })
+    }
+    if (ANYWHERE.has(token.value) || (!afterDot && NOT_AFTER_DOT.has(token.value))) {
+      hazards.push({ name: token.value, line: token.line })
+    }
+  }
+  for (const line of regexLines) hazards.push({ name: 'regex literal', line })
+  hazards.sort((left, right) => left.line - right.line)
+  return hazards
+}
+
+/** Scan one source file for imports, re-exports and dynamic-loading hazards. */
+export function scanSource(
+  source: string,
+  file: string,
+): { refs: ImportRef[]; hazards: Hazard[] } {
+  const { tokens, regexLines } = tokenize(source, file)
+  const refs = scanRefs(tokens, file)
+  const hazards = findHazards(tokens, regexLines)
+  return { refs, hazards }
+}
+
+/** Scan one source file for import and re-export references. */
+export function scanImports(source: string, file: string): ImportRef[] {
+  return scanSource(source, file).refs
+}
+
 export type Resolved =
   | { kind: 'file'; path: string }
   | { kind: 'builtin'; name: string }
@@ -551,6 +636,10 @@ export function resolveImport(
   specifier: string,
   srcDir: string,
 ): Resolved {
+  if (specifier.includes('%') || specifier.includes('\\')) {
+    throw new Error(`specifier may not contain % or \\: ${specifier}`)
+  }
+
   if (specifier.startsWith('node:')) {
     return { kind: 'builtin', name: specifier.slice('node:'.length) }
   }
@@ -565,12 +654,39 @@ export function resolveImport(
     if (relative.startsWith('..') || path.isAbsolute(relative)) {
       throw new Error(`import leaves src: ${specifier}`)
     }
+    let target
     try {
-      if (!statSync(resolved).isFile()) {
-        throw new Error(`unresolved import ${specifier}`)
-      }
+      target = statSync(resolved)
     } catch {
       throw new Error(`unresolved import ${specifier}`)
+    }
+    if (!target.isFile()) {
+      throw new Error(`unresolved import ${specifier}`)
+    }
+
+    // Walk from src/ to the target: every segment must exist with exactly this spelling and no
+    // segment may be a symlink, so the URL a runtime resolves and the path this gate reads agree.
+    let current = root
+    for (const segment of relative.split(path.sep).filter((part) => part !== '')) {
+      let entries: string[]
+      try {
+        entries = readdirSync(current)
+      } catch {
+        throw new Error(`unresolved import ${specifier}`)
+      }
+      if (!entries.includes(segment)) {
+        throw new Error(`unresolved import ${specifier}`)
+      }
+      current = path.join(current, segment)
+      let stats
+      try {
+        stats = lstatSync(current)
+      } catch {
+        throw new Error(`unresolved import ${specifier}`)
+      }
+      if (stats.isSymbolicLink()) {
+        throw new Error(`import through a symlink: ${specifier}`)
+      }
     }
     return { kind: 'file', path: resolved }
   }
@@ -583,22 +699,50 @@ export type ImportEdge = {
   to: string
   line: number
   typeOnly: boolean
+  kind: ImportRef['kind']
 }
 
-export type ImportGraph = { files: string[]; edges: ImportEdge[] }
+export type ImportHazard = { file: string; line: number; name: string }
 
-/** Build the import graph for every .ts file under srcDir. */
+export type ImportGraph = {
+  files: string[]
+  edges: ImportEdge[]
+  others: string[]
+  hazards: ImportHazard[]
+}
+
+/** Build the import graph for every .ts file under srcDir, plus everything else. */
 export function buildImportGraph(srcDir: string): ImportGraph {
   const root = path.resolve(srcDir)
-  const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
-    .filter((entry) => entry.endsWith('.ts'))
-    .sort()
-    .map((entry) => path.resolve(root, entry))
+  const dirents = readdirSync(root, { withFileTypes: true, recursive: true })
+  const files: string[] = []
+  const others: string[] = []
+
+  for (const entry of dirents) {
+    const parent = entry.parentPath ?? (entry as { path?: string }).path ?? root
+    const absolute = path.resolve(parent, entry.name)
+    if (entry.isDirectory()) {
+      if (entry.name.endsWith('.ts')) others.push(absolute)
+      continue
+    }
+    if (entry.isFile() && entry.name.endsWith('.ts')) {
+      files.push(absolute)
+    } else {
+      others.push(absolute)
+    }
+  }
+  files.sort()
+  others.sort()
 
   const edges: ImportEdge[] = []
+  const hazards: ImportHazard[] = []
   for (const file of files) {
     const source = readFileSync(file, 'utf8')
-    for (const ref of scanImports(source, file)) {
+    const scanned = scanSource(source, file)
+    for (const hazard of scanned.hazards) {
+      hazards.push({ file, line: hazard.line, name: hazard.name })
+    }
+    for (const ref of scanned.refs) {
       let resolved: Resolved
       try {
         resolved = resolveImport(file, ref.specifier, root)
@@ -611,11 +755,12 @@ export function buildImportGraph(srcDir: string): ImportGraph {
         to: resolved.kind === 'file' ? resolved.path : `node:${resolved.name}`,
         line: ref.line,
         typeOnly: ref.typeOnly,
+        kind: ref.kind,
       })
     }
   }
 
-  return { files, edges }
+  return { files, edges, others, hazards }
 }
 
 /** Return one entry per value-import cycle in the graph. */

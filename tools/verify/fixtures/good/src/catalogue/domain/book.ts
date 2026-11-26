@@ -1,2 +1,2 @@
-import '../../commons/bus.ts'
+import '../../commons/index.ts'
 export const x = 1
