@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict'
+import { readdirSync } from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+
+import { checkLayers } from './g2-layers.ts'
+import type { Violation } from './g1-modules.ts'
+
+const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')
+const fixturesDir = path.join(import.meta.dirname, 'fixtures')
+const goodSrc = path.join(fixturesDir, 'good/src')
+
+test('A: the good project has no G2 violations', () => {
+  assert.deepEqual(checkLayers(goodSrc, contractsDir), [])
+})
+
+test('B: each broken fixture reports exactly one violation', () => {
+  const cases: Array<{ name: string; expected: Violation }> = [
+    {
+      name: 'domain-imports-application',
+      expected: {
+        gate: 'G2',
+        file: 'catalogue/domain/a.ts',
+        line: 1,
+        message: 'import not in layers: domain -> application (catalogue)',
+      },
+    },
+    {
+      name: 'domain-uses-fs',
+      expected: {
+        gate: 'G2',
+        file: 'catalogue/domain/a.ts',
+        line: 1,
+        message: 'built-in not allowed in domain: node:fs',
+      },
+    },
+    {
+      name: 'infrastructure-value-sqlite',
+      expected: {
+        gate: 'G2',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: 'node:sqlite only as import type in infrastructure',
+      },
+    },
+    {
+      name: 'application-uses-http',
+      expected: {
+        gate: 'G2',
+        file: 'lending/patronprofile/application/a.ts',
+        line: 1,
+        message: 'built-in not allowed in application: node:http',
+      },
+    },
+    {
+      name: 'layer-imports-own-face',
+      expected: {
+        gate: 'G2',
+        file: 'lending/patron/domain/a.ts',
+        line: 1,
+        message: 'layer imports its own index.ts: lending/patron/index.ts',
+      },
+    },
+    {
+      name: 'main-uses-builtin',
+      expected: {
+        gate: 'G2',
+        file: 'main.ts',
+        line: 1,
+        message: 'built-in not allowed in main: node:fs',
+      },
+    },
+  ]
+
+  assert.deepEqual(
+    readdirSync(path.join(fixturesDir, 'g2')).sort(),
+    cases.map((fixture) => fixture.name).sort(),
+  )
+
+  for (const fixture of cases) {
+    const srcDir = path.join(fixturesDir, 'g2', fixture.name, 'src')
+    assert.deepEqual(
+      checkLayers(srcDir, contractsDir),
+      [fixture.expected],
+      fixture.name,
+    )
+  }
+})
+
+test('C: a missing src directory returns no violations', () => {
+  const srcDir = path.join(fixturesDir, 'g2/does-not-exist/src')
+  assert.deepEqual(checkLayers(srcDir, contractsDir), [])
+})

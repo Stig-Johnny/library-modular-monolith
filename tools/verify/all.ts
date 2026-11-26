@@ -1,0 +1,51 @@
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+
+import { loadContracts } from './contracts.ts'
+import { checkModules } from './g1-modules.ts'
+import { checkLayers } from './g2-layers.ts'
+
+/** Run every gate that exists and format one report line per result. */
+export function runAll(
+  srcDir: string,
+  contractsDir: string,
+): { lines: string[]; exitCode: number } {
+  let contractCount: number
+  try {
+    contractCount = loadContracts(contractsDir).length
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    return { lines: [`contracts: ${message}`], exitCode: 1 }
+  }
+
+  const lines = [`contracts: ${contractCount} parsed`]
+
+  if (!existsSync(srcDir)) {
+    lines.push('G1, G2: src/ does not exist yet; nothing to check')
+    return { lines, exitCode: 0 }
+  }
+
+  const g1 = checkModules(srcDir, contractsDir)
+  const g2 = checkLayers(srcDir, contractsDir)
+
+  for (const violation of [...g1, ...g2]) {
+    lines.push(
+      `${violation.gate} src/${violation.file}:${violation.line}: ${violation.message}`,
+    )
+  }
+
+  lines.push(`G1: ${g1.length} violation(s); G2: ${g2.length} violation(s)`)
+  return { lines, exitCode: g1.length + g2.length > 0 ? 1 : 0 }
+}
+
+if (import.meta.main) {
+  const repo = path.resolve(import.meta.dirname, '../..')
+  const result = runAll(
+    path.join(repo, 'src'),
+    path.join(repo, 'docs/architecture'),
+  )
+  for (const line of result.lines) {
+    console.log(line)
+  }
+  process.exitCode = result.exitCode
+}
