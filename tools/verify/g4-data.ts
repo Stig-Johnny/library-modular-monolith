@@ -9,7 +9,9 @@ type SqlToken = {
   value: string
 }
 
-type Analysis = { reason: string } | { tables: string[]; cteNames: Set<string> }
+type Analysis =
+  | { reason: string }
+  | { tables: string[]; cteNames: Set<string>; tokens: SqlToken[] }
 
 const SQL_WORD_START = /[A-Za-z_]/
 const SQL_WORD_PART = /[A-Za-z0-9_$]/
@@ -38,10 +40,12 @@ function tokenizeSql(text: string): { tokens: SqlToken[] } | { reason: string } 
     if (c === '"' || c === '`' || c === '[') return { reason: 'quoted identifier' }
     if (c === "'") {
       index += 1
+      let value = ''
       let closed = false
       while (index < text.length) {
         if (text[index] === "'") {
           if (text[index + 1] === "'") {
+            value += "'"
             index += 2
             continue
           }
@@ -49,10 +53,12 @@ function tokenizeSql(text: string): { tokens: SqlToken[] } | { reason: string } 
           closed = true
           break
         }
+        value += text[index]
         index += 1
       }
       if (!closed) return { reason: 'statement' }
-      tokens.push({ kind: 'string', value: '' })
+      // G4's backstop reads a quoted table name, so keep the literal's text.
+      tokens.push({ kind: 'string', value })
       continue
     }
     if (c === '?') {
@@ -146,6 +152,9 @@ const CREATE_WORDS = (tokens: SqlToken[]): string[] =>
 
 /** Analyse one SQL statement. Returns the tables it names or the reason it cannot be analysed. */
 function analyseSql(text: string): Analysis {
+  // Template text is raw: a backslash would change the SQL at runtime, so it cannot be analysed.
+  if (text.includes('\\')) return { reason: 'backslash' }
+
   const tokenized = tokenizeSql(text)
   if ('reason' in tokenized) return tokenized
   const tokens = tokenized.tokens
@@ -156,6 +165,7 @@ function analyseSql(text: string): Analysis {
     if (word === 'attach' || word === 'detach' || word === 'pragma') {
       return { reason: word.toUpperCase() }
     }
+    if (word === 'load_extension') return { reason: 'load_extension' }
   }
 
   const words = CREATE_WORDS(tokens)
@@ -259,7 +269,7 @@ function analyseSql(text: string): Analysis {
   }
 
   if (dynamic) return { reason: 'dynamic identifier' }
-  return { tables, cteNames }
+  return { tables, cteNames, tokens }
 }
 
 const COMPONENT_MODULE: Array<[string, string]> = [
@@ -277,6 +287,109 @@ function ownerOf(file: string, srcDir: string): string | null {
   if (where.role === 'layer' || where.role === 'face') return where.component
   if (where.role === 'factory') return where.module
   return null
+}
+
+/** The tables one owner may name; a factory also creates every table of its components. */
+function ownTablesFor(
+  owner: string,
+  isFactory: boolean,
+  owned: Map<string, Set<string>>,
+): Set<string> {
+  const own = new Set(owned.get(owner) ?? [])
+  if (isFactory) {
+    for (const [component, module] of COMPONENT_MODULE) {
+      if (module === owner) for (const table of owned.get(component) ?? []) own.add(table)
+    }
+  }
+  return own
+}
+
+/** Analyse one template or factory call argument for its owner, appending every violation. */
+function checkStatement(
+  text: string,
+  owner: string,
+  file: string,
+  line: number,
+  isFactory: boolean,
+  owned: Map<string, Set<string>>,
+  tableOwner: Map<string, string>,
+  violations: Violation[],
+): void {
+  const analysis = analyseSql(text)
+  if ('reason' in analysis) {
+    violations.push({
+      gate: 'G4',
+      file,
+      line,
+      message: `SQL G4 cannot analyse (${analysis.reason})`,
+    })
+    return
+  }
+
+  for (const name of analysis.cteNames) {
+    if (tableOwner.has(name)) {
+      violations.push({
+        gate: 'G4',
+        file,
+        line,
+        message: `CTE may not shadow a table: ${name}`,
+      })
+    }
+  }
+
+  const ownTables = ownTablesFor(owner, isFactory, owned)
+  const reported = new Set<string>()
+
+  const report = (name: string): void => {
+    const other = tableOwner.get(name)
+    if (other !== undefined && other !== owner) {
+      violations.push({
+        gate: 'G4',
+        file,
+        line,
+        message: `table of another owner: ${name} (owned by ${other})`,
+      })
+    } else {
+      violations.push({
+        gate: 'G4',
+        file,
+        line,
+        message: `table not in data: ${name}`,
+      })
+    }
+  }
+
+  for (const table of analysis.tables) {
+    const name = table.toLowerCase()
+    if (reported.has(name)) continue
+    if (analysis.cteNames.has(name)) continue
+    if (ownTables.has(name)) continue
+    report(name)
+    reported.add(name)
+  }
+
+  // Backstop for positions the extractor does not read: any word or quoted string that names a
+  // table in data, or any sqlite_ name, must belong to the same owner.
+  for (const token of analysis.tokens) {
+    if (token.kind !== 'word' && token.kind !== 'string') continue
+    const name = token.value.toLowerCase()
+    if (reported.has(name)) continue
+    if (name.startsWith('sqlite_')) {
+      if (ownTables.has(name)) continue
+      violations.push({
+        gate: 'G4',
+        file,
+        line,
+        message: `table not in data: ${name}`,
+      })
+      reported.add(name)
+      continue
+    }
+    if (!tableOwner.has(name)) continue
+    if (ownTables.has(name)) continue
+    report(name)
+    reported.add(name)
+  }
 }
 
 /** Check tagged SQL templates and database calls against the data contract. */
@@ -309,12 +422,37 @@ export function checkData(srcDir: string, contractsDir: string): Violation[] {
 
   const violations: Violation[] = []
 
-  for (const call of graph.calls) {
-    const where = locate(call.file, srcDir)
-    if (where !== null && where.role === 'factory') continue
+  for (const misuse of graph.sqlMisuses) {
     violations.push({
       gate: 'G4',
-      file: relativeName(call.file, srcDir),
+      file: relativeName(misuse.file, srcDir),
+      line: misuse.line,
+      message: 'sql tag must be written db.sql`...` (no type arguments, alias or brackets)',
+    })
+  }
+
+  for (const call of graph.calls) {
+    const file = relativeName(call.file, srcDir)
+    const where = locate(call.file, srcDir)
+    if (where !== null && where.role === 'factory') {
+      if (call.arg === null) {
+        violations.push({
+          gate: 'G4',
+          file,
+          line: call.line,
+          message: `.${call.name} argument must be a string literal`,
+        })
+      } else {
+        const owner = ownerOf(call.file, srcDir)
+        if (owner !== null) {
+          checkStatement(call.arg, owner, file, call.line, true, owned, tableOwner, violations)
+        }
+      }
+      continue
+    }
+    violations.push({
+      gate: 'G4',
+      file,
       line: call.line,
       message: `.${call.name}( outside the database factory`,
     })
@@ -333,45 +471,8 @@ export function checkData(srcDir: string, contractsDir: string): Violation[] {
       continue
     }
 
-    const analysis = analyseSql(template.text)
-    if ('reason' in analysis) {
-      violations.push({
-        gate: 'G4',
-        file,
-        line: template.line,
-        message: `SQL G4 cannot analyse (${analysis.reason})`,
-      })
-      continue
-    }
-
-    // Review fix: a module's factory creates every table of the module, its components' included.
-    const ownTables = new Set(owned.get(owner) ?? [])
-    if (locate(template.file, srcDir)?.role === 'factory') {
-      for (const [component, module] of COMPONENT_MODULE) {
-        if (module === owner) for (const table of owned.get(component) ?? []) ownTables.add(table)
-      }
-    }
-    for (const table of analysis.tables) {
-      const name = table.toLowerCase()
-      if (analysis.cteNames.has(name)) continue
-      if (ownTables.has(name)) continue
-      const other = tableOwner.get(name)
-      if (other !== undefined && other !== owner) {
-        violations.push({
-          gate: 'G4',
-          file,
-          line: template.line,
-          message: `table of another owner: ${name} (owned by ${other})`,
-        })
-      } else {
-        violations.push({
-          gate: 'G4',
-          file,
-          line: template.line,
-          message: `table not in data: ${name}`,
-        })
-      }
-    }
+    const isFactory = locate(template.file, srcDir)?.role === 'factory'
+    checkStatement(template.text, owner, file, template.line, isFactory, owned, tableOwner, violations)
   }
 
   return sortViolations(violations)

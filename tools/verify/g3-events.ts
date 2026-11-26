@@ -161,8 +161,21 @@ function compareSection(
   violations: Violation[],
 ): void {
   const manifestEvents = new Map<string, Map<string, number>>()
+  const seenComponents = new Set<string>()
 
   for (const entry of entries) {
+    // JavaScript would keep only the last value, so a repeated key is not the accepted shape.
+    if (seenComponents.has(entry.component)) {
+      violations.push({
+        gate: 'G3',
+        file,
+        line: entry.line,
+        message: `component listed twice: ${section} ${entry.component}`,
+      })
+      continue
+    }
+    seenComponents.add(entry.component)
+
     // R3: an unknown component's entries are not compared with the contract.
     if (!allowed.has(entry.component)) {
       violations.push({
@@ -245,13 +258,35 @@ export function checkEvents(srcDir: string, contractsDir: string): Violation[] {
 
   for (const module of MODULES) {
     const file = path.join(srcDir, module, 'module.ts')
-    if (!existsSync(file)) continue
+    if (!existsSync(file)) {
+      const indexFile = path.join(srcDir, module, 'index.ts')
+      if (existsSync(indexFile)) {
+        violations.push({
+          gate: 'G3',
+          file: relativeName(indexFile, srcDir),
+          line: 1,
+          message: `module.ts missing for ${module}`,
+        })
+      }
+      continue
+    }
 
     for (const component of MODULE_COMPONENTS[module]) checkedComponents.add(component)
     const relative = relativeName(file, srcDir)
 
     try {
-      const tokens = tokenize(readFileSync(file, 'utf8'), file).tokens
+      const source = readFileSync(file, 'utf8')
+      const backtick = source.indexOf('`')
+      if (backtick !== -1) {
+        violations.push({
+          gate: 'G3',
+          file: relative,
+          line: source.slice(0, backtick).split('\n').length,
+          message: 'manifest not in the accepted shape',
+        })
+        continue
+      }
+      const tokens = tokenize(source, file).tokens
       present.push({ module, file, manifest: parseManifest(tokens) })
     } catch (error) {
       // Review addition: a file the scanner cannot read is a G3 violation, not a crash of all.ts.

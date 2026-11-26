@@ -81,6 +81,34 @@ test('B: each broken fixture reports exactly one violation', () => {
         message: 'manifest misses handler: BookReturned -> dailysheet',
       },
     },
+    // Review additions: a template anywhere, a repeated component, and a missing manifest.
+    {
+      name: 'template-event',
+      expected: {
+        gate: 'G3',
+        file: 'catalogue/module.ts',
+        line: 2,
+        message: 'manifest not in the accepted shape',
+      },
+    },
+    {
+      name: 'duplicate-component',
+      expected: {
+        gate: 'G3',
+        file: 'lending/module.ts',
+        line: 36,
+        message: 'component listed twice: handles book',
+      },
+    },
+    {
+      name: 'missing-manifest',
+      expected: {
+        gate: 'G3',
+        file: 'catalogue/index.ts',
+        line: 1,
+        message: 'module.ts missing for catalogue',
+      },
+    },
   ]
 
   assert.deepEqual(

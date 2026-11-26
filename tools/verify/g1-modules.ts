@@ -97,9 +97,17 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
     const target = relativeName(edge.to, srcDir)
     let message: string | null = null
 
-    // A manifest may be imported only by its own module's face or by main.ts. An allowed import
-    // is fully allowed: no past-index, lending-components or other rule applies to that edge.
+    // A manifest may be imported only by its own module's face or by main.ts, and never re-exported.
     if (to.role === 'manifest') {
+      if (edge.kind === 'export') {
+        violations.push({
+          gate: 'G1',
+          file: relativeName(edge.from, srcDir),
+          line: edge.line,
+          message: `module.ts may not be re-exported: ${target}`,
+        })
+        continue
+      }
       const byMain = from.module === 'main'
       const byOwnFace =
         from.module === to.module && isModuleFace(to.module, relativeName(edge.from, srcDir))

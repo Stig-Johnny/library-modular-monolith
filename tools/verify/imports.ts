@@ -24,7 +24,9 @@ export type Hazard = { name: string; line: number }
 
 export type SqlTemplate = { line: number; text: string }
 
-export type Call = { line: number; name: 'exec' | 'prepare' }
+export type SqlMisuse = { line: number }
+
+export type Call = { line: number; name: 'exec' | 'prepare'; arg: string | null }
 
 export type Token =
   | { type: 'identifier'; value: string; line: number }
@@ -57,12 +59,18 @@ const ANYWHERE = new Set(['getBuiltinModule', 'createRequire', 'dlopen'])
 export function tokenize(
   source: string,
   file: string,
-): { tokens: Token[]; regexLines: number[]; sqlTemplates: SqlTemplate[] } {
+): {
+  tokens: Token[]
+  regexLines: number[]
+  sqlTemplates: SqlTemplate[]
+  sqlMisuses: SqlMisuse[]
+} {
   let index = 0
   let line = 1
   const tokens: Token[] = []
   const regexLines: number[] = []
   const sqlTemplates: SqlTemplate[] = []
+  const sqlMisuses: SqlMisuse[] = []
 
   const disallowed = DISALLOWED_CHARACTER.exec(source)
   if (disallowed !== null) {
@@ -238,6 +246,11 @@ export function tokenize(
       index += 1
     }
     tokens.push({ type: 'identifier', value, line: startLine })
+    // G4: the only accepted sql tag is `.sql` directly followed by a backtick. Record every other
+    // property named sql (a type argument, an alias, a bracket string, or a call).
+    if (value === 'sql' && isPunctuation(tokens[tokens.length - 2], '.') && source[index] !== '`') {
+      sqlMisuses.push({ line: startLine })
+    }
   }
 
   /** Tokenize the code inside `${ ... }` of a template literal. */
@@ -432,7 +445,16 @@ export function tokenize(
     index += 1
   }
 
-  return { tokens, regexLines, sqlTemplates }
+  // G4: a bracket string is the same property as a dot access, so 'sql', 'exec' and 'prepare'
+  // string tokens are recorded wherever they appear.
+  for (const token of tokens) {
+    if (token.type === 'string' && token.value === 'sql') {
+      sqlMisuses.push({ line: token.line })
+    }
+  }
+  sqlMisuses.sort((left, right) => left.line - right.line)
+
+  return { tokens, regexLines, sqlTemplates, sqlMisuses }
 }
 
 function isPunctuation(token: Token | undefined, value: string): boolean {
@@ -705,12 +727,24 @@ function findHazards(tokens: Token[], regexLines: number[]): Hazard[] {
 function findCalls(tokens: Token[]): Call[] {
   const calls: Call[] = []
   for (let index = 0; index < tokens.length; index += 1) {
-    if (!isPunctuation(tokens[index], '.')) continue
+    const token = tokens[index]
+    // A bracket string reaches the same member as a dot access, so 'exec' and 'prepare' count.
+    if (token.type === 'string') {
+      if (token.value === 'exec' || token.value === 'prepare') {
+        calls.push({ line: token.line, name: token.value, arg: null })
+      }
+      continue
+    }
+    if (!isPunctuation(token, '.')) continue
     const name = tokens[index + 1]
     if (name === undefined || name.type !== 'identifier') continue
     if (name.value !== 'exec' && name.value !== 'prepare') continue
-    if (!isPunctuation(tokens[index + 2], '(')) continue
-    calls.push({ line: name.line, name: name.value })
+    // Record the access whatever follows (`.exec?.()`, `.exec.call()`), and the string argument
+    // only for the direct `.exec('...')` / `.prepare('...')` form.
+    const arg = isPunctuation(tokens[index + 2], '(') && isString(tokens[index + 3])
+      ? tokens[index + 3].value
+      : null
+    calls.push({ line: name.line, name: name.value, arg })
   }
   return calls
 }
@@ -719,12 +753,18 @@ function findCalls(tokens: Token[]): Call[] {
 export function scanSource(
   source: string,
   file: string,
-): { refs: ImportRef[]; hazards: Hazard[]; sqlTemplates: SqlTemplate[]; calls: Call[] } {
-  const { tokens, regexLines, sqlTemplates } = tokenize(source, file)
+): {
+  refs: ImportRef[]
+  hazards: Hazard[]
+  sqlTemplates: SqlTemplate[]
+  sqlMisuses: SqlMisuse[]
+  calls: Call[]
+} {
+  const { tokens, regexLines, sqlTemplates, sqlMisuses } = tokenize(source, file)
   const refs = scanRefs(tokens, file)
   const hazards = findHazards(tokens, regexLines)
   const calls = findCalls(tokens)
-  return { refs, hazards, sqlTemplates, calls }
+  return { refs, hazards, sqlTemplates, sqlMisuses, calls }
 }
 
 /** Scan one source file for import and re-export references. */
@@ -815,7 +855,14 @@ export type ImportHazard = { file: string; line: number; name: string }
 
 export type ImportSqlTemplate = { file: string; line: number; text: string }
 
-export type ImportCall = { file: string; line: number; name: 'exec' | 'prepare' }
+export type ImportSqlMisuse = { file: string; line: number }
+
+export type ImportCall = {
+  file: string
+  line: number
+  name: 'exec' | 'prepare'
+  arg: string | null
+}
 
 export type ImportGraph = {
   files: string[]
@@ -823,6 +870,7 @@ export type ImportGraph = {
   others: string[]
   hazards: ImportHazard[]
   sqlTemplates: ImportSqlTemplate[]
+  sqlMisuses: ImportSqlMisuse[]
   calls: ImportCall[]
 }
 
@@ -852,6 +900,7 @@ export function buildImportGraph(srcDir: string): ImportGraph {
   const edges: ImportEdge[] = []
   const hazards: ImportHazard[] = []
   const sqlTemplates: ImportSqlTemplate[] = []
+  const sqlMisuses: ImportSqlMisuse[] = []
   const calls: ImportCall[] = []
   for (const file of files) {
     const source = readFileSync(file, 'utf8')
@@ -862,8 +911,11 @@ export function buildImportGraph(srcDir: string): ImportGraph {
     for (const template of scanned.sqlTemplates) {
       sqlTemplates.push({ file, line: template.line, text: template.text })
     }
+    for (const misuse of scanned.sqlMisuses) {
+      sqlMisuses.push({ file, line: misuse.line })
+    }
     for (const call of scanned.calls) {
-      calls.push({ file, line: call.line, name: call.name })
+      calls.push({ file, line: call.line, name: call.name, arg: call.arg })
     }
     for (const ref of scanned.refs) {
       let resolved: Resolved
@@ -883,7 +935,7 @@ export function buildImportGraph(srcDir: string): ImportGraph {
     }
   }
 
-  return { files, edges, others, hazards, sqlTemplates, calls }
+  return { files, edges, others, hazards, sqlTemplates, sqlMisuses, calls }
 }
 
 /** Return one entry per value-import cycle in the graph. */

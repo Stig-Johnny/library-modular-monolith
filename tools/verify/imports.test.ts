@@ -469,16 +469,37 @@ test('A: sql-tagged templates are recorded with ? placeholders', () => {
   ])
 })
 
-test('A: .exec( and .prepare( calls are recorded', () => {
+test('A: .exec, .prepare and their bracket strings are recorded', () => {
   const source = [
     "d.exec('SELECT 1')",
     "db.prepare('SELECT 2')",
     'obj.exec',
     'f(x.exec(1))',
+    "d.exec?.('SELECT 3')",
+    "d['prepare']('SELECT 4')",
   ].join('\n')
   assert.deepEqual(scanSource(source, 'f.ts').calls, [
-    { line: 1, name: 'exec' },
-    { line: 2, name: 'prepare' },
-    { line: 4, name: 'exec' },
+    { line: 1, name: 'exec', arg: 'SELECT 1' },
+    { line: 2, name: 'prepare', arg: 'SELECT 2' },
+    { line: 3, name: 'exec', arg: null },
+    { line: 4, name: 'exec', arg: null },
+    { line: 5, name: 'exec', arg: null },
+    { line: 6, name: 'prepare', arg: null },
+  ])
+})
+
+// Review addition: only `.sql` directly followed by a backtick is the accepted tag.
+test('A: a non-tagged sql access or sql string is recorded as a misuse', () => {
+  const source = [
+    'const a = db.sql`SELECT 1`',
+    'const b = db.sql<{ id: number }>`SELECT 2`',
+    'const c = db.sql',
+    "const d = db['sql']",
+    'const e = sql`SELECT 3`',
+  ].join('\n')
+  assert.deepEqual(scanSource(source, 'f.ts').sqlMisuses, [
+    { line: 2 },
+    { line: 3 },
+    { line: 4 },
   ])
 })

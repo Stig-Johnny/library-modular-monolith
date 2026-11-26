@@ -134,6 +134,124 @@ test('B: each broken fixture reports exactly one violation', () => {
         message: 'table not in data: loans',
       },
     },
+    // Review additions: the tag shape, factory calls, CTE shadowing, and the SQL backstop.
+    {
+      name: 'typed-tag',
+      expected: {
+        gate: 'G4',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: 'sql tag must be written db.sql`...` (no type arguments, alias or brackets)',
+      },
+    },
+    {
+      name: 'alias-tag',
+      expected: {
+        gate: 'G4',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: 'sql tag must be written db.sql`...` (no type arguments, alias or brackets)',
+      },
+    },
+    {
+      name: 'quoted-table',
+      expected: {
+        gate: 'G4',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: 'table of another owner: patrons (owned by patron)',
+      },
+    },
+    {
+      name: 'join-comma',
+      expected: {
+        gate: 'G4',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: 'table of another owner: patrons (owned by patron)',
+      },
+    },
+    {
+      name: 'in-table',
+      expected: {
+        gate: 'G4',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: 'table of another owner: patrons (owned by patron)',
+      },
+    },
+    {
+      name: 'cte-shadow',
+      expected: {
+        gate: 'G4',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: 'CTE may not shadow a table: books',
+      },
+    },
+    {
+      name: 'backslash',
+      expected: {
+        gate: 'G4',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: 'SQL G4 cannot analyse (backslash)',
+      },
+    },
+    {
+      name: 'load-extension',
+      expected: {
+        gate: 'G4',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: 'SQL G4 cannot analyse (load_extension)',
+      },
+    },
+    {
+      name: 'pragma',
+      expected: {
+        gate: 'G4',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: 'SQL G4 cannot analyse (PRAGMA)',
+      },
+    },
+    {
+      name: 'factory-attach',
+      expected: {
+        gate: 'G4',
+        file: 'lending/database.ts',
+        line: 1,
+        message: 'SQL G4 cannot analyse (ATTACH)',
+      },
+    },
+    {
+      name: 'factory-dynamic-exec',
+      expected: {
+        gate: 'G4',
+        file: 'lending/database.ts',
+        line: 1,
+        message: '.exec argument must be a string literal',
+      },
+    },
+    {
+      name: 'optional-call-exec',
+      expected: {
+        gate: 'G4',
+        file: 'lending/book/infrastructure/a.ts',
+        line: 1,
+        message: '.exec( outside the database factory',
+      },
+    },
+    {
+      name: 'sql-in-main',
+      expected: {
+        gate: 'G4',
+        file: 'main.ts',
+        line: 1,
+        message: 'sql template outside an owner',
+      },
+    },
   ]
 
   assert.deepEqual(

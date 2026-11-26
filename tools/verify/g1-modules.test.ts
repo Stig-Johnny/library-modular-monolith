@@ -417,6 +417,16 @@ test('C: each broken fixture reports exactly one violation', () => {
         message: 'module.ts may not import anything',
       },
     },
+    // Review addition: a manifest is never re-exported.
+    {
+      name: 'face-reexports-manifest',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/index.ts',
+        line: 1,
+        message: 'module.ts may not be re-exported: catalogue/module.ts',
+      },
+    },
   ]
 
   // Review addition: every fixture directory is in the table, and only those.
