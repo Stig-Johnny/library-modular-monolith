@@ -83,9 +83,9 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | J03b build | #14 | 15 | 0.182 | 15 of 15 | 2 rules without a fixture (type-only imports, commons); fixture table not tied to the folders | — |
 | J03c build | #14 | 11 | 0.115 | 11 of 15 | G2 copied G1's helpers: the clone G6 would flag; extracted to `gate.ts` by the reviewer | — |
 | J03 fix | #14 | 45 (three rounds of 15) | 0.962 | 15, 15, 15 | Code review B1–B2, S1–S7: imports inside `${}` and loading without an import (`process.getBuiltinModule`, `eval`) passed both gates; URL vs path; symlinks; `database.ts` wiring. Reviewer then found `?`/`#` in specifiers and a face rule too wide | — |
-| J04a plan | #16 | 5 | 0.044 | 5 of 5 | 6 points answered (R1–R6) | — |
-| J04a build | #16 | 30 (15 + 15) | 0.501 | two rounds | An unreadable manifest crashed `all.ts` instead of failing G3 | — |
-| J04b build | #16 | 39 (16 + 15 + 8) | 0.827 | three rounds | The factory did not own its components' tables, so `CREATE TABLE books` in `database.ts` failed; an upsert's `DO UPDATE SET` was read as a table | — |
+| J04a plan | #18 | 5 | 0.044 | 5 of 5 | 6 points answered (R1–R6) | — |
+| J04a build | #18 | 30 (15 + 15) | 0.501 | two rounds | An unreadable manifest crashed `all.ts` instead of failing G3 | — |
+| J04b build | #18 | 39 (16 + 15 + 8) | 0.827 | three rounds | The factory did not own its components' tables, so `CREATE TABLE books` in `database.ts` failed; an upsert's `DO UPDATE SET` was read as a table | — |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 
