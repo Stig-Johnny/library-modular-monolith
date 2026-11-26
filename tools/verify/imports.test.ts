@@ -1,0 +1,287 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import test from 'node:test'
+
+import {
+  ImportError,
+  buildImportGraph,
+  findCycles,
+  resolveImport,
+  scanImports,
+} from './imports.ts'
+
+const fixtureDir = path.join(import.meta.dirname, 'fixtures/imports')
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function expectImportError(
+  run: () => unknown,
+  file: string,
+  line: number,
+  text: string | RegExp,
+): void {
+  try {
+    run()
+  } catch (error) {
+    assert.ok(error instanceof ImportError, `expected ImportError, got ${String(error)}`)
+    assert.equal(error.file, file)
+    assert.equal(error.line, line)
+    assert.match(error.message, new RegExp(`^${escapeRegExp(file)}:${line}: `))
+    if (typeof text === 'string') {
+      assert.ok(
+        error.message.includes(text),
+        `expected message to contain "${text}", got "${error.message}"`,
+      )
+    } else {
+      assert.match(error.message, text)
+    }
+    return
+  }
+  assert.fail(`expected ${file}:${line} to be rejected`)
+}
+
+test('A: side-effect and dynamic imports', () => {
+  assert.deepEqual(scanImports("import './x.ts'", 'f.ts'), [
+    { specifier: './x.ts', line: 1, typeOnly: false, kind: 'side-effect' },
+  ])
+  assert.deepEqual(scanImports("import('./x.ts')", 'f.ts'), [
+    { specifier: './x.ts', line: 1, typeOnly: false, kind: 'dynamic' },
+  ])
+})
+
+test('A: static imports and type-only detection', () => {
+  const source = [
+    "import { a } from './a.ts'",
+    "import type { B } from './b.ts'",
+    "import type C from './c.ts'",
+    "import { type D } from './d.ts'",
+    "import type from './e.ts'",
+    "import * as ns from './f.ts'",
+  ].join('\n')
+  assert.deepEqual(scanImports(source, 'f.ts'), [
+    { specifier: './a.ts', line: 1, typeOnly: false, kind: 'import' },
+    { specifier: './b.ts', line: 2, typeOnly: true, kind: 'import' },
+    { specifier: './c.ts', line: 3, typeOnly: true, kind: 'import' },
+    { specifier: './d.ts', line: 4, typeOnly: false, kind: 'import' },
+    { specifier: './e.ts', line: 5, typeOnly: false, kind: 'import' },
+    { specifier: './f.ts', line: 6, typeOnly: false, kind: 'import' },
+  ])
+})
+
+test('A: re-exports, and other exports are ignored', () => {
+  const source = [
+    "export * from './a.ts'",
+    "export type * from './b.ts'",
+    "export type { C } from './c.ts'",
+    "export { d } from './d.ts'",
+    "export { e }",
+    'export const f = 1',
+    'export type G = string',
+    'export default f',
+  ].join('\n')
+  assert.deepEqual(scanImports(source, 'f.ts'), [
+    { specifier: './a.ts', line: 1, typeOnly: false, kind: 'export' },
+    { specifier: './b.ts', line: 2, typeOnly: true, kind: 'export' },
+    { specifier: './c.ts', line: 3, typeOnly: true, kind: 'export' },
+    { specifier: './d.ts', line: 4, typeOnly: false, kind: 'export' },
+  ])
+})
+
+test('A: multi-line import reports the line of its import token', () => {
+  const source = ["// header", '', 'import {', '  a,', '  b', "} from './x.ts'"].join('\n')
+  assert.deepEqual(scanImports(source, 'f.ts'), [
+    { specifier: './x.ts', line: 3, typeOnly: false, kind: 'import' },
+  ])
+})
+
+test('A: comments, strings, templates and properties are skipped', () => {
+  const source = [
+    "// import './a.ts'",
+    "/* import './b.ts' */",
+    'const s = "import \'./c.ts\'"',
+    "const t = `import './d.ts' ${`import './e.ts'`}`",
+    "const u = `${ \"import './f.ts'\" }`",
+    "const v = `${ `nested ${ 'import \"./g.ts\"' }` }`",
+    'const w = `nothing to see here`',
+  ].join('\n')
+  assert.deepEqual(scanImports(source, 'f.ts'), [])
+  assert.deepEqual(scanImports('const d = import.meta.dirname', 'f.ts'), [])
+  assert.deepEqual(scanImports('obj.require(x)', 'f.ts'), [])
+  assert.deepEqual(scanImports('obj.import(x)', 'f.ts'), [])
+})
+
+test('A: malformed input fails', () => {
+  expectImportError(
+    () => scanImports('const t = `oops', 'f.ts'),
+    'f.ts',
+    1,
+    'cannot analyse file',
+  )
+  expectImportError(
+    () => scanImports("const a = 1\nconst s = 'oops", 'f.ts'),
+    'f.ts',
+    2,
+    'cannot analyse file',
+  )
+  expectImportError(
+    () => scanImports('const a = 1\n/* oops', 'f.ts'),
+    'f.ts',
+    2,
+    'cannot analyse file',
+  )
+})
+
+test('A: require and unrecognised import tokens fail', () => {
+  expectImportError(
+    () => scanImports("const x = require('./x.ts')", 'f.ts'),
+    'f.ts',
+    1,
+    'require is not allowed',
+  )
+  expectImportError(
+    () => scanImports('const a = 1\nconst x = require(x)', 'f.ts'),
+    'f.ts',
+    2,
+    'require is not allowed',
+  )
+  expectImportError(
+    () => scanImports('const a = 1\nimport(name)', 'f.ts'),
+    'f.ts',
+    2,
+    'non-literal dynamic import',
+  )
+  expectImportError(
+    () => scanImports('const a = 1\nimport foo bar', 'f.ts'),
+    'f.ts',
+    2,
+    'unrecognised import',
+  )
+})
+
+test('B: resolveImport resolves built-ins and files', () => {
+  const srcDir = path.join(fixtureDir, 'ok/src')
+  const fromFile = path.join(srcDir, 'a.ts')
+  assert.deepEqual(resolveImport(fromFile, 'node:path', srcDir), {
+    kind: 'builtin',
+    name: 'path',
+  })
+  assert.deepEqual(resolveImport(fromFile, './b.ts', srcDir), {
+    kind: 'file',
+    path: path.join(srcDir, 'b.ts'),
+  })
+})
+
+function expectPlainError(run: () => unknown, message: string): void {
+  try {
+    run()
+  } catch (error) {
+    assert.ok(error instanceof Error)
+    assert.equal(error.message, message)
+    return
+  }
+  assert.fail(`expected "${message}" to be thrown`)
+}
+
+test('B: resolveImport reports each rejection', () => {
+  const srcDir = path.join(fixtureDir, 'ok/src')
+  const fromFile = path.join(srcDir, 'a.ts')
+  expectPlainError(
+    () => resolveImport(fromFile, './nope.ts', srcDir),
+    'unresolved import ./nope.ts',
+  )
+  expectPlainError(
+    () => resolveImport(fromFile, '../outside.ts', srcDir),
+    'import leaves src: ../outside.ts',
+  )
+  expectPlainError(
+    () => resolveImport(fromFile, '../missing.ts', srcDir),
+    'import leaves src: ../missing.ts',
+  )
+  expectPlainError(
+    () => resolveImport(fromFile, './b.js', srcDir),
+    'relative import must name a .ts file: ./b.js',
+  )
+  expectPlainError(
+    () => resolveImport(fromFile, '../outside.js', srcDir),
+    'relative import must name a .ts file: ../outside.js',
+  )
+  expectPlainError(
+    () => resolveImport(fromFile, 'lodash', srcDir),
+    'package import not allowed: lodash',
+  )
+  expectPlainError(
+    () => resolveImport(fromFile, 'fs', srcDir),
+    'package import not allowed: fs',
+  )
+})
+
+function relativeTo(directory: string, file: string): string {
+  if (file.startsWith('node:')) return file
+  return path.relative(directory, file).split(path.sep).join('/')
+}
+
+test('C: the ok fixture graph has the exact edges and no value cycle', () => {
+  const srcDir = path.join(fixtureDir, 'ok/src')
+  const graph = buildImportGraph(srcDir)
+
+  assert.deepEqual(
+    graph.files,
+    ['a.ts', 'b.ts', 'c.ts', 'd.ts'].map((name) => path.join(srcDir, name)),
+  )
+  assert.deepEqual(
+    graph.edges.map((edge) => ({
+      from: relativeTo(srcDir, edge.from),
+      to: relativeTo(srcDir, edge.to),
+      line: edge.line,
+      typeOnly: edge.typeOnly,
+    })),
+    [
+      { from: 'a.ts', to: 'b.ts', line: 1, typeOnly: false },
+      { from: 'a.ts', to: 'c.ts', line: 2, typeOnly: false },
+      { from: 'a.ts', to: 'd.ts', line: 3, typeOnly: true },
+      { from: 'a.ts', to: 'node:path', line: 4, typeOnly: false },
+      { from: 'd.ts', to: 'a.ts', line: 1, typeOnly: true },
+    ],
+  )
+  assert.deepEqual(findCycles(graph), [])
+})
+
+test('D: the cycle fixture reports exactly one value cycle', () => {
+  const srcDir = path.join(fixtureDir, 'cycle/src')
+  const graph = buildImportGraph(srcDir)
+  const expected = ['x.ts', 'y.ts', 'z.ts'].map((name) => path.join(srcDir, name))
+  assert.deepEqual(findCycles(graph), [expected])
+})
+
+test('E: buildImportGraph rejects missing, package and escaping imports', () => {
+  const cases = [
+    {
+      name: 'missing',
+      line: 1,
+      text: 'unresolved import ./nope.ts',
+    },
+    {
+      name: 'package',
+      line: 2,
+      text: 'package import not allowed: lodash',
+    },
+    {
+      name: 'escape',
+      line: 1,
+      text: 'import leaves src: ../outside.ts',
+    },
+  ]
+
+  for (const fixture of cases) {
+    const srcDir = path.join(fixtureDir, fixture.name, 'src')
+    const file = path.join(srcDir, 'a.ts')
+    expectImportError(
+      () => buildImportGraph(srcDir),
+      file,
+      fixture.line,
+      fixture.text,
+    )
+  }
+})

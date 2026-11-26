@@ -1,0 +1,632 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import path from 'node:path'
+
+export class ImportError extends Error {
+  file: string
+  line: number
+
+  constructor(file: string, line: number, message: string) {
+    super(`${file}:${line}: ${message}`)
+    this.name = 'ImportError'
+    this.file = file
+    this.line = line
+  }
+}
+
+export type ImportRef = {
+  specifier: string
+  line: number
+  typeOnly: boolean
+  kind: 'import' | 'export' | 'side-effect' | 'dynamic'
+}
+
+type Token =
+  | { type: 'identifier'; value: string; line: number }
+  | { type: 'string'; value: string; line: number }
+  | { type: 'punctuation'; value: string; line: number }
+
+const IDENTIFIER_START = /[A-Za-z_$]/
+const IDENTIFIER_PART = /[A-Za-z0-9_$]/
+
+function tokenize(source: string, file: string): Token[] {
+  let index = 0
+  let line = 1
+  const tokens: Token[] = []
+
+  function fail(atLine: number): never {
+    throw new ImportError(file, atLine, 'cannot analyse file')
+  }
+
+  function bump(): void {
+    if (source[index] === '\n') {
+      line += 1
+    }
+    index += 1
+  }
+
+  function skipLineComment(): void {
+    index += 2
+    while (index < source.length && source[index] !== '\n') {
+      index += 1
+    }
+  }
+
+  function skipBlockComment(startLine: number): void {
+    index += 2
+    while (index < source.length) {
+      if (source[index] === '*' && source[index + 1] === '/') {
+        index += 2
+        return
+      }
+      bump()
+    }
+    fail(startLine)
+  }
+
+  function decodeEscape(): string {
+    const c = source[index]
+    if (c === undefined) fail(line)
+    switch (c) {
+      case 'b':
+        index += 1
+        return '\b'
+      case 'f':
+        index += 1
+        return '\f'
+      case 'n':
+        index += 1
+        return '\n'
+      case 'r':
+        index += 1
+        return '\r'
+      case 't':
+        index += 1
+        return '\t'
+      case 'v':
+        index += 1
+        return '\v'
+      case '0':
+        index += 1
+        return '\0'
+      case 'x': {
+        const hex = source.slice(index + 1, index + 3)
+        if (/^[0-9A-Fa-f]{2}$/.test(hex)) {
+          index += 3
+          return String.fromCharCode(Number.parseInt(hex, 16))
+        }
+        index += 1
+        return 'x'
+      }
+      case 'u': {
+        if (source[index + 1] === '{') {
+          const end = source.indexOf('}', index + 2)
+          if (end !== -1) {
+            const hex = source.slice(index + 2, end)
+            if (/^[0-9A-Fa-f]+$/.test(hex)) {
+              index = end + 1
+              return String.fromCodePoint(Number.parseInt(hex, 16))
+            }
+          }
+          index += 1
+          return 'u'
+        }
+        const hex = source.slice(index + 1, index + 5)
+        if (/^[0-9A-Fa-f]{4}$/.test(hex)) {
+          index += 5
+          return String.fromCharCode(Number.parseInt(hex, 16))
+        }
+        index += 1
+        return 'u'
+      }
+      default:
+        index += 1
+        return c
+    }
+  }
+
+  function readString(quote: string, startLine: number): Token {
+    index += 1
+    let value = ''
+    while (index < source.length) {
+      const c = source[index]
+      if (c === quote) {
+        index += 1
+        return { type: 'string', value, line: startLine }
+      }
+      if (c === '\\') {
+        index += 1
+        if (index >= source.length) fail(startLine)
+        if (source[index] === '\n') {
+          line += 1
+          index += 1
+          continue
+        }
+        if (source[index] === '\r') {
+          index += 1
+          if (source[index] === '\n') index += 1
+          line += 1
+          continue
+        }
+        value += decodeEscape()
+        continue
+      }
+      if (c === '\n' || c === '\r') fail(startLine)
+      value += c
+      index += 1
+    }
+    fail(startLine)
+  }
+
+  function skipTemplateExpression(templateStartLine: number): void {
+    let depth = 1
+    while (index < source.length) {
+      const c = source[index]
+      if (c === '/' && source[index + 1] === '/') {
+        skipLineComment()
+        continue
+      }
+      if (c === '/' && source[index + 1] === '*') {
+        skipBlockComment(line)
+        continue
+      }
+      if (c === "'" || c === '"') {
+        readString(c, line)
+        continue
+      }
+      if (c === '`') {
+        skipTemplate(line)
+        continue
+      }
+      if (c === '{') {
+        depth += 1
+        index += 1
+        continue
+      }
+      if (c === '}') {
+        depth -= 1
+        index += 1
+        if (depth === 0) return
+        continue
+      }
+      bump()
+    }
+    fail(templateStartLine)
+  }
+
+  function skipTemplate(startLine: number): void {
+    index += 1
+    while (index < source.length) {
+      const c = source[index]
+      if (c === '\\') {
+        index += 1
+        if (index >= source.length) fail(startLine)
+        if (source[index] === '\n') {
+          line += 1
+          index += 1
+          continue
+        }
+        if (source[index] === '\r') {
+          index += 1
+          if (source[index] === '\n') index += 1
+          line += 1
+          continue
+        }
+        index += 1
+        continue
+      }
+      if (c === '`') {
+        index += 1
+        return
+      }
+      if (c === '$' && source[index + 1] === '{') {
+        index += 2
+        skipTemplateExpression(startLine)
+        continue
+      }
+      bump()
+    }
+    fail(startLine)
+  }
+
+  while (index < source.length) {
+    const c = source[index]
+    if (c === '\n') {
+      line += 1
+      index += 1
+      continue
+    }
+    if (c === ' ' || c === '\t' || c === '\r' || c === '\f' || c === '\v') {
+      index += 1
+      continue
+    }
+    if (c === '/' && source[index + 1] === '/') {
+      skipLineComment()
+      continue
+    }
+    if (c === '/' && source[index + 1] === '*') {
+      skipBlockComment(line)
+      continue
+    }
+    if (c === "'" || c === '"') {
+      tokens.push(readString(c, line))
+      continue
+    }
+    if (c === '`') {
+      skipTemplate(line)
+      continue
+    }
+    if (IDENTIFIER_START.test(c)) {
+      const startLine = line
+      let value = ''
+      while (index < source.length && IDENTIFIER_PART.test(source[index])) {
+        value += source[index]
+        index += 1
+      }
+      tokens.push({ type: 'identifier', value, line: startLine })
+      continue
+    }
+    tokens.push({ type: 'punctuation', value: c, line })
+    index += 1
+  }
+
+  return tokens
+}
+
+function isPunctuation(token: Token | undefined, value: string): boolean {
+  return token !== undefined && token.type === 'punctuation' && token.value === value
+}
+
+function isIdentifier(token: Token | undefined, value?: string): boolean {
+  return (
+    token !== undefined &&
+    token.type === 'identifier' &&
+    (value === undefined || token.value === value)
+  )
+}
+
+function isString(token: Token | undefined): token is Extract<Token, { type: 'string' }> {
+  return token !== undefined && token.type === 'string'
+}
+
+function skipBraces(tokens: Token[], start: number): number {
+  let depth = 0
+  for (let index = start; index < tokens.length; index += 1) {
+    if (isPunctuation(tokens[index], '{')) {
+      depth += 1
+    } else if (isPunctuation(tokens[index], '}')) {
+      depth -= 1
+      if (depth === 0) return index + 1
+    }
+  }
+  return -1
+}
+
+function matchStaticImport(
+  tokens: Token[],
+  at: number,
+): { specifier: string; typeOnly: boolean; end: number } | null {
+  let index = at + 1
+  let typeOnly = false
+
+  if (isIdentifier(tokens[index], 'type')) {
+    const after = tokens[index + 1]
+    if (isIdentifier(after, 'from') && isString(tokens[index + 2])) {
+      // "import type from './x.ts'" imports a default binding named type.
+    } else if (
+      isIdentifier(after) ||
+      isPunctuation(after, '{') ||
+      isPunctuation(after, '*')
+    ) {
+      typeOnly = true
+      index += 1
+    }
+  }
+
+  if (isPunctuation(tokens[index], '{')) {
+    const end = skipBraces(tokens, index)
+    if (end === -1) return null
+    index = end
+  } else if (isPunctuation(tokens[index], '*')) {
+    index += 1
+    if (isIdentifier(tokens[index], 'as')) {
+      if (!isIdentifier(tokens[index + 1])) return null
+      index += 2
+    }
+  } else if (isIdentifier(tokens[index])) {
+    index += 1
+    if (isPunctuation(tokens[index], ',')) {
+      index += 1
+      if (isPunctuation(tokens[index], '{')) {
+        const end = skipBraces(tokens, index)
+        if (end === -1) return null
+        index = end
+      } else if (isPunctuation(tokens[index], '*')) {
+        index += 1
+        if (isIdentifier(tokens[index], 'as')) {
+          if (!isIdentifier(tokens[index + 1])) return null
+          index += 2
+        }
+      } else {
+        return null
+      }
+    }
+  } else {
+    return null
+  }
+
+  if (!isIdentifier(tokens[index], 'from') || !isString(tokens[index + 1])) {
+    return null
+  }
+  return {
+    specifier: tokens[index + 1].value,
+    typeOnly,
+    end: index + 2,
+  }
+}
+
+function matchExport(
+  tokens: Token[],
+  at: number,
+): { specifier: string; typeOnly: boolean; end: number } | null {
+  let index = at + 1
+  let typeOnly = false
+
+  if (isIdentifier(tokens[index], 'type')) {
+    const after = tokens[index + 1]
+    if (isPunctuation(after, '{') || isPunctuation(after, '*')) {
+      typeOnly = true
+      index += 1
+    }
+  }
+
+  if (isPunctuation(tokens[index], '{')) {
+    const end = skipBraces(tokens, index)
+    if (end === -1) return null
+    index = end
+  } else if (isPunctuation(tokens[index], '*')) {
+    index += 1
+    if (isIdentifier(tokens[index], 'as')) {
+      if (!isIdentifier(tokens[index + 1])) return null
+      index += 2
+    }
+  } else {
+    return null
+  }
+
+  if (!isIdentifier(tokens[index], 'from') || !isString(tokens[index + 1])) {
+    return null
+  }
+  return {
+    specifier: tokens[index + 1].value,
+    typeOnly,
+    end: index + 2,
+  }
+}
+
+/** Scan one source file for import and re-export references. */
+export function scanImports(source: string, file: string): ImportRef[] {
+  const tokens = tokenize(source, file)
+  const refs: ImportRef[] = []
+
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]
+    if (token.type !== 'identifier') continue
+    const previous = tokens[index - 1]
+
+    if (token.value === 'import') {
+      if (isPunctuation(previous, '.')) continue
+      const next = tokens[index + 1]
+      if (next === undefined) {
+        throw new ImportError(file, token.line, 'unrecognised import')
+      }
+      if (isString(next)) {
+        refs.push({
+          specifier: next.value,
+          line: token.line,
+          typeOnly: false,
+          kind: 'side-effect',
+        })
+        index += 1
+        continue
+      }
+      if (isPunctuation(next, '(')) {
+        const argument = tokens[index + 2]
+        if (isString(argument) && isPunctuation(tokens[index + 3], ')')) {
+          refs.push({
+            specifier: argument.value,
+            line: token.line,
+            typeOnly: false,
+            kind: 'dynamic',
+          })
+          index += 3
+          continue
+        }
+        throw new ImportError(file, token.line, 'non-literal dynamic import')
+      }
+      if (isPunctuation(next, '.')) {
+        if (isIdentifier(tokens[index + 2], 'meta')) continue
+        throw new ImportError(file, token.line, 'unrecognised import')
+      }
+      const match = matchStaticImport(tokens, index)
+      if (match === null) {
+        throw new ImportError(file, token.line, 'unrecognised import')
+      }
+      refs.push({
+        specifier: match.specifier,
+        line: token.line,
+        typeOnly: match.typeOnly,
+        kind: 'import',
+      })
+      index = match.end - 1
+      continue
+    }
+
+    if (token.value === 'export') {
+      if (isPunctuation(previous, '.')) continue
+      const match = matchExport(tokens, index)
+      if (match !== null) {
+        refs.push({
+          specifier: match.specifier,
+          line: token.line,
+          typeOnly: match.typeOnly,
+          kind: 'export',
+        })
+        index = match.end - 1
+      }
+      continue
+    }
+
+    if (token.value === 'require') {
+      if (isPunctuation(previous, '.')) continue
+      if (isPunctuation(tokens[index + 1], '(')) {
+        throw new ImportError(file, token.line, 'require is not allowed')
+      }
+    }
+  }
+
+  return refs
+}
+
+export type Resolved =
+  | { kind: 'file'; path: string }
+  | { kind: 'builtin'; name: string }
+
+/** Resolve one specifier against a file inside srcDir. */
+export function resolveImport(
+  fromFile: string,
+  specifier: string,
+  srcDir: string,
+): Resolved {
+  if (specifier.startsWith('node:')) {
+    return { kind: 'builtin', name: specifier.slice('node:'.length) }
+  }
+
+  if (specifier.startsWith('./') || specifier.startsWith('../')) {
+    const root = path.resolve(srcDir)
+    const resolved = path.resolve(path.dirname(path.resolve(fromFile)), specifier)
+    if (!resolved.endsWith('.ts')) {
+      throw new Error(`relative import must name a .ts file: ${specifier}`)
+    }
+    const relative = path.relative(root, resolved)
+    if (relative.startsWith('..') || path.isAbsolute(relative)) {
+      throw new Error(`import leaves src: ${specifier}`)
+    }
+    try {
+      if (!statSync(resolved).isFile()) {
+        throw new Error(`unresolved import ${specifier}`)
+      }
+    } catch {
+      throw new Error(`unresolved import ${specifier}`)
+    }
+    return { kind: 'file', path: resolved }
+  }
+
+  throw new Error(`package import not allowed: ${specifier}`)
+}
+
+export type ImportEdge = {
+  from: string
+  to: string
+  line: number
+  typeOnly: boolean
+}
+
+export type ImportGraph = { files: string[]; edges: ImportEdge[] }
+
+/** Build the import graph for every .ts file under srcDir. */
+export function buildImportGraph(srcDir: string): ImportGraph {
+  const root = path.resolve(srcDir)
+  const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((entry) => entry.endsWith('.ts'))
+    .sort()
+    .map((entry) => path.resolve(root, entry))
+
+  const edges: ImportEdge[] = []
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8')
+    for (const ref of scanImports(source, file)) {
+      let resolved: Resolved
+      try {
+        resolved = resolveImport(file, ref.specifier, root)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        throw new ImportError(file, ref.line, message)
+      }
+      edges.push({
+        from: file,
+        to: resolved.kind === 'file' ? resolved.path : `node:${resolved.name}`,
+        line: ref.line,
+        typeOnly: ref.typeOnly,
+      })
+    }
+  }
+
+  return { files, edges }
+}
+
+/** Return one entry per value-import cycle in the graph. */
+export function findCycles(graph: ImportGraph): string[][] {
+  const nodes = [...graph.files].sort()
+  const adjacency = new Map<string, string[]>()
+  for (const node of nodes) adjacency.set(node, [])
+  for (const edge of graph.edges) {
+    if (edge.typeOnly) continue
+    if (edge.to.startsWith('node:')) continue
+    const targets = adjacency.get(edge.from)
+    if (targets === undefined || !adjacency.has(edge.to)) continue
+    if (!targets.includes(edge.to)) targets.push(edge.to)
+  }
+
+  let nextIndex = 0
+  const indices = new Map<string, number>()
+  const lowLinks = new Map<string, number>()
+  const onStack = new Set<string>()
+  const stack: string[] = []
+  const components: string[][] = []
+
+  function strongConnect(node: string): void {
+    indices.set(node, nextIndex)
+    lowLinks.set(node, nextIndex)
+    nextIndex += 1
+    stack.push(node)
+    onStack.add(node)
+
+    for (const target of adjacency.get(node) ?? []) {
+      if (!indices.has(target)) {
+        strongConnect(target)
+        lowLinks.set(
+          node,
+          Math.min(lowLinks.get(node) as number, lowLinks.get(target) as number),
+        )
+      } else if (onStack.has(target)) {
+        lowLinks.set(
+          node,
+          Math.min(lowLinks.get(node) as number, indices.get(target) as number),
+        )
+      }
+    }
+
+    if (lowLinks.get(node) === indices.get(node)) {
+      const component: string[] = []
+      let current = ''
+      do {
+        current = stack.pop() as string
+        onStack.delete(current)
+        component.push(current)
+      } while (current !== node)
+      const selfLoop =
+        component.length === 1 &&
+        (adjacency.get(component[0]) ?? []).includes(component[0])
+      if (component.length > 1 || selfLoop) {
+        components.push([...component].sort())
+      }
+    }
+  }
+
+  for (const node of nodes) {
+    if (!indices.has(node)) strongConnect(node)
+  }
+
+  components.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+  return components
+}
