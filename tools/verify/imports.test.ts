@@ -444,6 +444,9 @@ test('A: spread and constructor keys are hazards', () => {
   assert.deepEqual(names('const g = { ...globalThis }'), ['globalThis'])
   assert.deepEqual(names('const { constructor: F } = () => 1'), ['constructor'])
   assert.deepEqual(names("const F = f['constructor']"), ['constructor'])
+  assert.deepEqual(names("m['createRequire'](u)"), ['createRequire'])
+  assert.deepEqual(names('const p = process.env.PORT; const a = process.argv'), ['process.env', 'process.argv'])
+  assert.deepEqual(names("process['getBuiltinModule']"), ['process', 'getBuiltinModule'])
   assert.deepEqual(names('class A { constructor() {} }'), [])
 })
 

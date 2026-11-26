@@ -58,7 +58,7 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
   for (const hazard of graph.hazards) {
     const name = relativeName(hazard.file, srcDir)
     // Second review: main.ts may read the environment (process) and nothing else on the list.
-    if (name === 'main.ts' && hazard.name === 'process') continue
+    if (name === 'main.ts' && (hazard.name === 'process.env' || hazard.name === 'process.argv')) continue
     const key = `${name}:${hazard.line}`
     if (reportedHazards.has(key)) continue
     reportedHazards.add(key)

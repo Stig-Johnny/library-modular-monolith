@@ -207,7 +207,9 @@ function tokenize(
       let ahead = index + 1
       while (source[ahead] === ' ' || source[ahead] === '\t') ahead += 1
       const next = source[ahead]
-      if (next === "'" || next === '"' || next === '`') fail(line)
+      if (next === "'" || next === '"' || next === '`') {
+        throw new ImportError(file, line, 'cannot analyse file: "/" before a quote (use new RegExp, or parenthesise the division)')
+      }
     }
   }
 
@@ -641,6 +643,11 @@ function findHazards(tokens: Token[], regexLines: number[]): Hazard[] {
       hazards.push({ name: 'constructor', line: token.line })
       continue
     }
+    // Final review addition: the names that load code, written as bracket strings.
+    if (token.type === 'string' && ANYWHERE.has(token.value)) {
+      hazards.push({ name: token.value, line: token.line })
+      continue
+    }
     if (token.type !== 'identifier') continue
     // "...process" is a spread, not a property access.
     const spread =
@@ -655,7 +662,16 @@ function findHazards(tokens: Token[], regexLines: number[]): Hazard[] {
       hazards.push({ name: 'constructor', line: token.line })
     }
     if (ANYWHERE.has(token.value) || (!afterDot && NOT_AFTER_DOT.has(token.value))) {
-      hazards.push({ name: token.value, line: token.line })
+      // Final review addition: "process.env" and "process.argv" are named apart, so that main.ts
+      // can be allowed exactly those and not process['getBuiltinModule'] or process.binding.
+      const member = tokens[index + 2]
+      const environment =
+        token.value === 'process' &&
+        isPunctuation(tokens[index + 1], '.') &&
+        member !== undefined &&
+        member.type === 'identifier' &&
+        (member.value === 'env' || member.value === 'argv')
+      hazards.push({ name: environment ? `process.${member.value}` : token.value, line: token.line })
     }
   }
   for (const line of regexLines) hazards.push({ name: 'regex literal', line })

@@ -330,7 +330,17 @@ test('C: each broken fixture reports exactly one violation', () => {
         gate: 'G1',
         file: 'main.ts',
         line: 1,
-        message: 'dynamic loading not allowed: getBuiltinModule',
+        message: 'dynamic loading not allowed: process',
+      },
+    },
+    // Final review addition: bracket access on process in main.ts.
+    {
+      name: 'main-bracket-process',
+      expected: {
+        gate: 'G1',
+        file: 'main.ts',
+        line: 1,
+        message: 'dynamic loading not allowed: process',
       },
     },
     {

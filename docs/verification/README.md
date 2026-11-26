@@ -80,17 +80,21 @@ ADR 0002), a path that leaves `src/`, a missing file.
 **No loading behind the scanner's back.** G1 fails on the identifiers `process`, `globalThis`,
 `global`, `eval`, `Function` (also after `...`), `getBuiltinModule`, `createRequire` and `dlopen`,
 on `.constructor`, a `constructor:` key or a `'constructor'` string, and on regular-expression
-literals (use `new RegExp(…)`). `main.ts`, the composition root, may use `process` to read the
-environment, and nothing else on this list. Every check runs Node with
-`--disallow-code-generation-from-strings` (the `test` and `verify` scripts, the worker VM, CI), so
+literals (use `new RegExp(…)`); the loading names count as bracket strings too
+(`x['createRequire']`). `main.ts`, the composition root, may read `process.env` and
+`process.argv`, and nothing else on this list (not `process['…']`, not `process.binding`). Every check runs Node with
+`--disallow-code-generation-from-strings` (the `test` and `verify` scripts and the worker VM; CI
+when G7 adds it), so
 `eval` and `new Function` from strings throw however they are reached; `tools/verify/runtime.test.ts`
 fails if a check runs without it.
 
 The gates are a **detector, not a sandbox**. Generated code runs only in the worker VM and in CI,
 and every patch is reviewed. The scanner is a tokenizer, not a JavaScript parser: it fails closed
 where it cannot be sure, and the rules above close the routes a model could take by accident and
-the deliberate ones two independent reviews found. A determined obfuscation that no rule names is
-for review to catch, not the gate.
+the deliberate ones that three independent reviews found, as far as a tokenizer can. Known limit:
+a regex literal that the scanner reads as division can still hide the rest of its line when it is
+deliberately shaped to (`if (ok) /a"/…`). A determined obfuscation like that is for review to
+catch, not the gate.
 
 **G1.** An import between two modules must be an edge of `modules` and must target the other
 module's `index.ts` (`commons/index.ts` for `commons`). Inside `lending`, an import between
@@ -98,7 +102,8 @@ components must be an edge of `lending-components` and must target the component
 an import from any lending component, `root` included, to another module must also be an edge of
 `lending-components`. A module's `database.ts` may be imported as a value only by that module's
 face (`catalogue/index.ts`, `lending/index.ts`), which wires it, and as `import type` by that
-module's `infrastructure`; it is never re-exported. A cycle of value imports between files fails, naming the files.
+module's `infrastructure`; G1 fails on `export … from './database.ts'` (handing out an imported
+binding by a local `export { … }` is G4's to catch). A cycle of value imports between files fails, naming the files.
 
 **G2.** Inside one component, an import from one layer to another must be an edge of `layers`;
 the public face and the database factory are not layers. Built-ins per layer are the table in
