@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readdirSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -162,7 +163,32 @@ test('C: each broken fixture reports exactly one violation', () => {
         message: 'package import not allowed: lodash',
       },
     },
+    // Review additions: type-only imports count for G1; commons imports nothing.
+    {
+      name: 'type-only-import',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/index.ts',
+        line: 1,
+        message: 'import not in modules: catalogue -> lending',
+      },
+    },
+    {
+      name: 'commons-imports-catalogue',
+      expected: {
+        gate: 'G1',
+        file: 'commons/index.ts',
+        line: 1,
+        message: 'import not in modules: commons -> catalogue',
+      },
+    },
   ]
+
+  // Review addition: every fixture directory is in the table, and only those.
+  assert.deepEqual(
+    readdirSync(path.join(fixturesDir, 'g1')).sort(),
+    cases.map((fixture) => fixture.name).sort(),
+  )
 
   for (const fixture of cases) {
     const srcDir = path.join(fixturesDir, 'g1', fixture.name, 'src')
