@@ -22,7 +22,7 @@ overruled.
 | D8 | Duplicate compensation | New `CancelDuplicateHold` command on the patron side, not the normal cancel path (which, after F2's fix, would refuse) | Claude as owner |
 | D9 | Delivery semantics | FIFO per module outbox; receipts per `(eventId, handlerId)`; retries then dead letter; held stream per publishing aggregate | Claude as owner |
 | D10 | Flow comparison | Order across deliveries is the contract (deterministic dispatch); handlers of one publication compared as a set; plus final state | Claude as owner |
-| D11 | Worker profile (P0) | **Option A: a second, separately sealed VM** for this repo, sharing the gateway and ledger; Node 24 LTS as a new toolchain entry (official tarball, checksum from the signed `SHASUMS256.txt`) | **Owner**, 2026-11-26 |
+| D11 | Worker profile (P0) | **Done 2026-11-26.** A second, separately sealed VM for this repo, sharing the gateway, its ledger and the one-job-at-a-time lock; Node v24.22.3 LTS (checksum file signed by a Node release key). Hardened after an independent review: repository code runs as a separate account. Boundary in [worker](worker.md) | **Owner**, 2026-11-26 |
 
 ## Review round, 2026-11-26
 
