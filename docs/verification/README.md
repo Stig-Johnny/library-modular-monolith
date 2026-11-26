@@ -67,8 +67,8 @@ file under `src/` (including a non-`.ts` file, a symlink or a directory named `*
 template literal; comments and the text of strings and templates are skipped. It accepts
 `import … from '<spec>'`, `import '<spec>'`, `import type … from '<spec>'`,
 `export … from '<spec>'` (re-exports count as imports) and `import('<literal>')`. A relative
-`<spec>` must name an existing `.ts` file exactly as it is spelled on disk, with no `%` or `\`
-(Node resolves a specifier as a URL, the gate as a path; both characters would let the two
+`<spec>` must name an existing `.ts` file exactly as it is spelled on disk, with no `%`, `\`, `?` or `#`
+(Node resolves a specifier as a URL, the gate as a path; each of these would let the two
 disagree). Type-only imports count for G1 and G2 but not for cycles. Everything else fails G1:
 `require(`, `import(` with a non-literal argument, a bare package name (no dependencies,
 ADR 0002), a path that leaves `src/`, a missing file.

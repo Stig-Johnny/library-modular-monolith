@@ -286,11 +286,11 @@ test('B: resolveImport rejects % and backslash before anything else', () => {
   const fromFile = path.join(srcDir, 'a.ts')
   expectPlainError(
     () => resolveImport(fromFile, './%2e%2e/b.ts', srcDir),
-    'specifier may not contain % or \\: ./%2e%2e/b.ts',
+    'specifier may not contain %, \\, ? or #: ./%2e%2e/b.ts',
   )
   expectPlainError(
     () => resolveImport(fromFile, '..\\b.ts', srcDir),
-    'specifier may not contain % or \\: ..\\b.ts',
+    'specifier may not contain %, \\, ? or #: ..\\b.ts',
   )
 })
 

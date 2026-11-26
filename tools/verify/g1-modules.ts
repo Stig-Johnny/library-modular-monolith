@@ -14,9 +14,10 @@ function isModuleFace(module: string, target: string): boolean {
   return false
 }
 
-/** The module face: catalogue/index.ts or lending/index.ts (role root). */
+/** The module face: catalogue/index.ts or lending/index.ts (role root). Review fix: a lending
+ * component's index.ts is a face too, but not the module's. */
 function mayValueImportDatabase(where: Location): boolean {
-  return where.role === 'face' || where.role === 'root'
+  return (where.role === 'face' && where.module === 'catalogue') || where.role === 'root'
 }
 
 /** Check the import graph against the modules and lending-components contracts. */

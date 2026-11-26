@@ -236,7 +236,7 @@ test('C: each broken fixture reports exactly one violation', () => {
         gate: 'G1',
         file: 'catalogue/domain/a.ts',
         line: 1,
-        message: 'specifier may not contain % or \\: ./%2e%2e/b.ts',
+        message: 'specifier may not contain %, \\, ? or #: ./%2e%2e/b.ts',
       },
     },
     {
@@ -291,6 +291,27 @@ test('C: each broken fixture reports exactly one violation', () => {
         file: 'lending/index.ts',
         line: 1,
         message: 'import not in lending-components: root -> catalogue',
+      },
+    },
+    // Review additions: a query in a specifier; a component face wiring the module's database.
+    {
+      name: 'query-specifier',
+      expected: {
+        gate: 'G1',
+        file: 'lending/patron/domain/a.ts',
+        line: 1,
+        message:
+          'specifier may not contain %, \\, ? or #: ../../../catalogue/domain/book.ts?/../../../lending/patron/domain/ok.ts',
+      },
+    },
+    {
+      name: 'component-face-imports-database',
+      expected: {
+        gate: 'G1',
+        file: 'lending/patron/index.ts',
+        line: 1,
+        message:
+          'database.ts may be imported only by its module face (or as a type by infrastructure): lending/database.ts',
       },
     },
     {

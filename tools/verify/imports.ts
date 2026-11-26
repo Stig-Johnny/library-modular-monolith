@@ -636,8 +636,10 @@ export function resolveImport(
   specifier: string,
   srcDir: string,
 ): Resolved {
-  if (specifier.includes('%') || specifier.includes('\\')) {
-    throw new Error(`specifier may not contain % or \\: ${specifier}`)
+  // Review addition: "?" and "#" too. Node drops a URL's query and fragment, path.resolve does
+  // not, so "book.ts?/../../ok.ts" would be checked as ok.ts and loaded as book.ts.
+  if (/[%\\?#]/.test(specifier)) {
+    throw new Error(`specifier may not contain %, \\, ? or #: ${specifier}`)
   }
 
   if (specifier.startsWith('node:')) {
