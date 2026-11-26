@@ -63,25 +63,34 @@ A file's place in `src/` decides its module, component and layer. The gates read
 file under `src/` (including a non-`.ts` file, a symlink or a directory named `*.ts`) fails G1
 ("file outside the source layout").
 
-**What the scanner reads.** It tokenizes every file, including the code inside `${ … }` of a
-template literal; comments and the text of strings and templates are skipped. It accepts
+**What the scanner reads.** Files under `src/` are printable ASCII with LF line ends; any other
+character fails (a lone CR, U+2028 or U+2029 ends a `//` comment for JavaScript but not for a simple
+scanner). It tokenizes every file, including the code inside `${ … }` of a template literal;
+comments and the text of strings and templates are skipped. A backslash in code, and a `/` read as
+division but followed by a quote or backtick, fail ("cannot analyse"). Every `from '<spec>'` must
+belong to a recognised import or export; anything else fails rather than dropping the edge. It accepts
 `import … from '<spec>'`, `import '<spec>'`, `import type … from '<spec>'`,
 `export … from '<spec>'` (re-exports count as imports) and `import('<literal>')`. A relative
-`<spec>` must name an existing `.ts` file exactly as it is spelled on disk, with no `%`, `\`, `?` or `#`
-(Node resolves a specifier as a URL, the gate as a path; each of these would let the two
-disagree). Type-only imports count for G1 and G2 but not for cycles. Everything else fails G1:
+`<spec>` uses only `A-Z a-z 0-9 . _ / -` and must name an existing `.ts` file exactly as it is
+spelled on disk, through no symlink (Node resolves a specifier as a URL, the gate as a path; `%`,
+`\`, `?`, `#`, tabs and newlines would let the two disagree). Type-only imports count for G1 and G2 but not for cycles. Everything else fails G1:
 `require(`, `import(` with a non-literal argument, a bare package name (no dependencies,
 ADR 0002), a path that leaves `src/`, a missing file.
 
-**No loading behind the scanner's back.** Outside `src/main.ts`, G1 fails on the identifiers
-`process`, `globalThis`, `global`, `eval`, `Function`, `getBuiltinModule`, `createRequire` and
-`dlopen`, on `.constructor` member access, and on regular-expression literals (use
-`new RegExp(…)`; a `/` the scanner cannot classify could otherwise hide the rest of a line).
-`main.ts` is the composition root and the only place that reads the environment.
+**No loading behind the scanner's back.** G1 fails on the identifiers `process`, `globalThis`,
+`global`, `eval`, `Function` (also after `...`), `getBuiltinModule`, `createRequire` and `dlopen`,
+on `.constructor`, a `constructor:` key or a `'constructor'` string, and on regular-expression
+literals (use `new RegExp(…)`). `main.ts`, the composition root, may use `process` to read the
+environment, and nothing else on this list. Every check runs Node with
+`--disallow-code-generation-from-strings` (the `test` and `verify` scripts, the worker VM, CI), so
+`eval` and `new Function` from strings throw however they are reached; `tools/verify/runtime.test.ts`
+fails if a check runs without it.
 
-The gates are a **detector, not a sandbox**: generated code also runs only in the worker VM and in
-CI, and every patch is reviewed. The rules above close the routes a model could take by accident
-and the obvious deliberate ones.
+The gates are a **detector, not a sandbox**. Generated code runs only in the worker VM and in CI,
+and every patch is reviewed. The scanner is a tokenizer, not a JavaScript parser: it fails closed
+where it cannot be sure, and the rules above close the routes a model could take by accident and
+the deliberate ones two independent reviews found. A determined obfuscation that no rule names is
+for review to catch, not the gate.
 
 **G1.** An import between two modules must be an edge of `modules` and must target the other
 module's `index.ts` (`commons/index.ts` for `commons`). Inside `lending`, an import between
@@ -89,14 +98,15 @@ components must be an edge of `lending-components` and must target the component
 an import from any lending component, `root` included, to another module must also be an edge of
 `lending-components`. A module's `database.ts` may be imported as a value only by that module's
 face (`catalogue/index.ts`, `lending/index.ts`), which wires it, and as `import type` by that
-module's `infrastructure`. A cycle of value imports between files fails, naming the files.
+module's `infrastructure`; it is never re-exported. A cycle of value imports between files fails, naming the files.
 
 **G2.** Inside one component, an import from one layer to another must be an edge of `layers`;
 the public face and the database factory are not layers. Built-ins per layer are the table in
 [layers](../architecture/layers.md); `infrastructure` may import `node:sqlite` only as
 `import type`, because only the database factory opens a database (G4). Outside the layers,
 `database.ts` may import `node:sqlite` and every other file (`main.ts`, `commons`, the public
-faces) no built-in at all. `database.ts` may not re-export anything from `node:sqlite`. A layer
+faces) no built-in at all. `database.ts` may not re-export from `node:sqlite`
+(`export … from 'node:sqlite'`); handing out a value it imported is G4's to catch. A layer
 may not import its own component's `index.ts`: the face is for other components, and going
 through it would hide a layer violation.
 
