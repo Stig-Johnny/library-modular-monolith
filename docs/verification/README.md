@@ -1,14 +1,14 @@
 ---
 title: Verification
-status: reviewed 2026-11-26 — G1 and G2 built; G3–G7 designed
+status: reviewed 2026-11-26 — G1, G2 and the static parts of G3 and G4 built; the rest designed
 ---
 
 # Verification
 
 `node tools/verify/all.ts` runs the gates; G7 is the type check and test run. Both run in the
 worker VM and, once G7 lands, in CI. **Built so far:** the contract parser, G1 and G2 (each broken
-fixture fails with its expected message; `node --test` checks that). G3–G7 are designed below and
-not built. A gate counts as working only once its broken fixture fails for the right reason.
+fixture fails with its expected message; `node --test` checks that), and the static parts of G3
+and G4. Their start-up halves, G5, G6 and G7 are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
 
 ## Gates
 
