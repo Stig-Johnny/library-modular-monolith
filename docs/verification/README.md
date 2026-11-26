@@ -53,8 +53,10 @@ A file's place in `src/` decides its module, component and layer. The gates read
 | `src/catalogue/index.ts` | `catalogue` | `catalogue` | — (public face) |
 | `src/catalogue/<layer>/**` | `catalogue` | `catalogue` | `<layer>` |
 | `src/catalogue/database.ts` | `catalogue` | — | — (database factory) |
+| `src/catalogue/module.ts` | `catalogue` | — | — (event manifest) |
 | `src/lending/index.ts` | `lending` | `root` | — |
 | `src/lending/database.ts` | `lending` | — | — (database factory) |
+| `src/lending/module.ts` | `lending` | — | — (event manifest) |
 | `src/lending/<component>/index.ts` | `lending` | `<component>` | — (public face) |
 | `src/lending/<component>/<layer>/**` | `lending` | `<component>` | `<layer>` |
 
@@ -114,6 +116,41 @@ faces) no built-in at all. `database.ts` may not re-export from `node:sqlite`
 (`export … from 'node:sqlite'`); handing out a value it imported is G4's to catch. A layer
 may not import its own component's `index.ts`: the face is for other components, and going
 through it would hide a layer violation.
+
+## Code shapes G3 and G4 read
+
+**Event manifest (G3).** Each module has a `module.ts` that holds one literal and nothing else
+(no imports, no other statements):
+
+```ts
+export const manifest = {
+  publishes: { patron: ['BookPlacedOnHold', 'BookHoldCanceled'], book: ['BookDuplicateHoldFound'] },
+  handles: { book: ['BookPlacedOnHold', 'BookHoldCanceled'], patron: ['BookDuplicateHoldFound'] },
+} as const
+```
+
+Keys of `publishes` and `handles` are components of that module (`catalogue` for catalogue); values
+are arrays of event names as string literals. G3 reads it with the scanner's tokens and does not
+run it; any other shape fails. G3 fails when the manifests and the `events` contract differ in
+either direction: a publish or handle edge in one and not the other, a component that is not in the
+module, or an event listed twice. `module.ts` is imported only by its module's face and by
+`main.ts`; G2 allows it no built-in. At start-up the bus compares the handlers actually registered,
+and the publisher each `publish` names, with the same manifests (J05).
+
+**SQL (G4).** An owner runs SQL only through the capability its module's factory hands it, as a
+tagged template whose tag is a member named `sql`: `` db.sql`SELECT version FROM books WHERE id = ${id}` ``.
+`${ … }` stands for a bound value, never a name. G4 reads every such template in `src/` (the scanner
+keeps the text of templates tagged `.sql`) and:
+
+- finds the tables after `FROM`, `JOIN`, `INTO`, `UPDATE` and `TABLE`; each must be a table the
+  file's owner has in `data` (the owner is the file's component, or its module for the factory);
+- fails on `ATTACH`, `DETACH`, `PRAGMA`, a `${ … }` right after one of those keywords, a statement
+  that does not start with `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `WITH` or `CREATE TABLE`, and
+  more than one statement in a template ("SQL G4 cannot analyse");
+- fails on `node:sqlite`, `.exec(` and `.prepare(` anywhere except the module's `database.ts`.
+
+The factory's own SQL (creating tables, the outbox, receipts and dead letters) is in `database.ts`
+and is owned by the module. The same rules run again at runtime inside the capability (J05).
 
 ## G5: how a flow is compared
 
