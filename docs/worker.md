@@ -27,7 +27,11 @@ As built and verified on 2026-11-26:
 everything: both credential files and the worker's home (`EACCES`), the checkout and `.git` (`EROFS`), the
 OpenCode API, the gateway and SSH (`ECONNREFUSED`), the internet (`EHOSTUNREACH`), and its detached child was
 killed at the end of the check. An independent review (Codex) found six weaknesses in the first build of this
-boundary; all six were fixed before the first job.
+boundary; all six were fixed before the first job. A second review of the fixes found no high-severity
+issue and four medium ones, all fixed the same evening: a check now passes only on a framed final result
+that repository code cannot forge (a probe that printed a fake result and killed the runner was reported as
+failed), check output is streamed and capped, scratch space is a 256 MB tmpfs, and the verifier and the
+client start in places the worker cannot write.
 
 ## Data boundary
 
