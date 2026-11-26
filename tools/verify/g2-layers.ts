@@ -1,24 +1,8 @@
 import { existsSync } from 'node:fs'
 
-import {
-  loadContracts,
-  requireContract,
-  type Contract,
-} from './contracts.ts'
-import {
-  ImportError,
-  buildImportGraph,
-  type ImportGraph,
-} from './imports.ts'
+import { loadContracts } from './contracts.ts'
+import { edgeSet, graphOrViolation, sortViolations, type Violation } from './gate.ts'
 import { locate, relativeName, type Location } from './layout.ts'
-import type { Violation } from './g1-modules.ts'
-
-function edgeSet(contract: Contract, name: string): Set<string> {
-  if (contract.kind !== 'flowchart') {
-    throw new Error(`contract ${name} is not a flowchart`)
-  }
-  return new Set(contract.edges.map((edge) => `${edge.from} -> ${edge.to}`))
-}
 
 /** Why a built-in is not allowed at a location, or null when it is allowed. */
 function builtinViolation(
@@ -48,31 +32,10 @@ export function checkLayers(srcDir: string, contractsDir: string): Violation[] {
   if (!existsSync(srcDir)) return []
 
   const contracts = loadContracts(contractsDir)
-  const layerEdges = edgeSet(
-    requireContract(contracts, 'flowchart', 'layers'),
-    'layers',
-  )
+  const layerEdges = edgeSet(contracts, 'layers')
 
-  let graph: ImportGraph
-  try {
-    graph = buildImportGraph(srcDir)
-  } catch (error) {
-    if (error instanceof ImportError) {
-      const prefix = `${error.file}:${error.line}: `
-      const message = error.message.startsWith(prefix)
-        ? error.message.slice(prefix.length)
-        : error.message
-      return [
-        {
-          gate: 'G2',
-          file: relativeName(error.file, srcDir),
-          line: error.line,
-          message,
-        },
-      ]
-    }
-    throw error
-  }
+  const graph = graphOrViolation(srcDir, 'G2')
+  if (Array.isArray(graph)) return graph
 
   const violations: Violation[] = []
 
@@ -114,11 +77,5 @@ export function checkLayers(srcDir: string, contractsDir: string): Violation[] {
     }
   }
 
-  violations.sort((left, right) => {
-    if (left.file < right.file) return -1
-    if (left.file > right.file) return 1
-    return left.line - right.line
-  })
-
-  return violations
+  return sortViolations(violations)
 }

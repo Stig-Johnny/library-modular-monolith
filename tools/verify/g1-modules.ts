@@ -1,31 +1,11 @@
 import { existsSync } from 'node:fs'
 
-import {
-  loadContracts,
-  requireContract,
-  type Contract,
-} from './contracts.ts'
-import {
-  ImportError,
-  buildImportGraph,
-  findCycles,
-  type ImportGraph,
-} from './imports.ts'
+import { loadContracts } from './contracts.ts'
+import { findCycles } from './imports.ts'
+import { edgeSet, graphOrViolation, sortViolations, type Violation } from './gate.ts'
 import { locate, relativeName, type Location } from './layout.ts'
 
-export type Violation = {
-  gate: 'G1' | 'G2'
-  file: string
-  line: number
-  message: string
-}
-
-function edgeSet(contract: Contract, name: string): Set<string> {
-  if (contract.kind !== 'flowchart') {
-    throw new Error(`contract ${name} is not a flowchart`)
-  }
-  return new Set(contract.edges.map((edge) => `${edge.from} -> ${edge.to}`))
-}
+export type { Violation } from './gate.ts'
 
 function isModuleFace(module: string, target: string): boolean {
   if (module === 'catalogue') return target === 'catalogue/index.ts'
@@ -38,35 +18,11 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
   if (!existsSync(srcDir)) return []
 
   const contracts = loadContracts(contractsDir)
-  const moduleEdges = edgeSet(
-    requireContract(contracts, 'flowchart', 'modules'),
-    'modules',
-  )
-  const componentEdges = edgeSet(
-    requireContract(contracts, 'flowchart', 'lending-components'),
-    'lending-components',
-  )
+  const moduleEdges = edgeSet(contracts, 'modules')
+  const componentEdges = edgeSet(contracts, 'lending-components')
 
-  let graph: ImportGraph
-  try {
-    graph = buildImportGraph(srcDir)
-  } catch (error) {
-    if (error instanceof ImportError) {
-      const prefix = `${error.file}:${error.line}: `
-      const message = error.message.startsWith(prefix)
-        ? error.message.slice(prefix.length)
-        : error.message
-      return [
-        {
-          gate: 'G1',
-          file: relativeName(error.file, srcDir),
-          line: error.line,
-          message,
-        },
-      ]
-    }
-    throw error
-  }
+  const graph = graphOrViolation(srcDir, 'G1')
+  if (Array.isArray(graph)) return graph
 
   const violations: Violation[] = []
 
@@ -153,11 +109,5 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
     })
   }
 
-  violations.sort((left, right) => {
-    if (left.file < right.file) return -1
-    if (left.file > right.file) return 1
-    return left.line - right.line
-  })
-
-  return violations
+  return sortViolations(violations)
 }
