@@ -72,13 +72,16 @@ G1 and G2 but not for cycles.
 **G1.** An import between two modules must be an edge of `modules` and must target the other
 module's `index.ts`. Inside `lending`, an import between components (and from a component to
 another module) must be an edge of `lending-components` and must target the component's
-`index.ts`; a component reaches only its own module's `database.ts`. A cycle of value imports
-between files fails, naming the files.
+`index.ts`. A module's `database.ts` may be imported only from inside that module. A cycle of
+value imports between files fails, naming the files.
 
 **G2.** Inside one component, an import from one layer to another must be an edge of `layers`;
 the public face and the database factory are not layers. Built-ins per layer are the table in
 [layers](../architecture/layers.md); `infrastructure` may import `node:sqlite` only as
-`import type`, because only the database factory opens a database (G4).
+`import type`, because only the database factory opens a database (G4). Outside the layers,
+`database.ts` may import `node:sqlite` and every other file (`main.ts`, `commons`, the public
+faces) no built-in at all. A layer may not import its own component's `index.ts`: the face is for
+other components, and going through it would hide a layer violation.
 
 ## G5: how a flow is compared
 
