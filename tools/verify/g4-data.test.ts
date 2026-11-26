@@ -16,6 +16,16 @@ test('A: the good project has no G4 violations', () => {
 
 test('B: each broken fixture reports exactly one violation', () => {
   const cases: Array<{ name: string; expected: Violation }> = [
+    // Review addition: a factory owns its own module's tables, not another module's.
+    {
+      name: 'factory-other-module-table',
+      expected: {
+        gate: 'G4',
+        file: 'lending/database.ts',
+        line: 1,
+        message: 'table of another owner: catalogue_book (owned by catalogue)',
+      },
+    },
     {
       name: 'attach',
       expected: {

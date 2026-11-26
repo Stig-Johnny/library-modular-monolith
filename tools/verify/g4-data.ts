@@ -240,7 +240,8 @@ function analyseSql(text: string): Analysis {
       const name = takeName(tokens[index + 1])
       if (name !== null) tables.push(name)
     } else if (word === 'update') {
-      if (!isWord(tokens[index - 1], 'on')) {
+      // Review fix: the UPDATE of an upsert ("ON CONFLICT ... DO UPDATE SET") names no table.
+      if (!isWord(tokens[index - 1], 'on') && !isWord(tokens[index - 1], 'do')) {
         const name = takeName(tokens[index + 1])
         if (name !== null) tables.push(name)
       }
@@ -260,6 +261,14 @@ function analyseSql(text: string): Analysis {
   if (dynamic) return { reason: 'dynamic identifier' }
   return { tables, cteNames }
 }
+
+const COMPONENT_MODULE: Array<[string, string]> = [
+  ['catalogue', 'catalogue'],
+  ['patron', 'lending'],
+  ['book', 'lending'],
+  ['dailysheet', 'lending'],
+  ['patronprofile', 'lending'],
+]
 
 /** The owner named by the data contract, or null for files that own no table. */
 function ownerOf(file: string, srcDir: string): string | null {
@@ -335,11 +344,17 @@ export function checkData(srcDir: string, contractsDir: string): Violation[] {
       continue
     }
 
-    const ownTables = owned.get(owner)
+    // Review fix: a module's factory creates every table of the module, its components' included.
+    const ownTables = new Set(owned.get(owner) ?? [])
+    if (locate(template.file, srcDir)?.role === 'factory') {
+      for (const [component, module] of COMPONENT_MODULE) {
+        if (module === owner) for (const table of owned.get(component) ?? []) ownTables.add(table)
+      }
+    }
     for (const table of analysis.tables) {
       const name = table.toLowerCase()
       if (analysis.cteNames.has(name)) continue
-      if (ownTables !== undefined && ownTables.has(name)) continue
+      if (ownTables.has(name)) continue
       const other = tableOwner.get(name)
       if (other !== undefined && other !== owner) {
         violations.push({
