@@ -59,30 +59,46 @@ A file's place in `src/` decides its module, component and layer. The gates read
 | `src/lending/<component>/<layer>/**` | `lending` | `<component>` | `<layer>` |
 
 `<component>` is `patron`, `book`, `dailysheet` or `patronprofile`; `<layer>` is `domain`,
-`application`, `infrastructure` or `web`. Any other `.ts` file under `src/` fails both gates
+`application`, `infrastructure` or `web`. `src/commons/index.ts` is the face of `commons`. Any other
+file under `src/` (including a non-`.ts` file, a symlink or a directory named `*.ts`) fails G1
 ("file outside the source layout").
 
-**Imports the scanner accepts** (comments, strings and template literals are skipped):
+**What the scanner reads.** It tokenizes every file, including the code inside `${ … }` of a
+template literal; comments and the text of strings and templates are skipped. It accepts
 `import … from '<spec>'`, `import '<spec>'`, `import type … from '<spec>'`,
 `export … from '<spec>'` (re-exports count as imports) and `import('<literal>')`. A relative
-`<spec>` must name an existing `.ts` file. A `node:` built-in is allowed only where G2 allows it.
-Anything else fails: `require(`, `import(` with a non-literal argument, a bare package name (no
-dependencies, ADR 0002), a path that leaves `src/`, or a missing file. Type-only imports count for
-G1 and G2 but not for cycles.
+`<spec>` must name an existing `.ts` file exactly as it is spelled on disk, with no `%` or `\`
+(Node resolves a specifier as a URL, the gate as a path; both characters would let the two
+disagree). Type-only imports count for G1 and G2 but not for cycles. Everything else fails G1:
+`require(`, `import(` with a non-literal argument, a bare package name (no dependencies,
+ADR 0002), a path that leaves `src/`, a missing file.
+
+**No loading behind the scanner's back.** Outside `src/main.ts`, G1 fails on the identifiers
+`process`, `globalThis`, `global`, `eval`, `Function`, `getBuiltinModule`, `createRequire` and
+`dlopen`, on `.constructor` member access, and on regular-expression literals (use
+`new RegExp(…)`; a `/` the scanner cannot classify could otherwise hide the rest of a line).
+`main.ts` is the composition root and the only place that reads the environment.
+
+The gates are a **detector, not a sandbox**: generated code also runs only in the worker VM and in
+CI, and every patch is reviewed. The rules above close the routes a model could take by accident
+and the obvious deliberate ones.
 
 **G1.** An import between two modules must be an edge of `modules` and must target the other
-module's `index.ts`. Inside `lending`, an import between components (and from a component to
-another module) must be an edge of `lending-components` and must target the component's
-`index.ts`. A module's `database.ts` may be imported only from inside that module. A cycle of
-value imports between files fails, naming the files.
+module's `index.ts` (`commons/index.ts` for `commons`). Inside `lending`, an import between
+components must be an edge of `lending-components` and must target the component's `index.ts`;
+an import from any lending component, `root` included, to another module must also be an edge of
+`lending-components`. A module's `database.ts` may be imported as a value only by that module's
+face (`catalogue/index.ts`, `lending/index.ts`), which wires it, and as `import type` by that
+module's `infrastructure`. A cycle of value imports between files fails, naming the files.
 
 **G2.** Inside one component, an import from one layer to another must be an edge of `layers`;
 the public face and the database factory are not layers. Built-ins per layer are the table in
 [layers](../architecture/layers.md); `infrastructure` may import `node:sqlite` only as
 `import type`, because only the database factory opens a database (G4). Outside the layers,
 `database.ts` may import `node:sqlite` and every other file (`main.ts`, `commons`, the public
-faces) no built-in at all. A layer may not import its own component's `index.ts`: the face is for
-other components, and going through it would hide a layer violation.
+faces) no built-in at all. `database.ts` may not re-export anything from `node:sqlite`. A layer
+may not import its own component's `index.ts`: the face is for other components, and going
+through it would hide a layer violation.
 
 ## G5: how a flow is compared
 
