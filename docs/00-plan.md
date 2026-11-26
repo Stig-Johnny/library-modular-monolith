@@ -29,7 +29,7 @@ crashes and races, and runtime signals for what gates cannot catch.
 
 | # | Phase | Done when |
 |---|---|---|
-| P0 | Setup: worker profile for this repo, Node 24 in the worker VM, `typescript` review decided | `worker.py status` healthy for this repo |
+| P0 | Setup: worker profile for this repo, Node 24 in the worker VM, `typescript` review decided | **Done 2026-11-26**: VM verified (41/41 checks, hostile probe refused); `typescript` 6.0.3 approved |
 | P1 | Diagrams (drafted and reviewed 2026-11-26). DeepSeek re-derives the Java import graph and event flow independently (J01); differences are resolved | Owner approves contracts, scenarios S1–S26 and findings F1–F13 |
 | **P2** | **Pilot slice** (below) | Gates reject their fixtures; slice green; metrics recorded; owner decides to continue |
 | P3 | Gate G6 (clones); `catalogue` complete; ADR 0006 runtime layer: metrics, retries, dead letters, replay command | Gates green; crash tests green |

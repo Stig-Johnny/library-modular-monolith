@@ -7,15 +7,27 @@ status: reviewed 2026-11-26
 
 ## Boundary
 
-- **DeepSeek** (`deepseek-flash`) runs as an OpenCode agent inside an isolated Linux VM: no internet,
-  no credentials, no push rights, no shared folders. Its only way out is a capped, metered gateway on
-  the host, which holds the key.
-- Each job is bounded: a `plan` step (5 model steps) reviewed by Claude, then a `build` step (15
-  steps), then the patch is exported and reviewed again.
-- **Generated code runs only in the VM and in CI**, never on the host. The host applies a reviewed
-  patch.
-- **Protected paths:** a patch touching `docs/architecture/**`, `tools/verify/**` or a ported test's
-  expected values needs the owner's approval (ADR 0005).
+As built and verified on 2026-11-26:
+
+- **DeepSeek** (`deepseek-flash`) runs as an OpenCode 2.2.6 agent in its own Linux VM: no shared folders, no
+  internet, no credentials, no push rights. Its only way out is a capped, metered gateway on the host, which
+  holds the key. The VM holds only the gateway's worker token, never the API key.
+- **Two accounts.** OpenCode runs as `worker`; its only shell is a fixed `repo-tool` (git inspection and three
+  checks). **Repository code runs as a second account, `checker`**: each check goes through a root-owned socket
+  to a fresh systemd unit that cannot read either credential or the worker's home, cannot reach the OpenCode
+  API, the gateway or SSH, cannot write the checkout, and is killed with all its children when it ends.
+- **Config cannot be changed from inside.** Project and user OpenCode config are disabled, formatters are off,
+  and edits to config and instruction files are denied.
+- Each job is bounded: a `plan` step (5 model steps) reviewed by Claude, then a `build` step (15 steps), then the
+  patch is exported and reviewed again. **Generated code runs only in the VM and in CI**, never on the host.
+- **Protected paths:** a patch touching `docs/architecture/**`, `tools/verify/**` or a ported test's expected
+  values needs the owner's approval (ADR 0005).
+
+**Verified:** the VM's own verifier passes 41 of 41 checks. A hostile probe run as repository code was refused
+everything: both credential files and the worker's home (`EACCES`), the checkout and `.git` (`EROFS`), the
+OpenCode API, the gateway and SSH (`ECONNREFUSED`), the internet (`EHOSTUNREACH`), and its detached child was
+killed at the end of the check. An independent review (Codex) found six weaknesses in the first build of this
+boundary; all six were fixed before the first job.
 
 ## Data boundary
 
