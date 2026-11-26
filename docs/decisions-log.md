@@ -23,6 +23,7 @@ overruled.
 | D9 | Delivery semantics | FIFO per module outbox; receipts per `(eventId, handlerId)`; retries then dead letter; held stream per publishing aggregate | Claude as owner |
 | D10 | Flow comparison | Order across deliveries is the contract (deterministic dispatch); handlers of one publication compared as a set; plus final state | Claude as owner |
 | D11 | Worker profile (P0) | **Done 2026-11-26.** A second, separately sealed VM for this repo, sharing the gateway, its ledger and the one-job-at-a-time lock; Node v24.22.3 LTS (checksum file signed by a Node release key). Hardened after an independent review: repository code runs as a separate account. Boundary in [worker](worker.md) | **Owner**, 2026-11-26 |
+| D12 | Back-to-back publications of one event (G5) | A set of same-sender, same-event lines ends where a receiver repeats; the repeat starts the next publication. No diagram change ([#10](https://github.com/Stig-Johnny/library-modular-monolith/issues/10)) | **Owner**, 2026-11-26 |
 
 ## Review round, 2026-11-26
 
