@@ -52,6 +52,18 @@ The thinnest path that exercises every hard part:
 - Both concurrency tests: the deterministic stale-view duplicate, and the true version conflict
   between two dispatchers.
 
+## Evidence features (D13)
+
+Each answers "how do you know?" with an artifact rather than a claim.
+
+| Feature | What it produces | When |
+|---|---|---|
+| **Intended vs actual** | `node tools/verify/extract.ts` writes the module, component and event diagrams as the code has them (from the gates' own graphs), stamped with the commit, and a diff against the approved contracts. With G5, the recorder adds the observed runtime view: intended, extracted, observed | after J04 |
+| **Review findings files** | `docs/reviews/<job>.md` per job: each finding with severity, `file:line`, rule, reviewer, disposition (fixed, accepted with reason, rejected with reason) and the base and head commit it was raised against | from J03, backfilled |
+| **Exceptions** | Every gate waiver, starting with the G6 clone baseline, records owner, rationale, scope and expiry; an expired exception fails its gate | with G6 (P3); the format now |
+| **Reuse plan** | Every plan job lists the existing code it inspected and what it will reuse or extend; review checks the plan against the diff | from J05 |
+| **Capability IDs** | Scenarios S1–S26 keep stable IDs linked to their flow and test; a generated table shows which have a passing acceptance test | with the pilot slice (P2) |
+
 **Measured:** review minutes per accepted change, defects caught by gates versus by review, gate
 false alarms, CI time, worker requests and cost per accepted change.
 
