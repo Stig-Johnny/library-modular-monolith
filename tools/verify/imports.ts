@@ -359,8 +359,11 @@ export function tokenize(
     const last = tokens[tokens.length - 1]
     if (last === undefined) return false
     if (last.type === 'identifier') return !REGEX_AFTER_KEYWORD.has(last.value)
-    // ">" closes type arguments (db.all<Row>`...`); "x > `s`" is rare and fails closed.
-    return last.type === 'punctuation' && (last.value === ')' || last.value === ']' || last.value === '>')
+    // ">" closes type arguments (db.all<Row>`...`), but not the ">" of an arrow "=>", which
+    // returns a plain template. "x > `s`" is rare and fails closed.
+    if (last.type !== 'punctuation') return false
+    if (last.value === '>') return !isPunctuation(tokens[tokens.length - 2], '=')
+    return last.value === ')' || last.value === ']'
   }
 
   function skipTemplate(startLine: number): void {
