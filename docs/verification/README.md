@@ -41,6 +41,45 @@ Why our own gates rather than dependency-cruiser and jscpd: our security rule fo
   `a-->>b: Message` (event delivery).
 - Anything else, a missing contract, or a duplicate name fails the parser.
 
+## Source layout (what G1 and G2 read)
+
+A file's place in `src/` decides its module, component and layer. The gates read nothing else.
+
+| Path | Module | Component | Layer |
+|---|---|---|---|
+| `src/main.ts` | `main` | — | — |
+| `src/commons/**` | `commons` | — | — |
+| `src/catalogue/index.ts` | `catalogue` | `catalogue` | — (public face) |
+| `src/catalogue/<layer>/**` | `catalogue` | `catalogue` | `<layer>` |
+| `src/catalogue/database.ts` | `catalogue` | — | — (database factory) |
+| `src/lending/index.ts` | `lending` | `root` | — |
+| `src/lending/database.ts` | `lending` | — | — (database factory) |
+| `src/lending/<component>/index.ts` | `lending` | `<component>` | — (public face) |
+| `src/lending/<component>/<layer>/**` | `lending` | `<component>` | `<layer>` |
+
+`<component>` is `patron`, `book`, `dailysheet` or `patronprofile`; `<layer>` is `domain`,
+`application`, `infrastructure` or `web`. Any other `.ts` file under `src/` fails both gates
+("file outside the source layout").
+
+**Imports the scanner accepts** (comments, strings and template literals are skipped):
+`import … from '<spec>'`, `import '<spec>'`, `import type … from '<spec>'`,
+`export … from '<spec>'` (re-exports count as imports) and `import('<literal>')`. A relative
+`<spec>` must name an existing `.ts` file. A `node:` built-in is allowed only where G2 allows it.
+Anything else fails: `require(`, `import(` with a non-literal argument, a bare package name (no
+dependencies, ADR 0002), a path that leaves `src/`, or a missing file. Type-only imports count for
+G1 and G2 but not for cycles.
+
+**G1.** An import between two modules must be an edge of `modules` and must target the other
+module's `index.ts`. Inside `lending`, an import between components (and from a component to
+another module) must be an edge of `lending-components` and must target the component's
+`index.ts`; a component reaches only its own module's `database.ts`. A cycle of value imports
+between files fails, naming the files.
+
+**G2.** Inside one component, an import from one layer to another must be an edge of `layers`;
+the public face and the database factory are not layers. Built-ins per layer are the table in
+[layers](../architecture/layers.md); `infrastructure` may import `node:sqlite` only as
+`import type`, because only the database factory opens a database (G4).
+
 ## G5: how a flow is compared
 
 The recorder wraps the command entry points of every use case, every port adapter, the HTTP router
