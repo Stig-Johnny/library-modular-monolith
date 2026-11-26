@@ -1,0 +1,15 @@
+{
+  "name": "library-modular-monolith",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A Node/TypeScript modular monolith whose Mermaid diagrams are contracts checked against the code.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test --experimental-test-coverage",
+    "verify": "node tools/verify/all.ts"
+  }
+}
