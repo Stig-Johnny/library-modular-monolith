@@ -70,5 +70,14 @@
     "owner": "Claude (lead)",
     "rationale": "Forced by G4: each module's SQL (outbox statements) and its transaction literals (BEGIN IMMEDIATE, COMMIT, ROLLBACK) must be string literals in its own factory, and commons may hold no SQL. Re-review with P7 (PostgreSQL).",
     "expires": "2027-05-27"
+  },
+  {
+    "files": [
+      "src/catalogue/application/add-book.ts",
+      "src/catalogue/application/add-book-instance.ts"
+    ],
+    "owner": "Claude (lead)",
+    "rationale": "Two commands validating their own fields one at a time, as the code standards ask: the shape repeats, the knowledge does not. Forcing one home produced an unused overloaded validator (J06-Q4b), which is worse than the repetition.",
+    "expires": "2027-05-27"
   }
 ]
