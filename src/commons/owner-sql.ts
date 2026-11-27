@@ -5,6 +5,10 @@ export type SqlResult = {
   changes: number
 }
 
+export type OwnerSql = {
+  sql(strings: TemplateStringsArray, ...values: SqlValue[]): SqlResult
+}
+
 export class SqlCapabilityError extends Error {
   constructor(message: string) {
     super(message)
@@ -453,7 +457,7 @@ export function createOwnerSql(options: {
   ownTables: readonly string[]
   allTables: readonly string[]
   prepareChecked: (checkedSql: string) => Statement
-}): { sql(strings: TemplateStringsArray, ...values: SqlValue[]): SqlResult } {
+}): OwnerSql {
   const ownTables = lowerSet(options.ownTables)
   const allTables = lowerSet(options.allTables)
 

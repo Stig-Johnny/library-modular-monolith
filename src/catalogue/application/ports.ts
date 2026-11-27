@@ -1,11 +1,10 @@
-import type { Clock, DomainEvent } from '../../commons/index.ts'
-import type { Book, BookInstance, Isbn, ValidationError } from '../domain/index.ts'
-
-export type IdGenerator = {
-  next(): string
-}
-
-export type Publisher = (event: DomainEvent) => void
+import type {
+  Clock,
+  IdGenerator,
+  Publisher,
+  ValidationError,
+} from '../../commons/index.ts'
+import type { Book, BookInstance, Isbn } from '../domain/index.ts'
 
 export type Books = {
   findByIsbn(isbn: Isbn): Book | undefined

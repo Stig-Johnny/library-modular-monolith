@@ -1,4 +1,10 @@
-import type { Bus, Clock, DomainEvent } from '../../commons/index.ts'
+import type {
+  Bus,
+  Clock,
+  DomainEvent,
+  IdGenerator,
+  OwnerSql,
+} from '../../commons/index.ts'
 import {
   onBookCheckedOut,
   onBookHoldCanceled,
@@ -7,21 +13,17 @@ import {
   onBookPlacedOnHold,
   onBookReturned,
 } from './application/handlers.ts'
-import type { IdGenerator } from './application/ports.ts'
-import type { BookCapability } from './infrastructure/books.ts'
 import { createBooks } from './infrastructure/books.ts'
 
 export * from './domain/index.ts'
 export { createBooks, createBookQueries } from './infrastructure/books.ts'
 export type {
-  BookCapability,
   BookQueries,
   BookView,
 } from './infrastructure/books.ts'
-export type { IdGenerator } from './application/ports.ts'
 
 export type BookHandlerDependencies = {
-  capability: BookCapability
+  capability: OwnerSql
   bus: Bus
   clock: Clock
   ids: IdGenerator

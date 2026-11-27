@@ -1,11 +1,5 @@
-import type { Clock, DomainEvent } from '../../../commons/index.ts'
+import type { Clock, IdGenerator, Publisher } from '../../../commons/index.ts'
 import type { Book } from '../domain/index.ts'
-
-export type IdGenerator = {
-  next(): string
-}
-
-export type Publisher = (event: DomainEvent) => void
 
 export type Books = {
   find(bookId: string): Book | undefined

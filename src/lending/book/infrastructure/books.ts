@@ -1,16 +1,14 @@
-import type { BookId, BookType } from '../../../catalogue/index.ts'
+import { bookTypeOf, type BookId, type BookType } from '../../../catalogue/index.ts'
 import {
   AggregateRootIsStale,
+  readInteger,
+  readNullableInteger,
+  readText,
+  type OwnerSql,
   type Row,
-  type SqlResult,
-  type SqlValue,
 } from '../../../commons/index.ts'
 import type { Book } from '../domain/index.ts'
 import type { Books } from '../application/ports.ts'
-
-export type BookCapability = {
-  sql(strings: TemplateStringsArray, ...values: SqlValue[]): SqlResult
-}
 
 export type BookView = {
   bookId: BookId
@@ -24,39 +22,29 @@ export type BookQueries = {
   findCheckedOutBook(bookId: string, patronId: string): BookView | null
 }
 
-function text(value: SqlValue | undefined): string {
-  if (typeof value === 'string') return value
-  if (value === null || value === undefined) return ''
-  return String(value)
-}
-
-function number(value: SqlValue | undefined): number {
-  if (typeof value === 'number') return value
-  if (typeof value === 'bigint') return Number(value)
-  throw new Error('column is not numeric')
-}
-
 function bookFromRow(row: Row): Book {
+  const bookType = bookTypeOf(readText(row, 'book_type'))
+  if (!bookType.ok) throw bookType.error
   const base = {
-    bookId: text(row['book_id']),
-    bookType: text(row['book_type']) as BookType,
-    libraryBranchId: text(row['library_branch_id']),
-    version: number(row['version']),
+    bookId: readText(row, 'book_id'),
+    bookType: bookType.value,
+    libraryBranchId: readText(row, 'library_branch_id'),
+    version: readInteger(row, 'version'),
   }
-  const state = text(row['state'])
+  const state = readText(row, 'state')
   if (state === 'OnHold') {
     return {
       ...base,
       state: 'OnHold',
-      byPatron: text(row['by_patron']),
-      till: row['till'] === null ? null : number(row['till']),
+      byPatron: readText(row, 'by_patron'),
+      till: readNullableInteger(row, 'till'),
     }
   }
   if (state === 'CheckedOut') {
     return {
       ...base,
       state: 'CheckedOut',
-      byPatron: text(row['by_patron']),
+      byPatron: readText(row, 'by_patron'),
     }
   }
   if (state !== 'Available') throw new Error(`unknown book state: ${state}`)
@@ -79,7 +67,7 @@ function viewOf(book: Book): BookView {
   }
 }
 
-export function createBooks(db: BookCapability): Books {
+export function createBooks(db: OwnerSql): Books {
   return {
     find(bookId: string): Book | undefined {
       const row = db.sql`
@@ -111,7 +99,7 @@ export function createBooks(db: BookCapability): Books {
   }
 }
 
-export function createBookQueries(db: BookCapability): BookQueries {
+export function createBookQueries(db: OwnerSql): BookQueries {
   const books = createBooks(db)
   return {
     findAvailableBook(bookId) {

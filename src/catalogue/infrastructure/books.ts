@@ -1,12 +1,8 @@
+import { readText, type OwnerSql } from '../../commons/index.ts'
 import type { Book, BookInstance } from '../domain/index.ts'
 import type { Books } from '../application/ports.ts'
-import type { CatalogueCapability } from '../database.ts'
 
-function text(value: string | number | bigint | null): string {
-  return value === null ? '' : String(value)
-}
-
-export function createBooks(db: CatalogueCapability): Books {
+export function createBooks(db: OwnerSql): Books {
   return {
     findByIsbn(isbn) {
       const rows = db.sql`
@@ -17,10 +13,10 @@ export function createBooks(db: CatalogueCapability): Books {
       const row = rows[0]
       if (row === undefined) return undefined
       const book: Book = {
-        id: text(row.id),
-        isbn: text(row.isbn),
-        title: text(row.title),
-        author: text(row.author),
+        id: readText(row, 'id'),
+        isbn: readText(row, 'isbn'),
+        title: readText(row, 'title'),
+        author: readText(row, 'author'),
       }
       return book
     },

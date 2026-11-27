@@ -8,12 +8,18 @@ import type {
   AddBookInstanceInput,
   AddBookInstanceRejection,
   ApplicationPorts,
-  IdGenerator,
 } from './application/ports.ts'
-import type { Book, BookInstance, Result, ValidationError } from './domain/index.ts'
-import type { Bus, Clock } from '../commons/index.ts'
+import type { Book, BookInstance } from './domain/index.ts'
+import type {
+  Bus,
+  Clock,
+  IdGenerator,
+  Result,
+  ValidationError,
+} from '../commons/index.ts'
 
 export type { BookId, BookType } from './domain/index.ts'
+export { bookTypeOf } from './domain/index.ts'
 export type { BookInstanceAddedToCatalogue } from './domain/index.ts'
 
 export type Catalogue = {

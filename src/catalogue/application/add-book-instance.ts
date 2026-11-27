@@ -1,10 +1,16 @@
-import { newEvent } from '../../commons/index.ts'
-import { bookTypeOf, err, isbnOf, ok, type BookInstance } from '../domain/index.ts'
-import type { AddBookInstanceInput, ApplicationPorts } from './ports.ts'
+import {
+  err,
+  newEvent,
+  ok,
+  type Result,
+  type ValidationError,
+} from '../../commons/index.ts'
+import { bookTypeOf, isbnOf, type BookInstance } from '../domain/index.ts'
 import type {
+  AddBookInstanceInput,
   AddBookInstanceRejection,
+  ApplicationPorts,
 } from './ports.ts'
-import type { Result, ValidationError } from '../domain/index.ts'
 
 export function addBookInstance(
   input: AddBookInstanceInput,

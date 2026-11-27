@@ -1,5 +1,5 @@
 import type { Isbn } from './isbn.ts'
-import { err, ok, ValidationError, type Result } from './result.ts'
+import { err, ok, ValidationError, type Result } from '../../commons/index.ts'
 
 export type BookId = string
 export type BookType = 'Restricted' | 'Circulating'
@@ -20,20 +20,23 @@ export type BookInstance = {
   readonly libraryBranchId: string
 }
 
-export function bookTitleOf(input: string): Result<BookTitle, ValidationError> {
+function trimmedNonEmpty(
+  field: string,
+  input: string,
+): Result<string, ValidationError> {
   const trimmed = input.trim()
   if (trimmed.length === 0) {
-    return err(new ValidationError('title', 'title must not be empty'))
+    return err(new ValidationError(field, `${field} must not be empty`))
   }
   return ok(trimmed)
 }
 
+export function bookTitleOf(input: string): Result<BookTitle, ValidationError> {
+  return trimmedNonEmpty('title', input)
+}
+
 export function authorOf(input: string): Result<Author, ValidationError> {
-  const trimmed = input.trim()
-  if (trimmed.length === 0) {
-    return err(new ValidationError('author', 'author must not be empty'))
-  }
-  return ok(trimmed)
+  return trimmedNonEmpty('author', input)
 }
 
 export function bookTypeOf(input: string): Result<BookType, ValidationError> {

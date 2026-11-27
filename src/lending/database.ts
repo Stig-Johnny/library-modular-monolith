@@ -5,29 +5,18 @@ import {
   createOwnerSql,
   createStatementOutbox,
   createStatementReceiptStore,
+  isConstraintError,
   type Manifest,
   type ModulePorts,
-  type SqlResult,
-  type SqlValue,
-  type Statement,
+  type OwnerSql,
+  type SqliteHandle,
 } from '../commons/index.ts'
 
-export type LendingCapability = {
-  sql(strings: TemplateStringsArray, ...values: SqlValue[]): SqlResult
-}
-
 export type LendingDatabase = {
-  patron: LendingCapability
-  book: LendingCapability
-  dailysheet: LendingCapability
+  patron: OwnerSql
+  book: OwnerSql
+  dailysheet: OwnerSql
   ports: ModulePorts
-  close(): void
-}
-
-type LendingDb = {
-  exec(text: string): void
-  prepare(text: string): Statement
-  isTransaction: boolean
   close(): void
 }
 
@@ -43,19 +32,12 @@ const ALL_TABLES = [
   'lending_dead_letters',
 ] as const
 
-function isConstraintError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false
-  const candidate = error as { code?: unknown; errcode?: unknown }
-  if (candidate.code !== 'ERR_SQLITE_ERROR') return false
-  if (typeof candidate.errcode !== 'number') return false
-  return (candidate.errcode & 255) === 19
-}
-
 export function openLendingDatabase(
   path: string,
   manifest: Manifest,
 ): LendingDatabase {
-  const db = new DatabaseSync(path) as unknown as LendingDb
+  // The driver's declared statement type is wider than the Statement port.
+  const db = new DatabaseSync(path) as unknown as SqliteHandle
 
   db.exec('CREATE TABLE IF NOT EXISTS patrons (patron_id TEXT PRIMARY KEY, patron_type TEXT NOT NULL, version INTEGER NOT NULL)')
   db.exec('CREATE TABLE IF NOT EXISTS patron_holds (patron_id TEXT NOT NULL, book_id TEXT NOT NULL, library_branch_id TEXT NOT NULL, till INTEGER NULL, PRIMARY KEY (patron_id, book_id))')
@@ -69,7 +51,7 @@ export function openLendingDatabase(
 
   const prepareChecked = (checkedSql: string) => db.prepare(checkedSql)
 
-  function capability(owner: string, ownTables: readonly string[]): LendingCapability {
+  function capability(owner: string, ownTables: readonly string[]): OwnerSql {
     return createOwnerSql({
       owner,
       ownTables: [...ownTables],

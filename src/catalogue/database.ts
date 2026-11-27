@@ -5,27 +5,16 @@ import {
   createOwnerSql,
   createRefusingReceiptStore,
   createStatementOutbox,
+  isConstraintError,
   type Manifest,
   type ModulePorts,
-  type SqlResult,
-  type SqlValue,
-  type Statement,
+  type OwnerSql,
+  type SqliteHandle,
 } from '../commons/index.ts'
 
-export type CatalogueCapability = {
-  sql(strings: TemplateStringsArray, ...values: SqlValue[]): SqlResult
-}
-
 export type CatalogueDatabase = {
-  capability: CatalogueCapability
+  capability: OwnerSql
   ports: ModulePorts
-  close(): void
-}
-
-type CatalogueDb = {
-  exec(text: string): void
-  prepare(text: string): Statement
-  isTransaction: boolean
   close(): void
 }
 
@@ -50,19 +39,12 @@ const ALL_TABLES = [
   'lending_dead_letters',
 ] as const
 
-function isConstraintError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false
-  const candidate = error as { code?: unknown; errcode?: unknown }
-  if (candidate.code !== 'ERR_SQLITE_ERROR') return false
-  if (typeof candidate.errcode !== 'number') return false
-  return (candidate.errcode & 255) === 19
-}
-
 export function openCatalogueDatabase(
   path: string,
   manifest: Manifest,
 ): CatalogueDatabase {
-  const db = new DatabaseSync(path) as unknown as CatalogueDb
+  // The driver's declared statement type is wider than the Statement port.
+  const db = new DatabaseSync(path) as unknown as SqliteHandle
 
   db.exec('CREATE TABLE IF NOT EXISTS catalogue_book (id TEXT PRIMARY KEY, isbn TEXT NOT NULL UNIQUE, title TEXT NOT NULL, author TEXT NOT NULL)')
   db.exec('CREATE TABLE IF NOT EXISTS catalogue_book_instance (id TEXT PRIMARY KEY, isbn TEXT NOT NULL, book_type TEXT NOT NULL, library_branch_id TEXT NOT NULL)')

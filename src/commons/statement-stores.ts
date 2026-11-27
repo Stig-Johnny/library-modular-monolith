@@ -10,6 +10,14 @@ import type {
 } from './event.ts'
 import type { Row, Statement, TransactionControls } from './statement.ts'
 
+export function isConstraintError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const candidate = error as { code?: unknown; errcode?: unknown }
+  if (candidate.code !== 'ERR_SQLITE_ERROR') return false
+  if (typeof candidate.errcode !== 'number') return false
+  return (candidate.errcode & 255) === 19
+}
+
 export type OutboxStatements = {
   insert: Statement
   unsent: Statement

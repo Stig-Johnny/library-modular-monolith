@@ -63,6 +63,12 @@ export type Clock = {
   now(): number
 }
 
+export type IdGenerator = {
+  next(): string
+}
+
+export type Publisher = (event: DomainEvent) => void
+
 export function newEvent(input: {
   type: string
   aggregateId: string

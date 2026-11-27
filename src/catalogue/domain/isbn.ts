@@ -1,4 +1,4 @@
-import { err, ok, ValidationError, type Result } from './result.ts'
+import { err, ok, ValidationError, type Result } from '../../commons/index.ts'
 
 export type Isbn = string
 

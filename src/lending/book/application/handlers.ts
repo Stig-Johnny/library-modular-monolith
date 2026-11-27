@@ -1,4 +1,4 @@
-import type { BookType } from '../../../catalogue/index.ts'
+import { bookTypeOf } from '../../../catalogue/index.ts'
 import { newEvent, type DomainEvent } from '../../../commons/index.ts'
 import {
   cancelHold,
@@ -33,15 +33,17 @@ export function onBookInstanceAdded(
   ports: ApplicationPorts,
 ): void {
   const bookId = textOf(event, 'bookId')
-  const bookType = textOf(event, 'bookType')
+  const bookTypeText = textOf(event, 'bookType')
   const libraryBranchId = textOf(event, 'libraryBranchId')
-  if (bookId === undefined || bookType === undefined || libraryBranchId === undefined) {
+  if (bookId === undefined || bookTypeText === undefined || libraryBranchId === undefined) {
     return
   }
+  const bookType = bookTypeOf(bookTypeText)
+  if (!bookType.ok) throw bookType.error
   ports.books.insert(
     newAvailableBook({
       bookId,
-      bookType: bookType as BookType,
+      bookType: bookType.value,
       libraryBranchId,
     }),
   )

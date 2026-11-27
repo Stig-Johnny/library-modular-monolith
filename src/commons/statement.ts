@@ -15,3 +15,10 @@ export type TransactionControls = {
   /** Whether the database still has a transaction open (node:sqlite: db.isTransaction). */
   isActive(): boolean
 }
+
+export type SqliteHandle = {
+  exec(text: string): void
+  prepare(text: string): Statement
+  isTransaction: boolean
+  close(): void
+}
