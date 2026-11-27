@@ -9,9 +9,9 @@ function isDigit(character: string): boolean {
 function isValid(isbn: string): boolean {
   if (isbn.length !== 10) return false
   for (let index = 0; index < 9; index += 1) {
-    if (!isDigit(isbn[index])) return false
+    if (!isDigit(isbn.charAt(index))) return false
   }
-  const last = isbn[9]
+  const last = isbn.charAt(9)
   return isDigit(last) || last === 'X'
 }
 

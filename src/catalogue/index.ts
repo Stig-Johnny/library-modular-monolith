@@ -20,7 +20,6 @@ import type {
 
 export type { BookId, BookType } from './domain/index.ts'
 export { bookIdOf, bookTypeOf } from './domain/index.ts'
-export type { BookInstanceAddedToCatalogue } from './domain/index.ts'
 
 export type Catalogue = {
   addBook(input: AddBookInput): Result<Book, ValidationError>
@@ -29,7 +28,7 @@ export type Catalogue = {
   ): Result<BookInstance, AddBookInstanceRejection>
 }
 
-export type CatalogueDependencies = {
+type CatalogueDependencies = {
   catalogue: CatalogueDatabase
   bus: Bus
   clock: Clock

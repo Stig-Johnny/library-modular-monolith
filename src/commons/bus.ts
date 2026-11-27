@@ -81,8 +81,8 @@ function wiringProblems(
   }
 
   for (const group of registrations.values()) {
-    if (group.length > 1) {
-      const handler = group[0]
+    const handler = group[0]
+    if (group.length > 1 && handler !== undefined) {
       problems.add(
         `duplicate registration: ${handler.type} -> ${handler.component} (${handler.module})`,
       )
@@ -92,6 +92,7 @@ function wiringProblems(
   const portNames = ['manifest', 'outbox', 'receipts', 'transaction'] as const
   for (const module of Object.keys(modules).sort()) {
     const ports = modules[module]
+    if (ports === undefined) continue
     for (const port of portNames) {
       if (!Object.hasOwn(ports, port)) {
         problems.add(`missing port: ${port} (${module})`)
@@ -100,8 +101,9 @@ function wiringProblems(
     if (!Object.hasOwn(ports, 'manifest')) continue
     const handles = ports.manifest.handles
     for (const component of Object.keys(handles).sort()) {
-      if (!Object.hasOwn(handles, component)) continue
-      for (const type of handles[component]) {
+      const types = handles[component]
+      if (types === undefined) continue
+      for (const type of types) {
         const key = manifestKey(module, component, type)
         manifestKeys.add(key)
         if (!registered.has(key)) {
@@ -156,12 +158,15 @@ export function createBus(options: BusOptions): Bus {
       if (problems.length > 0) throw new WiringError(problems)
       const grouped: Record<string, RegisteredHandler[]> = {}
       for (const handler of handlers) {
-        if (!Object.hasOwn(grouped, handler.type)) grouped[handler.type] = []
-        grouped[handler.type].push(handler)
+        const bucket = grouped[handler.type]
+        if (bucket === undefined) grouped[handler.type] = [handler]
+        else bucket.push(handler)
       }
       const frozen: Record<string, readonly RegisteredHandler[]> = {}
       for (const type of Object.keys(grouped)) {
-        const sorted = grouped[type].sort(byHandlerId)
+        const group = grouped[type]
+        if (group === undefined) continue
+        const sorted = group.sort(byHandlerId)
         const records: RegisteredHandler[] = sorted.map((handler) =>
           Object.freeze({ ...handler }),
         )
@@ -177,29 +182,30 @@ export function createBus(options: BusOptions): Bus {
 
     publisherFor(module, component) {
       return (event) => {
-        const known = Object.hasOwn(modules, module)
+        const modulePorts = modules[module]
         const manifest =
-          known && Object.hasOwn(modules[module], 'manifest')
-            ? modules[module].manifest
+          modulePorts !== undefined && Object.hasOwn(modulePorts, 'manifest')
+            ? modulePorts.manifest
             : undefined
-        const allowed =
+        const declared =
           manifest !== undefined && Object.hasOwn(manifest.publishes, component)
             ? manifest.publishes[component]
-            : []
+            : undefined
+        const allowed = declared === undefined ? [] : declared
         if (!allowed.includes(event.type)) {
           throw new PublisherError(component, module, event.type)
         }
-        if (!known || !Object.hasOwn(modules[module], 'outbox')) {
+        if (modulePorts === undefined || !Object.hasOwn(modulePorts, 'outbox')) {
           throw new Error(`no outbox for module: ${module}`)
         }
-        modules[module].outbox.append({ event, publisher: { module, component } })
+        modulePorts.outbox.append({ event, publisher: { module, component } })
       }
     },
 
     handlersFor(type) {
       requireSealed()
-      if (!Object.hasOwn(handlersByType, type)) return emptyHandlers
-      return handlersByType[type]
+      const registered = handlersByType[type]
+      return registered === undefined ? emptyHandlers : registered
     },
 
     moduleNames() {
@@ -209,10 +215,11 @@ export function createBus(options: BusOptions): Bus {
 
     ports(module) {
       requireSealed()
-      if (!Object.hasOwn(modules, module)) {
+      const ports = modules[module]
+      if (ports === undefined) {
         throw new Error(`unknown module: ${module}`)
       }
-      return modules[module]
+      return ports
     },
   }
 }

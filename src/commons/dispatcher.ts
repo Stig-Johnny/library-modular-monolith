@@ -69,10 +69,10 @@ export function createDispatcher({
               ) {
                 continue
               }
-              const attempt =
-                (Object.hasOwn(row.attempts, handler.handlerId)
-                  ? row.attempts[handler.handlerId]
-                  : 0) + 1
+              const previous = Object.hasOwn(row.attempts, handler.handlerId)
+                ? row.attempts[handler.handlerId]
+                : undefined
+              const attempt = (previous === undefined ? 0 : previous) + 1
               if (attempt >= maxAttempts) {
                 outbox.deadLetter(
                   row.event.eventId,

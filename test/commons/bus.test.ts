@@ -159,10 +159,12 @@ test('publisherFor appends allowed events and refuses the rest', () => {
 
   const stored = lending.outbox.stored()
   assert.equal(stored.length, 1)
-  assert.equal(stored[0].seq, 1)
-  assert.deepEqual(stored[0].event, event)
-  assert.deepEqual(stored[0].attempts, {})
-  assert.deepEqual(stored[0].publisher, { module: 'lending', component: 'patron' })
+  const row = stored[0]
+  assert.ok(row !== undefined)
+  assert.equal(row.seq, 1)
+  assert.deepEqual(row.event, event)
+  assert.deepEqual(row.attempts, {})
+  assert.deepEqual(row.publisher, { module: 'lending', component: 'patron' })
 
   assert.throws(
     () => publish(makeEvent('BookHoldCanceled')),

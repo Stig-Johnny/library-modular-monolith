@@ -20,7 +20,7 @@ import {
 import type { Book } from '../domain/index.ts'
 import type { Books } from '../application/ports.ts'
 
-export type BookView = {
+type BookView = {
   bookId: BookId
   bookType: BookType
   libraryBranchId: LibraryBranchId

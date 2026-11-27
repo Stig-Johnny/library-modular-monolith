@@ -111,7 +111,7 @@ function latestNext(row: StoredOutboxRow): number {
   for (const handlerId of Object.keys(row.next)) {
     if (Object.hasOwn(row.dead, handlerId)) continue
     const at = row.next[handlerId]
-    if (at > latest) latest = at
+    if (at !== undefined && at > latest) latest = at
   }
   return latest
 }

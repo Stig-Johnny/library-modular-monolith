@@ -1,4 +1,4 @@
-import { bookIdOf, type BookId } from '../../../catalogue/index.ts'
+import { bookIdOf } from '../../../catalogue/index.ts'
 import {
   AggregateRootIsStale,
   libraryBranchIdOf,

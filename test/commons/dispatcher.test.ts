@@ -543,14 +543,18 @@ test('only the failing handler is retried while the successful handler keeps its
   assert.equal(h1Runs, 1)
   assert.equal(h2Runs, 1)
   assert.equal(m1.outbox.attempts('event-1', 'h2'), 1)
-  assert.deepEqual(m1.outbox.stored()[0].attempts, { h2: 1 })
+  const afterFirst = m1.outbox.stored()[0]
+  assert.ok(afterFirst !== undefined)
+  assert.deepEqual(afterFirst.attempts, { h2: 1 })
 
   clock.advance(100)
   assert.equal(dispatcher.dispatchOnce(), 1)
   assert.equal(h1Runs, 1)
   assert.equal(h2Runs, 2)
   assert.equal(m1.outbox.attempts('event-1', 'h2'), 2)
-  assert.deepEqual(m1.outbox.stored()[0].attempts, { h2: 2 })
+  const afterSecond = m1.outbox.stored()[0]
+  assert.ok(afterSecond !== undefined)
+  assert.deepEqual(afterSecond.attempts, { h2: 2 })
 
   clock.advance(200)
   assert.equal(dispatcher.dispatchOnce(), 1)
@@ -783,7 +787,9 @@ test('a handler-published event waits a pass and rolls back with the receipt', (
 
   assert.equal(throwingDispatcher.dispatchOnce(), 1)
   assert.equal(rolledBack.outbox.stored().length, 1)
-  assert.equal(rolledBack.outbox.stored()[0].event.eventId, 'placed-2')
+  const rolledBackRow = rolledBack.outbox.stored()[0]
+  assert.ok(rolledBackRow !== undefined)
+  assert.equal(rolledBackRow.event.eventId, 'placed-2')
   assert.equal(rolledBack.receipts.has('placed-2', 'book-handler'), false)
   assert.equal(rolledBack.outbox.attempts('placed-2', 'book-handler'), 1)
 })
@@ -1005,7 +1011,9 @@ test('a receipt whose has() missed once still delivers once and marks the row se
   assert.equal(dispatcher.dispatchOnce(), 1)
   assert.equal(runs, 1)
   assert.equal(counter.value(), 1)
-  assert.deepEqual(outbox.stored()[0].attempts, {})
+  const sentRow = outbox.stored()[0]
+  assert.ok(sentRow !== undefined)
+  assert.deepEqual(sentRow.attempts, {})
   assert.ok(outbox.isSent('event-1'))
   assert.ok(receipts.has('event-1', 'recorder'))
 })

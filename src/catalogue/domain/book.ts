@@ -10,8 +10,8 @@ import {
 
 export type BookId = string & { readonly __brand: 'BookId' }
 export type BookType = 'Restricted' | 'Circulating'
-export type BookTitle = string
-export type Author = string
+type BookTitle = string
+type Author = string
 
 export type Book = {
   readonly id: BookId

@@ -16,7 +16,7 @@ import {
 import { createBooks } from './infrastructure/books.ts'
 
 export { createBookQueries } from './infrastructure/books.ts'
-export type { BookQueries, BookView } from './infrastructure/books.ts'
+export type { BookQueries } from './infrastructure/books.ts'
 
 export type BookHandlerDependencies = {
   capability: OwnerSql

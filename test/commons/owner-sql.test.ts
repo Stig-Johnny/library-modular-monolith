@@ -44,8 +44,10 @@ test('owner INSERT and SELECT run and return changes and rows', () => {
   const selected = capability.sql`SELECT id, title FROM owner_books WHERE id = ${'book-1'}`
   assert.equal(selected.changes, 0)
   assert.equal(selected.rows.length, 1)
-  assert.equal(selected.rows[0].id, 'book-1')
-  assert.equal(selected.rows[0].title, 'Dune')
+  const selectedRow = selected.rows[0]
+  assert.ok(selectedRow !== undefined)
+  assert.equal(selectedRow.id, 'book-1')
+  assert.equal(selectedRow.title, 'Dune')
 })
 
 test('values are bound, not spliced into the statement text', () => {
@@ -54,10 +56,14 @@ test('values are bound, not spliced into the statement text', () => {
 
   capability.sql`INSERT INTO owner_books (id, title) VALUES (${'book-2'}, ${value})`
   const selected = capability.sql`SELECT title FROM owner_books WHERE id = ${'book-2'}`
-  assert.equal(selected.rows[0].title, value)
+  const boundRow = selected.rows[0]
+  assert.ok(boundRow !== undefined)
+  assert.equal(boundRow.title, value)
 
   const counted = capability.sql`SELECT COUNT(*) AS total FROM owner_books`
-  assert.equal(Number(counted.rows[0].total), 1)
+  const countedRow = counted.rows[0]
+  assert.ok(countedRow !== undefined)
+  assert.equal(Number(countedRow.total), 1)
 })
 
 test('a WITH statement is allowed and its name does not need to be a table', () => {
@@ -67,7 +73,9 @@ test('a WITH statement is allowed and its name does not need to be a table', () 
   const selected = capability.sql`WITH recent AS (SELECT id, title FROM owner_books) SELECT id FROM recent`
 
   assert.equal(selected.rows.length, 1)
-  assert.equal(selected.rows[0].id, 'book-3')
+  const withRow = selected.rows[0]
+  assert.ok(withRow !== undefined)
+  assert.equal(withRow.id, 'book-3')
 })
 
 test('the capability refuses ATTACH', () => {

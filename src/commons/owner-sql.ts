@@ -67,7 +67,7 @@ function tokenize(text: string): SqlToken[] {
   let index = 0
 
   while (index < text.length) {
-    const character = text[index]
+    const character = text.charAt(index)
 
     if (isSpace(character)) {
       index += 1
@@ -87,7 +87,7 @@ function tokenize(text: string): SqlToken[] {
       let value = ''
       let closed = false
       while (index < text.length) {
-        const current = text[index]
+        const current = text.charAt(index)
         if (current === "'") {
           if (text[index + 1] === "'") {
             value += "'"
@@ -112,7 +112,7 @@ function tokenize(text: string): SqlToken[] {
     }
     if (isWordStart(character)) {
       let value = ''
-      while (index < text.length && isWordPart(text[index])) {
+      while (index < text.length && isWordPart(text.charAt(index))) {
         value += text[index]
         index += 1
       }
@@ -121,7 +121,7 @@ function tokenize(text: string): SqlToken[] {
     }
     if (isDigit(character)) {
       let value = ''
-      while (index < text.length && isNumberPart(text[index])) {
+      while (index < text.length && isNumberPart(text.charAt(index))) {
         value += text[index]
         index += 1
       }
@@ -148,12 +148,12 @@ function wordsIn(text: string): string[] {
   const words: string[] = []
   let index = 0
   while (index < text.length) {
-    if (!isWordStart(text[index])) {
+    if (!isWordStart(text.charAt(index))) {
       index += 1
       continue
     }
     let word = ''
-    while (index < text.length && isWordPart(text[index])) {
+    while (index < text.length && isWordPart(text.charAt(index))) {
       word += text[index]
       index += 1
     }
@@ -212,7 +212,7 @@ function readWithNames(tokens: readonly SqlToken[]): string[] {
 
   while (index < tokens.length) {
     const name = tokens[index]
-    if (!isWord(name)) break
+    if (name === undefined || !isWord(name)) break
     let next = index + 1
     if (isPunctuation(tokens[next], '(')) {
       const afterColumns = skipParens(tokens, next)
@@ -272,6 +272,7 @@ function checkTablePositions(
   let target = false
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]
+    if (token === undefined) continue
 
     if (expect) {
       expect = false
@@ -441,7 +442,7 @@ function joinText(strings: TemplateStringsArray): string {
     if (part.includes('?')) {
       throw new SqlCapabilityError('values only through ${}: ? in the text')
     }
-    if (index > 0 && part.length > 0 && isDigit(part[0])) {
+    if (index > 0 && part.length > 0 && isDigit(part.charAt(0))) {
       throw new SqlCapabilityError('values only through ${}: digit right after a value')
     }
   }

@@ -111,6 +111,7 @@ test('adding an instance appends exactly one outbox row with its event', () => {
   const rows = db.prepare('SELECT * FROM catalogue_outbox').all()
   assert.equal(rows.length, 1)
   const stored = rows[0]
+  assert.ok(stored !== undefined)
   assert.equal(stored.publisher_module, 'catalogue')
   assert.equal(stored.publisher_component, 'catalogue')
   const event = JSON.parse(String(stored.event_json)) as {

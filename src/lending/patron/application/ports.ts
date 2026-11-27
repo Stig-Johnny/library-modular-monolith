@@ -6,7 +6,7 @@ import type {
 } from '../../../commons/index.ts'
 import type { BookForHold, Patron, PatronId } from '../domain/index.ts'
 
-export type AvailableBook = BookForHold
+type AvailableBook = BookForHold
 
 export type FindAvailableBook = (bookId: BookId) => AvailableBook | null
 

@@ -27,10 +27,8 @@ export { patronIdOf } from './domain/index.ts'
 export type {
   PatronCreated,
   PatronId,
-  PatronType,
 } from './domain/index.ts'
 export type {
-  AvailableBook,
   FindAvailableBook,
   FindBookOnHold,
   FindCheckedOutBook,
@@ -38,10 +36,9 @@ export type {
 export type { CreatePatronInput } from './application/create-patron.ts'
 export type {
   PlaceOnHoldInput,
-  PlaceOnHoldRejection,
 } from './application/place-on-hold.ts'
 
-export type PatronDependencies = {
+type PatronDependencies = {
   capability: OwnerSql
   bus: Bus
   clock: Clock

@@ -14,14 +14,14 @@ import {
 } from './patron/index.ts'
 import { manifest } from './module.ts'
 
-export type Lending = BookQueries & {
+type Lending = BookQueries & {
   createPatron(input: CreatePatronInput): PatronCreated
   placeOnHold(
     input: PlaceOnHoldInput,
   ): ReturnType<PatronApplication['placeOnHold']>
 }
 
-export type LendingDependencies = Omit<
+type LendingDependencies = Omit<
   BookHandlerDependencies,
   'capability'
 > & { lending: LendingDatabase }
