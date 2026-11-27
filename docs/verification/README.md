@@ -172,6 +172,9 @@ scanner keeps the raw text of templates tagged `.sql`) and:
 - fails on `.exec` and `.prepare` (also `.exec?.(` and `['exec']`) anywhere except the module's
   `database.ts` (a value import of `node:sqlite` outside it is already G2's). Inside the factory,
   their argument must be a string literal, and G4 analyses it like a template, owned by the module.
+  One exception (J06): the factory may hand the runtime capability a function in exactly the shape
+  `(checkedSql: string) => db.prepare(checkedSql)`, which prepares text the capability has already
+  checked. G4 cannot see that only the capability calls it; review does.
 
 The static rules are a detector. Aliases the scanner cannot follow (`const { sql: q } = db`) are
 caught at runtime: each capability belongs to one owner and checks every statement itself (J06,

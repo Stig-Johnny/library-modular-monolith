@@ -437,6 +437,9 @@ export function checkData(srcDir: string, contractsDir: string): Violation[] {
     const file = relativeName(call.file, srcDir)
     const where = locate(call.file, srcDir)
     if (where !== null && where.role === 'factory') {
+      // J06 ruling: text the runtime SQL capability checked is prepared in one exact shape,
+      // `(checkedSql: string) => db.prepare(checkedSql)`; the capability enforces the rules.
+      if (call.arg === null && call.checked) continue
       if (call.arg === null) {
         violations.push({
           gate: 'G4',

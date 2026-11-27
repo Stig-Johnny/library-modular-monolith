@@ -477,14 +477,21 @@ test('A: .exec, .prepare and their bracket strings are recorded', () => {
     'f(x.exec(1))',
     "d.exec?.('SELECT 3')",
     "d['prepare']('SELECT 4')",
+    '(checkedSql: string) => d.prepare(checkedSql)',
+    '(checkedSql: string) => d.exec(checkedSql)',
+    '(text: string) => d.prepare(text)',
   ].join('\n')
   assert.deepEqual(scanSource(source, 'f.ts').calls, [
-    { line: 1, name: 'exec', arg: 'SELECT 1' },
-    { line: 2, name: 'prepare', arg: 'SELECT 2' },
-    { line: 3, name: 'exec', arg: null },
-    { line: 4, name: 'exec', arg: null },
-    { line: 5, name: 'exec', arg: null },
-    { line: 6, name: 'prepare', arg: null },
+    { line: 1, name: 'exec', arg: 'SELECT 1', checked: false },
+    { line: 2, name: 'prepare', arg: 'SELECT 2', checked: false },
+    { line: 3, name: 'exec', arg: null, checked: false },
+    { line: 4, name: 'exec', arg: null, checked: false },
+    { line: 5, name: 'exec', arg: null, checked: false },
+    { line: 6, name: 'prepare', arg: null, checked: false },
+    // J06: only this exact shape is a checked prepare.
+    { line: 7, name: 'prepare', arg: null, checked: true },
+    { line: 8, name: 'exec', arg: null, checked: false },
+    { line: 9, name: 'prepare', arg: null, checked: false },
   ])
 })
 

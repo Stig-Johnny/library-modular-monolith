@@ -9,3 +9,6 @@ export const ensure = (
   db.sql`CREATE TABLE IF NOT EXISTS books (id TEXT, version INTEGER)`
   db.sql`INSERT INTO books (id, version) VALUES (${'b'}, 0) ON CONFLICT (id) DO UPDATE SET version = version + 1`
 }
+// J06 ruling: the one shape in which the factory prepares text the runtime capability checked.
+export const prepareChecked = (d: { prepare(s: string): unknown }) =>
+  (checkedSql: string) => d.prepare(checkedSql)

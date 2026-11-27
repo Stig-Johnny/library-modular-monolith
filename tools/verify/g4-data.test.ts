@@ -238,6 +238,19 @@ test('B: each broken fixture reports exactly one violation', () => {
         message: 'SQL G4 cannot analyse (ATTACH)',
       },
     },
+    // J06: only `(checkedSql: string) => d.prepare(checkedSql)` is allowed; these near misses fail.
+    {
+      name: 'factory-checked-exec',
+      expected: { gate: 'G4', file: 'lending/database.ts', line: 1, message: '.exec argument must be a string literal' },
+    },
+    {
+      name: 'factory-checked-concat',
+      expected: { gate: 'G4', file: 'lending/database.ts', line: 1, message: '.prepare argument must be a string literal' },
+    },
+    {
+      name: 'factory-checked-renamed',
+      expected: { gate: 'G4', file: 'lending/database.ts', line: 1, message: '.prepare argument must be a string literal' },
+    },
     {
       name: 'factory-dynamic-exec',
       expected: {

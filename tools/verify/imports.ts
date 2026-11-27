@@ -26,7 +26,13 @@ export type SqlTemplate = { line: number; text: string }
 
 export type SqlMisuse = { line: number; otherTag?: boolean }
 
-export type Call = { line: number; name: 'exec' | 'prepare'; arg: string | null }
+export type Call = {
+  line: number
+  name: 'exec' | 'prepare'
+  arg: string | null
+  /** J06: the one exact shape `(checkedSql: string) => <db>.prepare(checkedSql)`. */
+  checked: boolean
+}
 
 export type Token =
   | { type: 'identifier'; value: string; line: number }
@@ -748,7 +754,7 @@ function findCalls(tokens: Token[]): Call[] {
     // A bracket string reaches the same member as a dot access, so 'exec' and 'prepare' count.
     if (token.type === 'string') {
       if (token.value === 'exec' || token.value === 'prepare') {
-        calls.push({ line: token.line, name: token.value, arg: null })
+        calls.push({ line: token.line, name: token.value, arg: null, checked: false })
       }
       continue
     }
@@ -763,9 +769,34 @@ function findCalls(tokens: Token[]): Call[] {
       isPunctuation(tokens[index + 4], ')')
       ? tokens[index + 3].value
       : null
-    calls.push({ line: name.line, name: name.value, arg })
+    calls.push({ line: name.line, name: name.value, arg, checked: isCheckedPrepare(tokens, index) })
   }
   return calls
+}
+
+/**
+ * J06 ruling: the factory may prepare text the runtime SQL capability has checked, in exactly one
+ * shape, an arrow whose only parameter is `checkedSql: string` and whose body is
+ * `<db>.prepare(checkedSql)`. `index` is the position of the dot before `prepare`.
+ */
+function isCheckedPrepare(tokens: Token[], index: number): boolean {
+  const at = (offset: number): Token | undefined => tokens[index + offset]
+  const isIdentifier = (token: Token | undefined, value?: string): boolean =>
+    token !== undefined && token.type === 'identifier' && (value === undefined || token.value === value)
+  return (
+    isIdentifier(at(1), 'prepare') &&
+    isPunctuation(at(2), '(') &&
+    isIdentifier(at(3), 'checkedSql') &&
+    isPunctuation(at(4), ')') &&
+    isIdentifier(at(-1)) &&
+    isPunctuation(at(-2), '>') &&
+    isPunctuation(at(-3), '=') &&
+    isPunctuation(at(-4), ')') &&
+    isIdentifier(at(-5), 'string') &&
+    isPunctuation(at(-6), ':') &&
+    isIdentifier(at(-7), 'checkedSql') &&
+    isPunctuation(at(-8), '(')
+  )
 }
 
 /** Scan one source file for imports, re-exports, dynamic-loading hazards, SQL and calls. */
@@ -881,6 +912,7 @@ export type ImportCall = {
   line: number
   name: 'exec' | 'prepare'
   arg: string | null
+  checked: boolean
 }
 
 export type ImportGraph = {
@@ -934,7 +966,7 @@ export function buildImportGraph(srcDir: string): ImportGraph {
       sqlMisuses.push({ file, line: misuse.line, otherTag: misuse.otherTag === true })
     }
     for (const call of scanned.calls) {
-      calls.push({ file, line: call.line, name: call.name, arg: call.arg })
+      calls.push({ file, line: call.line, name: call.name, arg: call.arg, checked: call.checked })
     }
     for (const ref of scanned.refs) {
       let resolved: Resolved
