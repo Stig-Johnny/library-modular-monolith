@@ -176,15 +176,15 @@ test('the capability refuses a call that is not a tagged template', () => {
 // Second security review: every table position must name the owner's table or a WITH name.
 test('the capability refuses unknown names and functions in table positions', () => {
   const capability = makeCapability()
-  rejects(() => capability.sql`SELECT name FROM dbstat`, /table not owned by book: dbstat/)
-  rejects(() => capability.sql`SELECT id FROM owner_books, dbstat`, /table not owned by book: dbstat/)
-  rejects(() => capability.sql`SELECT id FROM owner_books JOIN dbstat ON 1 = 1`, /table not owned by book: dbstat/)
+  rejects(() => capability.sql`SELECT name FROM dbstat`, /dbstat/)
+  rejects(() => capability.sql`SELECT id FROM owner_books, dbstat`, /dbstat/)
+  rejects(() => capability.sql`SELECT id FROM owner_books JOIN dbstat ON 1 = 1`, /dbstat/)
   rejects(
     () => capability.sql`SELECT b.id FROM owner_books b JOIN owner_books c ON b.id = c.id, dbstat`,
-    /table not owned by book: dbstat/,
+    /dbstat/,
   )
   rejects(() => capability.sql`SELECT id FROM owner_books WHERE id IN other_table`, /table not owned by book: other_table/)
-  rejects(() => capability.sql`SELECT id FROM (SELECT name AS id FROM dbstat)`, /table not owned by book: dbstat/)
+  rejects(() => capability.sql`SELECT id FROM (SELECT name AS id FROM dbstat)`, /dbstat/)
   rejects(() => capability.sql`SELECT value FROM json_each(${'[1]'})`, /table-valued function not allowed: json_each/)
   rejects(() => capability.sql`SELECT id FROM main.owner_books`, /schema-qualified name not allowed: main/)
   rejects(() => capability.sql`INSERT INTO dbstat (name) VALUES (${'x'})`, /dbstat/)
@@ -215,4 +215,39 @@ test('the capability refuses other parameter forms', () => {
   rejects(() => capability.sql`SELECT id FROM owner_books WHERE id = ${'a'}1`, /digit right after a value/)
   rejects(() => capability.sql`SELECT id FROM owner_books WHERE id = :é`, /values only through/)
   rejects(() => capability.sql`SELECT é FROM owner_books`, /outside ASCII/)
+})
+
+// Third security review: grouping parentheses, WINDOW as an alias, and the backstop words.
+test('the capability refuses tables hidden in grouping parentheses or after a WINDOW alias', () => {
+  const capability = makeCapability()
+  for (const run of [
+    () => capability.sql`SELECT name FROM (other_table)`,
+    () => capability.sql`SELECT id FROM ((other_table))`,
+    () => capability.sql`SELECT id FROM (owner_books b, other_table)`,
+    () => capability.sql`SELECT id FROM owner_books JOIN (other_table) ON 1 = 1`,
+    () => capability.sql`SELECT id FROM owner_books, (other_table)`,
+    () => capability.sql`SELECT id FROM ('other_table')`,
+    () => capability.sql`SELECT id FROM owner_books window, other_table`,
+    () => capability.sql`SELECT id FROM owner_books AS window, other_table`,
+  ]) {
+    rejects(run, /table not owned by book: other_table/)
+  }
+  rejects(() => capability.sql`SELECT name FROM (dbstat)`, /dbstat/)
+  rejects(() => capability.sql`SELECT ${'x'} IN (SELECT 1 FROM bytecode)`, /bytecode/)
+})
+
+// Third security review: ordinary owner SQL that must keep working.
+test('the capability runs an upsert, IS DISTINCT FROM, a materialized WITH and a window clause', () => {
+  const capability = makeCapability()
+  capability.sql`INSERT INTO owner_books (id, title) VALUES (${'b1'}, ${'Dune'})`
+  const upsert = capability.sql`INSERT INTO owner_books (id, title) VALUES (${'b1'}, ${'Dune II'}) ON CONFLICT (id) DO UPDATE SET title = excluded.title`
+  assert.equal(upsert.changes, 1)
+  const distinct = capability.sql`SELECT id FROM owner_books WHERE title IS NOT DISTINCT FROM ${'Dune II'}`
+  assert.equal(distinct.rows.length, 1)
+  const materialized = capability.sql`WITH c AS MATERIALIZED (SELECT id FROM owner_books) SELECT id FROM c`
+  assert.equal(materialized.rows.length, 1)
+  const windowed = capability.sql`SELECT id, row_number() OVER w AS n FROM owner_books WINDOW w AS (ORDER BY id)`
+  assert.equal(windowed.rows.length, 1)
+  const grouped = capability.sql`SELECT b.id FROM (owner_books b)`
+  assert.equal(grouped.rows.length, 1)
 })

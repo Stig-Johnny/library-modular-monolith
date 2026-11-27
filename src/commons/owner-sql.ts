@@ -161,6 +161,10 @@ function wordsIn(text: string): string[] {
 function checkBannedWord(word: string): void {
   const lower = word.toLowerCase()
   if (lower === 'attach') throw new SqlCapabilityError('statement may not use ATTACH')
+  // Third security review, as a backstop: the schema-reading virtual tables and functions.
+  if (lower === 'dbstat' || lower === 'bytecode' || lower === 'tables_used') {
+    throw new SqlCapabilityError(`statement may not use ${lower}`)
+  }
   // Second security review: INSERT OR ROLLBACK ends the caller's transaction.
   if (lower === 'rollback') throw new SqlCapabilityError('statement may not use ROLLBACK')
   if (lower === 'detach') throw new SqlCapabilityError('statement may not use DETACH')
@@ -211,9 +215,14 @@ function readWithNames(tokens: readonly SqlToken[]): string[] {
       if (afterColumns === -1) break
       next = afterColumns
     }
-    if (!isWord(tokens[next], 'as') || !isPunctuation(tokens[next + 1], '(')) break
+    if (!isWord(tokens[next], 'as')) break
+    let open = next + 1
+    // AS [NOT] MATERIALIZED (
+    if (isWord(tokens[open], 'not') && isWord(tokens[open + 1], 'materialized')) open += 2
+    else if (isWord(tokens[open], 'materialized')) open += 1
+    if (!isPunctuation(tokens[open], '(')) break
     names.push(name.value.toLowerCase())
-    const end = skipParens(tokens, next + 1)
+    const end = skipParens(tokens, open)
     if (end === -1) break
     index = end
     if (isPunctuation(tokens[index], ',')) {
@@ -233,7 +242,7 @@ function lowerSet(names: readonly string[]): Set<string> {
 }
 
 const FROM_LIST_ENDS = new Set([
-  'where', 'group', 'order', 'limit', 'having', 'window', 'union', 'except', 'intersect',
+  'where', 'group', 'order', 'limit', 'having', 'union', 'except', 'intersect',
   'returning', 'set', 'values', 'select',
 ])
 
@@ -251,8 +260,40 @@ function checkTablePositions(
 ): void {
   let depth = 0
   const fromList = new Set<number>()
+  // True when the next token stands in a table position.
+  let expect = false
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]
+
+    if (expect) {
+      expect = false
+      if (isPunctuation(token, '(')) {
+        depth += 1
+        // Third security review: ( after a table position is a subquery only when SELECT, WITH
+        // or VALUES follows. Otherwise it groups table names (FROM (t), FROM (a, b)), and the
+        // names inside are table positions too.
+        const inner = tokens[index + 1]
+        if (isWord(inner, 'select') || isWord(inner, 'with') || isWord(inner, 'values')) continue
+        fromList.add(depth)
+        expect = true
+        continue
+      }
+      if (token.kind !== 'word' && token.kind !== 'string') {
+        throw new SqlCapabilityError('cannot analyse: table position')
+      }
+      if (isPunctuation(tokens[index + 1], '.')) {
+        throw new SqlCapabilityError(`schema-qualified name not allowed: ${token.value}`)
+      }
+      const lower = token.value.toLowerCase()
+      if (ownTables.has(lower) || cteNames.has(lower)) continue
+      // An owner's table may be followed by a column list (INSERT INTO t (a, b)); any other name
+      // followed by ( is a table-valued function.
+      if (isPunctuation(tokens[index + 1], '(')) {
+        throw new SqlCapabilityError(`table-valued function not allowed: ${token.value}`)
+      }
+      throw new SqlCapabilityError(`table not owned by ${owner}: ${lower}`)
+    }
+
     if (isPunctuation(token, '(')) {
       depth += 1
       continue
@@ -262,43 +303,42 @@ function checkTablePositions(
       depth -= 1
       continue
     }
-    let position = false
-    if (token.kind === 'word') {
-      const word = token.value.toLowerCase()
-      if (FROM_LIST_ENDS.has(word)) fromList.delete(depth)
-      if (word === 'from') fromList.add(depth)
-      if (word === 'from' || word === 'join' || word === 'into' || word === 'update') {
-        position = true
-      }
-      if (word === 'in' && tokens[index + 1] !== undefined && !isPunctuation(tokens[index + 1], '(')) {
-        position = true
-      }
-    } else if (isPunctuation(token, ',') && fromList.has(depth)) {
-      position = true
+    if (isPunctuation(token, ',')) {
+      if (fromList.has(depth)) expect = true
+      continue
     }
-    if (!position) continue
+    if (token.kind !== 'word') continue
 
-    let next = index + 1
-    // UPDATE OR <conflict> name
-    if (isWord(token, 'update') && isWord(tokens[next], 'or')) next += 2
-    const name = tokens[next]
-    if (name === undefined) throw new SqlCapabilityError('cannot analyse: table position')
-    if (isPunctuation(name, '(')) continue
-    if (name.kind !== 'word' && name.kind !== 'string') {
-      throw new SqlCapabilityError('cannot analyse: table position')
+    const word = token.value.toLowerCase()
+    const previous = tokens[index - 1]
+    if (word === 'window') {
+      // Third security review: WINDOW is not reserved, so it can be an alias. Only the clause
+      // WINDOW <name> AS ( ends a FROM list.
+      if (isWord(tokens[index + 1]) && isWord(tokens[index + 2], 'as') && isPunctuation(tokens[index + 3], '(')) {
+        fromList.delete(depth)
+      }
+      continue
     }
-    if (isPunctuation(tokens[next + 1], '.')) {
-      throw new SqlCapabilityError(`schema-qualified name not allowed: ${name.value}`)
+    if (FROM_LIST_ENDS.has(word)) fromList.delete(depth)
+    if (word === 'from') {
+      // a IS [NOT] DISTINCT FROM b compares values; it names no table.
+      const before = tokens[index - 2]
+      if (isWord(previous, 'distinct') && (isWord(before, 'is') || isWord(before, 'not'))) continue
+      fromList.add(depth)
+      expect = true
+    } else if (word === 'join' || word === 'into') {
+      expect = true
+    } else if (word === 'update') {
+      // ON CONFLICT ... DO UPDATE SET updates the row in hand; it names no table (as in G4).
+      if (isWord(previous, 'do')) continue
+      // UPDATE OR <conflict> name
+      if (isWord(tokens[index + 1], 'or')) index += 2
+      expect = true
+    } else if (word === 'in') {
+      if (!isPunctuation(tokens[index + 1], '(')) expect = true
     }
-    const lower = name.value.toLowerCase()
-    if (ownTables.has(lower) || cteNames.has(lower)) continue
-    // An owner's table may be followed by a column list (INSERT INTO t (a, b)); any other name
-    // followed by ( is a table-valued function.
-    if (isPunctuation(tokens[next + 1], '(')) {
-      throw new SqlCapabilityError(`table-valued function not allowed: ${name.value}`)
-    }
-    throw new SqlCapabilityError(`table not owned by ${owner}: ${lower}`)
   }
+  if (expect) throw new SqlCapabilityError('cannot analyse: table position')
 }
 
 function checkSql(
