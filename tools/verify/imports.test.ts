@@ -418,7 +418,7 @@ test('A: characters a "//" comment ends on, and non-ASCII, cannot be analysed', 
   for (const [label, source] of [
     ['lone CR', "// note\rimport { b } from '../b.ts'"],
     ['U+2028', "// note\u2028import { b } from '../b.ts'"],
-    ['no-break space', "export * from './x.ts'"],
+    ['no-break space', "export\u00a0* from './x.ts'"],
   ]) {
     assert.throws(() => scanSource(source as string, 'f.ts'), /character not allowed \(ASCII and LF only\)/, label as string)
   }
