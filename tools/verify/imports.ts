@@ -933,7 +933,7 @@ export function buildImportGraph(srcDir: string): ImportGraph {
   const others: string[] = []
 
   for (const entry of dirents) {
-    const parent = entry.parentPath ?? (entry as { path?: string }).path ?? root
+    const parent = entry.parentPath
     const absolute = path.resolve(parent, entry.name)
     if (entry.isDirectory()) {
       if (entry.name.endsWith('.ts')) others.push(absolute)

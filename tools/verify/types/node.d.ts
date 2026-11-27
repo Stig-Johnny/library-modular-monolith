@@ -19,7 +19,10 @@ declare module 'node:assert/strict' {
 }
 
 declare module 'node:test' {
-  type TestFn = () => void | Promise<void>
+  interface TestContext {
+    test(name: string, fn: TestFn): Promise<void>
+  }
+  type TestFn = (t: TestContext) => void | Promise<void>
   function test(name: string, fn: TestFn): Promise<void>
   export default test
 }
@@ -57,6 +60,7 @@ declare module 'node:fs' {
   }
   interface Dirent {
     name: string
+    parentPath: string
     isFile(): boolean
     isDirectory(): boolean
     isSymbolicLink(): boolean
@@ -65,12 +69,13 @@ declare module 'node:fs' {
   export function readFileSync(path: string, encoding: 'utf8'): string
   export function readFileSync(path: string): Uint8Array
   export function writeFileSync(path: string, data: string): void
-  export function readdirSync(path: string): string[]
-  export function readdirSync(path: string, options: { withFileTypes: true }): Dirent[]
+  export function readdirSync(path: string, options: { withFileTypes: true; recursive?: boolean }): Dirent[]
+  export function readdirSync(path: string, options?: { recursive?: boolean; encoding?: 'utf8' }): string[]
   export function lstatSync(path: string): Stats
   export function statSync(path: string): Stats
   export function mkdirSync(path: string, options?: { recursive?: boolean }): void
   export function mkdtempSync(prefix: string): string
+  export function symlinkSync(target: string, path: string, type?: 'dir' | 'file' | 'junction'): void
   export function rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void
 }
 
@@ -103,6 +108,7 @@ declare const process: {
   readonly argv: string[]
   readonly env: Record<string, string | undefined>
   exitCode: number | undefined
+  readonly stdout: { write(text: string): boolean }
 }
 
 declare function structuredClone<T>(value: T): T
