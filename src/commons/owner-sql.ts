@@ -262,11 +262,17 @@ function checkTablePositions(
   const fromList = new Set<number>()
   // True when the next token stands in a table position.
   let expect = false
+  // Fourth security review: SQLite never resolves a write target (INSERT INTO, UPDATE,
+  // DELETE FROM) to a WITH name; it writes the real table of that name. A target must be the
+  // owner's own table.
+  let target = false
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]
 
     if (expect) {
       expect = false
+      const isTarget = target
+      target = false
       if (isPunctuation(token, '(')) {
         depth += 1
         // Third security review: ( after a table position is a subquery only when SELECT, WITH
@@ -285,7 +291,7 @@ function checkTablePositions(
         throw new SqlCapabilityError(`schema-qualified name not allowed: ${token.value}`)
       }
       const lower = token.value.toLowerCase()
-      if (ownTables.has(lower) || cteNames.has(lower)) continue
+      if (ownTables.has(lower) || (!isTarget && cteNames.has(lower))) continue
       // An owner's table may be followed by a column list (INSERT INTO t (a, b)); any other name
       // followed by ( is a table-valued function.
       if (isPunctuation(tokens[index + 1], '(')) {
@@ -326,14 +332,19 @@ function checkTablePositions(
       if (isWord(previous, 'distinct') && (isWord(before, 'is') || isWord(before, 'not'))) continue
       fromList.add(depth)
       expect = true
-    } else if (word === 'join' || word === 'into') {
+      target = isWord(previous, 'delete')
+    } else if (word === 'join') {
       expect = true
+    } else if (word === 'into') {
+      expect = true
+      target = true
     } else if (word === 'update') {
       // ON CONFLICT ... DO UPDATE SET updates the row in hand; it names no table (as in G4).
       if (isWord(previous, 'do')) continue
       // UPDATE OR <conflict> name
       if (isWord(tokens[index + 1], 'or')) index += 2
       expect = true
+      target = true
     } else if (word === 'in') {
       if (!isPunctuation(tokens[index + 1], '(')) expect = true
     }

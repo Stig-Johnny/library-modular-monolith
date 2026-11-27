@@ -251,3 +251,34 @@ test('the capability runs an upsert, IS DISTINCT FROM, a materialized WITH and a
   const grouped = capability.sql`SELECT b.id FROM (owner_books b)`
   assert.equal(grouped.rows.length, 1)
 })
+
+// Fourth security review: names in neither list, so only the table-position check can refuse
+// them (other_table is also refused by the later all-tables backstop, which would hide a revert).
+test('table positions refuse a name in no list, in every grouped or aliased shape', () => {
+  const capability = makeCapability()
+  for (const run of [
+    () => capability.sql`SELECT id FROM (unlisted)`,
+    () => capability.sql`SELECT id FROM ((unlisted))`,
+    () => capability.sql`SELECT id FROM (owner_books b, unlisted)`,
+    () => capability.sql`SELECT id FROM owner_books JOIN (unlisted) ON 1 = 1`,
+    () => capability.sql`SELECT id FROM owner_books, (unlisted)`,
+    () => capability.sql`SELECT id FROM ('unlisted')`,
+    () => capability.sql`SELECT id FROM owner_books window, unlisted`,
+    () => capability.sql`SELECT id FROM owner_books AS window, unlisted`,
+  ]) {
+    rejects(run, /table not owned by book: unlisted/)
+  }
+})
+
+// Fourth security review: SQLite writes the real table when a WITH name is a write target.
+test('a WITH name is never accepted as a write target', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`WITH unlisted AS (SELECT 1) DELETE FROM unlisted`, /table not owned by book: unlisted/)
+  rejects(() => capability.sql`WITH unlisted AS (SELECT 1) UPDATE unlisted SET id = ${'x'}`, /table not owned by book: unlisted/)
+  rejects(
+    () => capability.sql`WITH unlisted AS (SELECT 1 AS id) INSERT INTO unlisted SELECT id FROM unlisted`,
+    /table not owned by book: unlisted/,
+  )
+  const read = capability.sql`WITH c AS (SELECT id FROM owner_books) SELECT id FROM c`
+  assert.equal(read.rows.length, 0)
+})
