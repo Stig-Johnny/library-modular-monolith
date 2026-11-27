@@ -4,7 +4,7 @@ import test from 'node:test'
 
 import { addCopy, DAY, openTestLibrary } from '../support/library.ts'
 
-test('a hold leaves the patron holding it, the book on hold by that patron, and the sheet showing it active', () => {
+test('S5/S16: a hold leaves the patron holding it, the book on hold by that patron, and the sheet showing it active', () => {
   const { library, clock } = openTestLibrary()
   const copy = addCopy(library, { isbn: '0321125215', bookType: 'Circulating', libraryBranchId: 'branch-1' })
   library.drain()

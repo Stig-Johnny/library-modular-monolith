@@ -19,7 +19,7 @@ test('S3/F6: a copy added to the catalogue becomes available in lending at the b
   library.close()
 })
 
-test('a copy is not available in lending before its event is delivered', () => {
+test('Event delivery: a copy is not available in lending before its event is delivered', () => {
   const { library } = openTestLibrary()
   const copy = addCopy(library, { isbn: '0321125215', bookType: 'Circulating', libraryBranchId: 'branch-1' })
 
