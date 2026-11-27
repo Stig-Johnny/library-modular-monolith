@@ -24,6 +24,7 @@ Storming, contracts kept as diagrams, gates that hold the code to them, and even
 | Document | Answers |
 |---|---|
 | [Plan](docs/00-plan.md) | Phases, the pilot slice and how it is measured |
+| [Engineering approach](docs/engineering-approach.md) | Each principle, and the gate or review that holds the code to it |
 | [Event Storming](docs/domain/event-storming.md) | What happens in a library; where the boundary is |
 | [Architecture](docs/architecture/README.md) | C4 views and the five contracts |
 | [Verification](docs/verification/README.md) | Gates G1–G7, how each can fail, the test layers |
