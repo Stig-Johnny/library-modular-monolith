@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+
+import { checkClones, findClones, loadCloneExceptions, type CloneException } from './g6-clones.ts'
+
+const fixtures = path.join(import.meta.dirname, 'fixtures/g6')
+
+function fixture(name: string): { root: string; base: string } {
+  return { root: path.join(fixtures, name), base: path.join(fixtures, name) }
+}
+
+test('a copy with every name and literal changed is a clone, reported with both places', () => {
+  const { root, base } = fixture('renamed-copy')
+  const violations = checkClones([root], base, [], '2026-11-27')
+  assert.equal(violations.length, 1)
+  const [violation] = violations
+  assert.ok(violation)
+  assert.equal(violation.file, 'invoices.ts')
+  assert.match(violation.message, /tokens \(lines 2-13\) repeat in orders\.ts:1-12; give them one home$/)
+})
+
+test('a copy inside one file is a clone', () => {
+  const { root, base } = fixture('within-file')
+  const clones = findClones([root], base)
+  assert.equal(clones.length, 1)
+  const [clone] = clones
+  assert.ok(clone)
+  assert.equal(clone.first.file, 'totals.ts')
+  assert.equal(clone.second.file, 'totals.ts')
+  assert.ok(clone.first.endLine < clone.second.startLine)
+})
+
+test('identical import lists are not clones', () => {
+  const { root, base } = fixture('imports-only')
+  assert.deepEqual(findClones([root], base), [])
+})
+
+test('short functions of the same shape are below the threshold', () => {
+  const { root, base } = fixture('below-threshold')
+  assert.deepEqual(findClones([root], base), [])
+})
+
+test('a live exception for the pair waives the clone; an expired one fails by itself', () => {
+  const { root, base } = fixture('renamed-copy')
+  const exception: CloneException = {
+    files: ['orders.ts', 'invoices.ts'],
+    owner: 'Owner',
+    rationale: 'fixture',
+    expires: '2026-12-31',
+  }
+  assert.deepEqual(checkClones([root], base, [exception], '2026-11-27'), [])
+
+  const expired = checkClones([root], base, [exception], '2027-01-01')
+  assert.equal(expired.length, 2)
+  assert.ok(expired.some((violation) => violation.message.startsWith('clone exception expired on 2026-12-31')))
+  assert.ok(expired.some((violation) => violation.message.includes('give them one home')))
+})
+
+test('an exception without owner, rationale or a dated expiry is refused', () => {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'g6-')), 'duplicates-baseline.json')
+  writeFileSync(file, JSON.stringify([{ files: ['a.ts', 'b.ts'], owner: 'Owner', rationale: 'x', expires: 'soon' }]))
+  assert.throws(() => loadCloneExceptions(file), /exception 0 needs files \(two paths\), owner, rationale and expires/)
+})
+
+test('a missing exceptions file means no exceptions', () => {
+  assert.deepEqual(loadCloneExceptions(path.join(fixtures, 'no-such-file.json')), [])
+})
