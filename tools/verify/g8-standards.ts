@@ -217,7 +217,7 @@ function moduleStatements(source: Source): ModuleStatement[] {
  * through re-exports; a face's export counts only when imported from outside the face's directory.
  * Tests do not count: an export only a test uses is code nothing runs.
  */
-function unusedExports(sources: Source[], exporters: Source[]): StandardsViolation[] {
+function unusedExports(sources: Source[], exporters: Source[], everyone: Source[]): StandardsViolation[] {
   const byFile = new Map(sources.map((source) => [source.absolute, source]))
   const statements = new Map(sources.map((source) => [source.absolute, moduleStatements(source)]))
   const used = new Set<string>()
@@ -262,7 +262,8 @@ function unusedExports(sources: Source[], exporters: Source[]): StandardsViolati
       if (used.has(`${source.absolute}\0${name}`)) continue
       // A thrown error's class is how callers and tests recognise the failure: it is API even when
       // only a test names it.
-      if (errorClasses(source.tokens).has(name)) continue
+      // Review N-d: the exemption needs at least one reference somewhere (src/ or tests).
+      if (errorClasses(source.tokens).has(name) && everyone.some((other) => other !== source && other.tokens.some((token) => token.type === 'identifier' && token.value === name))) continue
       violations.push({
         file: source.file,
         line,
@@ -289,7 +290,7 @@ export function checkStandards(srcDir: string, testDir: string, base: string): S
   const exporters = src.filter((source) => source.file !== path.join(path.relative(base, srcDir), 'main.ts'))
   return [
     ...src.flatMap(castsWithoutReason),
-    ...unusedExports(src, exporters),
+    ...unusedExports(src, exporters, [...src, ...tests]),
     ...tests.flatMap(assertionsInsideIf),
   ].sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1))
 }

@@ -11,3 +11,5 @@ export function unusedHelper(): number {
 export function testOnlyHelper(): number {
   return 2
 }
+
+export class UnnamedError extends Error {}

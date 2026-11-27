@@ -21,6 +21,7 @@ test('casts without a reason, unused exports (a same-named local and a test-only
     'src/shop/domain/price.ts:4: a cast (`as`) needs a one-line reason in a comment on the line above',
     'src/shop/domain/price.ts:7: `unusedHelper` is exported but no other src/ file imports it',
     'src/shop/domain/price.ts:11: `testOnlyHelper` is exported but no other src/ file imports it',
+    'src/shop/domain/price.ts:15: `UnnamedError` is exported but no other src/ file imports it',
     'src/shop/index.ts:2: `Price` is exported by a face but imported by nothing outside it',
   ])
 })

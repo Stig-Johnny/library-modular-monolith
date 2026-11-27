@@ -36,7 +36,7 @@ The owner approves this table before a module is ported. Each Node test names it
 | S15 | same | Checkout of 1 to 60 days allowed; 0 or less rejected | As original, **plus** more than 60 rejected (untested in the original) |
 | S16 | `lending/book/model/BookPlacingOnHoldTest` | Available book receives `BookPlacedOnHold` | On hold by that patron until the hold's end |
 | S17 | `lending/book/model/Book{HoldCanceled,HoldExpired,CheckingOut,Returning}Test` | State transitions | As original, **plus** the patron check (F2) |
-| S18 | `lending/book/application/DuplicateHoldFoundTest` | Book held by A receives B's `BookPlacedOnHold` | `BookDuplicateHoldFound(first A, second B)`; same patron twice → nothing |
+| S18 | `lending/book/application/DuplicateHoldFoundTest` | Book held by A receives B's `BookPlacedOnHold` | `BookDuplicateHoldFound(first A, second B)`; same patron twice → nothing. **Port addition** (review S-3, lead's ruling, for the owner to approve): a patron placing a second hold on a copy they already hold is rejected ("patron already holds this book") and the rejection is published as `BookHoldFailed`, as every rejection is (F1) |
 | S19 | `lending/patron/application/hold/HandleDuplicateHoldTest` | `BookDuplicateHoldFound` | Compensation for the second patron at the clock's time (`CancelDuplicateHold` in the port) |
 | S20 | IT `lending/book/infrastructure/OptimisticLockingBookAggregateIT` | Save from a stale version | `AggregateRootIsStale`; stored version unchanged |
 | S21 | `lending/dailysheet/model/{HoldsToExpire,CheckoutsToOverdue}SheetTest` | Sheets turn rows into events | One event per row |
