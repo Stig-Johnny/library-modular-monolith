@@ -844,7 +844,8 @@ test('modules run in name order with FIFO within each module', () => {
     handles: {},
   })
   const clock = new FakeClock()
-  const bus = createBus({ modules: { m1, m2 } })
+  // Review fix (re-review S4b): m2 is inserted first, so only sorting by name puts m1 first.
+  const bus = createBus({ modules: { m2, m1 } })
   const seen: string[] = []
 
   bus.subscribe(

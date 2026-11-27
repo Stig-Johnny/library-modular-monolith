@@ -8,7 +8,8 @@ status: reviewed 2026-11-26 — G1, G2 and the static parts of G3 and G4 built; 
 `node tools/verify/all.ts` runs the gates; G7 is the type check and test run. Both run in the
 worker VM and, once G7 lands, in CI. **Built so far:** the contract parser, G1 and G2 (each broken
 fixture fails with its expected message; `node --test` checks that), and the static parts of G3
-and G4. Their start-up halves, G5, G6 and G7 are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
+and G4, and G3's start-up half (the bus's `seal()`, J05). G4's runtime half, G5, G6 and G7 are
+designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
 
 ## Gates
 
@@ -258,8 +259,9 @@ Rules the tests pin down:
   publishes, into any module, waits for the next pass), in that module's append order. For each
   row it runs the subscribed handlers in `handlerId` order, each in its own module's transaction.
   Inside that transaction it checks the receipt: with one, the handler is skipped; otherwise it
-  runs and its receipt is recorded. A `DuplicateReceiptError` means another dispatcher got there
-  first: the effects roll back and it counts as delivered, not as a failure. When every handler
+  runs and its receipt is recorded. A `DuplicateReceiptError` for this same `(eventId, handlerId)` means another
+  dispatcher got there first: the effects roll back and it counts as delivered, not as a failure.
+  One a handler raises for anything else is an ordinary failure. When every handler
   has a receipt, the row is marked sent.
 - **Retries belong to the dispatcher.** A throwing handler's transaction is rolled back by the port.
   The dispatcher computes the attempt number from the row's `attempts` and the next attempt time
