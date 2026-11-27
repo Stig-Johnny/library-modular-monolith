@@ -301,22 +301,24 @@ test('dead letters after five attempts, holding the aggregate but not the module
   append(lending.outbox, makeEvent('BookPlacedOnHold', 'a-2', 'aggregate-a'))
   append(lending.outbox, makeEvent('BookPlacedOnHold', 'b-1', 'aggregate-b'))
 
-  assert.equal(dispatcher.dispatchOnce(), 3)
+  // Review fix: a-2 never runs while a-1 waits (ordering per aggregate), so each pass runs a-1
+  // only, plus b-1 in the first. The worker's version expected a-2 to be tried alongside a-1.
+  assert.equal(dispatcher.dispatchOnce(), 2)
   assert.deepEqual(delivered, ['b-1'])
 
   clock.advance(100)
-  assert.equal(dispatcher.dispatchOnce(), 2)
+  assert.equal(dispatcher.dispatchOnce(), 1)
   clock.advance(200)
-  assert.equal(dispatcher.dispatchOnce(), 2)
+  assert.equal(dispatcher.dispatchOnce(), 1)
   clock.advance(400)
-  assert.equal(dispatcher.dispatchOnce(), 2)
+  assert.equal(dispatcher.dispatchOnce(), 1)
   clock.advance(800)
   assert.equal(dispatcher.dispatchOnce(), 1)
 
   assert.ok(lending.outbox.isDeadLettered('a-1', 'book-handler'))
   assert.ok(lending.outbox.isAggregateHeld('lending', 'aggregate-a'))
   assert.equal(lending.outbox.attempts('a-1', 'book-handler'), 5)
-  assert.equal(lending.outbox.attempts('a-2', 'book-handler'), 4)
+  assert.equal(lending.outbox.attempts('a-2', 'book-handler'), 0)
   assert.equal(lending.outbox.isSent('a-2'), false)
   assert.equal(lending.outbox.isSent('b-1'), true)
 
