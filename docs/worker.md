@@ -98,6 +98,7 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | J06-B build 2 | #24 | 34 (15 + 13 + 6) | 0.576 | three rounds | Lead review: the face wrote to the outbox past the bus's manifest check, and read Date.now() instead of an injected clock (fixed by the worker in round 3) | - |
 | J06-C1 build | #24 | 50 (15 + 15 + 16 + 4) | 0.792 | four rounds; one denied shell call (a pipe after `repo-tool`) | Behaviour right first time (S3, S16-S20, F2); lead read found nine code-standards findings, Q1-Q9 in [J06](reviews/J06.md), for a quality job | - |
 | J06-Q1 build | #24 | 31 (15 + 16) | 0.567 | two rounds; round 1 only read | Refactor right first time (Q1, Q2, Q4 and catalogue's smells). Its shell cannot delete files, so the lead removed an emptied file and added the reason for a moved cast | - |
+| J06-Q2 build | #24 | 32 (16 + 13 + 3) | 0.535 | three rounds; round 1 only read, round 3 repeated its report | Q3, Q5-Q8 right first time; lead removed three copies it left (parsers, "if not ok, throw" pairs) and a needless wrapper | - |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 
