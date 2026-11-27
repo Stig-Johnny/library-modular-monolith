@@ -7,6 +7,9 @@ import {
 import { createCatalogue, openCatalogue } from './catalogue/index.ts'
 import { createLending, openLending } from './lending/index.ts'
 
+const MAXIMUM_DELIVERY_ATTEMPTS = 5
+const MAXIMUM_DRAIN_PASSES = 100
+
 export type Library = {
   catalogue: ReturnType<typeof createCatalogue>
   lending: ReturnType<typeof createLending>
@@ -40,17 +43,24 @@ export function createLibrary(dependencies: LibraryDependencies): Library {
   const lending = createLending({ lending: lendingModule, bus, clock, ids })
 
   bus.seal()
-  const dispatcher = createDispatcher({ bus, clock, maxAttempts: 5 })
+  const dispatcher = createDispatcher({
+    bus,
+    clock,
+    maxAttempts: MAXIMUM_DELIVERY_ATTEMPTS,
+  })
 
   return {
     catalogue,
     lending,
     drain() {
+      // A delivery loop that never settles is a bug to report, not to wait out.
       let passes = 0
       while (dispatcher.dispatchOnce() > 0) {
         passes += 1
-        if (passes > 100) {
-          throw new Error('drain did not settle after 100 passes')
+        if (passes > MAXIMUM_DRAIN_PASSES) {
+          throw new Error(
+            `drain did not settle after ${MAXIMUM_DRAIN_PASSES} passes`,
+          )
         }
       }
     },

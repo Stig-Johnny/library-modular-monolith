@@ -32,7 +32,6 @@ export function onBookPlacedOnHold(
   ports: ApplicationPorts,
 ): void {
   const { libraryBranchId, ...hold } = parseBookPlacedOnHold(event)
-  if (libraryBranchId === null) return
   ports.sheet.saveHold({ ...hold, libraryBranchId, status: 'Active' })
 }
 

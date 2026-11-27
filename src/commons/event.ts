@@ -93,6 +93,21 @@ export function newEvent(input: {
   }
 }
 
+export function nullableIntegerField(
+  event: DomainEvent,
+  field: string,
+): number | null {
+  const value = event.payload[field]
+  if (value === null) return null
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return value
+  throw new MalformedEvent(
+    event.type,
+    event.eventId,
+    field,
+    `${field} must be a number or null`,
+  )
+}
+
 export function eventField<T>(
   event: DomainEvent,
   field: string,

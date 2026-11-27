@@ -7,7 +7,7 @@ import {
 import {
   eventField,
   libraryBranchIdOf,
-  MalformedEvent,
+  nullableIntegerField,
   type DomainEvent,
   type LibraryBranchId,
 } from '../../../commons/index.ts'
@@ -35,26 +35,6 @@ type BookReturned = {
   bookId: BookId
 }
 
-function tillOf(event: DomainEvent): number | null {
-  if (!Object.hasOwn(event.payload, 'till')) {
-    throw new MalformedEvent(
-      event.type,
-      event.eventId,
-      'till',
-      'till must be a number or null',
-    )
-  }
-  const value = event.payload['till']
-  if (value === null) return null
-  if (typeof value === 'number' && Number.isSafeInteger(value)) return value
-  throw new MalformedEvent(
-    event.type,
-    event.eventId,
-    'till',
-    'till must be a number or null',
-  )
-}
-
 export function parseBookInstanceAdded(event: DomainEvent): BookInstanceAdded {
   return {
     bookId: eventField(event, 'bookId', bookIdOf),
@@ -65,9 +45,8 @@ export function parseBookInstanceAdded(event: DomainEvent): BookInstanceAdded {
 
 export function parseBookPlacedOnHold(event: DomainEvent): BookPlacedOnHold {
   return {
-    bookId: eventField(event, 'bookId', bookIdOf),
-    patronId: eventField(event, 'patronId', patronIdOf),
-    till: tillOf(event),
+    ...parseBookAndPatron(event),
+    till: nullableIntegerField(event, 'till'),
   }
 }
 

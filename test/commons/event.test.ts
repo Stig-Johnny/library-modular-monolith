@@ -5,6 +5,7 @@ import {
   eventField,
   MalformedEvent,
   newEvent,
+  nullableIntegerField,
   trimmedNonEmpty,
   type DomainEvent,
 } from '../../src/commons/index.ts'
@@ -58,5 +59,22 @@ test('eventField throws MalformedEvent naming a field whose parse fails', () => 
   assert.throws(
     () => eventField(eventWith({ bookId: '   ' }), 'bookId', bookIdField),
     malformedFor('bookId'),
+  )
+})
+
+test('nullableIntegerField accepts null and safe integers, rejects anything else', () => {
+  assert.equal(nullableIntegerField(eventWith({ till: null }), 'till'), null)
+  assert.equal(nullableIntegerField(eventWith({ till: 5000 }), 'till'), 5000)
+  assert.throws(
+    () => nullableIntegerField(eventWith({}), 'till'),
+    malformedFor('till'),
+  )
+  assert.throws(
+    () => nullableIntegerField(eventWith({ till: '5000' }), 'till'),
+    malformedFor('till'),
+  )
+  assert.throws(
+    () => nullableIntegerField(eventWith({ till: 1.5 }), 'till'),
+    malformedFor('till'),
   )
 })

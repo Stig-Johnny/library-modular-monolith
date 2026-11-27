@@ -99,7 +99,7 @@ function placeHold(
   deliverBook(
     bus,
     'BookPlacedOnHold',
-    { bookId: id, patronId, till },
+    { bookId: id, patronId, till, libraryBranchId: 'branch-1' },
     'hold-' + patronId + '-' + id,
   )
 }
@@ -271,7 +271,12 @@ test('S18: a redelivered BookPlacedOnHold publishes BookDuplicateHoldFound exact
       newEvent({
         type: 'BookPlacedOnHold',
         aggregateId: 'book-1',
-        payload: { bookId: 'book-1', patronId: 'patron-B', till: 9000 },
+        payload: {
+          bookId: 'book-1',
+          patronId: 'patron-B',
+          till: 9000,
+          libraryBranchId: 'branch-1',
+        },
         eventId: 'hold-B',
         occurredAt: clock.now(),
         correlationId: 'correlation-hold-B',
@@ -359,7 +364,7 @@ test('events about an unknown book id are ignored', () => {
   deliverBook(
     bus,
     'BookPlacedOnHold',
-    { bookId: 'missing', patronId: 'patron-A', till: null },
+    { bookId: 'missing', patronId: 'patron-A', till: null, libraryBranchId: 'branch-1' },
     'unknown-hold',
   )
   deliverBook(
