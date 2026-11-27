@@ -290,13 +290,14 @@ function checkTablePositions(
     if (isPunctuation(tokens[next + 1], '.')) {
       throw new SqlCapabilityError(`schema-qualified name not allowed: ${name.value}`)
     }
+    const lower = name.value.toLowerCase()
+    if (ownTables.has(lower) || cteNames.has(lower)) continue
+    // An owner's table may be followed by a column list (INSERT INTO t (a, b)); any other name
+    // followed by ( is a table-valued function.
     if (isPunctuation(tokens[next + 1], '(')) {
       throw new SqlCapabilityError(`table-valued function not allowed: ${name.value}`)
     }
-    const lower = name.value.toLowerCase()
-    if (!ownTables.has(lower) && !cteNames.has(lower)) {
-      throw new SqlCapabilityError(`table not owned by ${owner}: ${lower}`)
-    }
+    throw new SqlCapabilityError(`table not owned by ${owner}: ${lower}`)
   }
 }
 

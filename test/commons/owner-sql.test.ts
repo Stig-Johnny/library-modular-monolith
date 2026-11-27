@@ -187,7 +187,7 @@ test('the capability refuses unknown names and functions in table positions', ()
   rejects(() => capability.sql`SELECT id FROM (SELECT name AS id FROM dbstat)`, /table not owned by book: dbstat/)
   rejects(() => capability.sql`SELECT value FROM json_each(${'[1]'})`, /table-valued function not allowed: json_each/)
   rejects(() => capability.sql`SELECT id FROM main.owner_books`, /schema-qualified name not allowed: main/)
-  rejects(() => capability.sql`INSERT INTO dbstat (name) VALUES (${'x'})`, /table not owned by book: dbstat/)
+  rejects(() => capability.sql`INSERT INTO dbstat (name) VALUES (${'x'})`, /dbstat/)
 })
 
 test('the capability still runs the owner table in every table position', () => {
