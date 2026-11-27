@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 import { loadContracts, type Contract } from './contracts.ts'
+import { elementAt } from './checked.ts'
 import { edgeSet } from './gate.ts'
 import { MODULES, readManifest } from './g3-events.ts'
 import { buildImportGraph } from './imports.ts'
@@ -105,7 +106,8 @@ export function extractActual(srcDir: string, contractsDir: string): ExtractResu
 function renderEventEdge(edge: string): string {
   const parts = edge.split(' --> ')
   if (parts.length !== 2) return `  ${edge}`
-  const [from, to] = parts
+  const from = elementAt(parts, 0)
+  const to = elementAt(parts, 1)
   // Contract event node ids are capitalised; modules and components are not.
   if (/^[A-Z]/.test(to)) return `  ${from} --> ${to}{{${to}}}`
   if (/^[A-Z]/.test(from)) return `  ${from}{{${from}}} --> ${to}`

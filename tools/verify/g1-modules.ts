@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 
 import { loadContracts } from './contracts.ts'
+import { elementAt } from './checked.ts'
 import { findCycles } from './imports.ts'
 import { edgeSet, graphOrViolation, sortViolations, type Violation } from './gate.ts'
 import { locate, relativeName, type Location } from './layout.ts'
@@ -188,7 +189,7 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
     const names = cycle.map((file) => relativeName(file, srcDir))
     violations.push({
       gate: 'G1',
-      file: names[0],
+      file: elementAt(names, 0),
       line: 1,
       message: `value-import cycle: ${names.join(', ')}`,
     })

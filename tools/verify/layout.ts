@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { elementAt } from './checked.ts'
 
 export type Location = {
   module: string
@@ -69,11 +70,11 @@ export function locate(file: string, srcDir: string): Location | null {
         role: 'manifest',
       }
     }
-    if (parts.length >= 3 && LAYERS.has(parts[1])) {
+    if (parts.length >= 3 && LAYERS.has(elementAt(parts, 1))) {
       return {
         module: 'catalogue',
         component: 'catalogue',
-        layer: parts[1],
+        layer: elementAt(parts, 1),
         role: 'layer',
       }
     }
@@ -100,20 +101,20 @@ export function locate(file: string, srcDir: string): Location | null {
         role: 'manifest',
       }
     }
-    if (parts.length >= 3 && LENDING_COMPONENTS.has(parts[1])) {
+    if (parts.length >= 3 && LENDING_COMPONENTS.has(elementAt(parts, 1))) {
       if (parts.length === 3 && parts[2] === 'index.ts') {
         return {
           module: 'lending',
-          component: parts[1],
+          component: elementAt(parts, 1),
           layer: null,
           role: 'face',
         }
       }
-      if (parts.length >= 4 && LAYERS.has(parts[2])) {
+      if (parts.length >= 4 && LAYERS.has(elementAt(parts, 2))) {
         return {
           module: 'lending',
-          component: parts[1],
-          layer: parts[2],
+          component: elementAt(parts, 1),
+          layer: elementAt(parts, 2),
           role: 'layer',
         }
       }

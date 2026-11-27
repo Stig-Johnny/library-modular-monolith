@@ -3,6 +3,7 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { runAll } from './all.ts'
+import { elementAt } from './checked.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const contractsDir = path.join(repo, 'docs/architecture')
@@ -66,7 +67,7 @@ test('F: a broken G3 fixture fails with its message', () => {
 test('D: broken contracts fail before any gate runs', () => {
   const result = runAll(goodSrc, path.join(fixturesDir, 'duplicate-across'))
   assert.equal(result.exitCode, 1)
-  assert.ok(result.lines[0].startsWith('contracts: '))
+  assert.ok(elementAt(result.lines, 0).startsWith('contracts: '))
 })
 
 test('E: the real repository parses its contracts and passes', () => {
@@ -80,7 +81,7 @@ test('E: the real repository parses its contracts and passes', () => {
   const design = result.lines.slice(2)
   assert.equal(design.length, 3)
   const totals = ['modules', 'lending-components', 'events'].map((name, index) => {
-    const match = new RegExp('^design vs code: ' + name + ' (\\d+)/(\\d+) edges built$').exec(design[index])
+    const match = new RegExp('^design vs code: ' + name + ' (\\d+)/(\\d+) edges built$').exec(elementAt(design, index))
     assert.ok(match, design[index])
     assert.ok(Number(match[1]) <= Number(match[2]))
     return Number(match[2])
