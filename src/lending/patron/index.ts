@@ -15,15 +15,16 @@ import { onBookDuplicateHoldFound } from './application/handlers.ts'
 import type {
   ApplicationPorts,
   FindAvailableBook,
-  FindBookOnHold,
-  FindCheckedOutBook,
 } from './application/ports.ts'
 import { createPatrons } from './infrastructure/patrons.ts'
-import type { Patron, PatronCreated, PatronType } from './domain/index.ts'
+import type {
+  BookPlacedOnHold,
+  PatronCreated,
+  PatronType,
+} from './domain/index.ts'
 
 export { patronIdOf } from './domain/index.ts'
 export type {
-  Patron,
   PatronCreated,
   PatronId,
   PatronType,
@@ -33,7 +34,6 @@ export type {
   FindAvailableBook,
   FindBookOnHold,
   FindCheckedOutBook,
-  Patrons,
 } from './application/ports.ts'
 export type { CreatePatronInput } from './application/create-patron.ts'
 export type {
@@ -47,15 +47,13 @@ export type PatronDependencies = {
   clock: Clock
   ids: IdGenerator
   findAvailableBook: FindAvailableBook
-  findBookOnHold: FindBookOnHold
-  findCheckedOutBook: FindCheckedOutBook
 }
 
 export type PatronApplication = {
   createPatron(input: { patronType: PatronType }): PatronCreated
   placeOnHold(
     input: PlaceOnHoldInput,
-  ): Result<Patron, PlaceOnHoldRejection>
+  ): Result<BookPlacedOnHold, PlaceOnHoldRejection>
   registerHandlers(): void
 }
 
@@ -66,8 +64,6 @@ export function createPatronApplication(
   const ports: ApplicationPorts = {
     patrons: createPatrons(capability),
     findAvailableBook: dependencies.findAvailableBook,
-    findBookOnHold: dependencies.findBookOnHold,
-    findCheckedOutBook: dependencies.findCheckedOutBook,
     publish: bus.publisherFor('lending', 'patron'),
     clock,
     ids,

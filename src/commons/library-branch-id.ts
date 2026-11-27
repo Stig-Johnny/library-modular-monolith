@@ -1,4 +1,9 @@
-import { err, ok, ValidationError, type Result } from './result.ts'
+import {
+  ok,
+  trimmedNonEmpty,
+  type Result,
+  type ValidationError,
+} from './result.ts'
 
 export type LibraryBranchId = string & {
   readonly __brand: 'LibraryBranchId'
@@ -7,15 +12,8 @@ export type LibraryBranchId = string & {
 export function libraryBranchIdOf(
   input: string,
 ): Result<LibraryBranchId, ValidationError> {
-  const trimmed = input.trim()
-  if (trimmed.length === 0) {
-    return err(
-      new ValidationError(
-        'libraryBranchId',
-        'library branch id must not be empty',
-      ),
-    )
-  }
+  const trimmed = trimmedNonEmpty('libraryBranchId', input)
+  if (!trimmed.ok) return trimmed
   // The brand is applied only after the input has been validated.
-  return ok(trimmed as LibraryBranchId)
+  return ok(trimmed.value as LibraryBranchId)
 }

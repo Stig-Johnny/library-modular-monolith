@@ -39,8 +39,6 @@ export function createLending(dependencies: LendingDependencies): Lending {
     clock,
     ids,
     findAvailableBook: queries.findAvailableBook,
-    findBookOnHold: queries.findBookOnHold,
-    findCheckedOutBook: queries.findCheckedOutBook,
   })
   registerBookHandlers({ capability: lending.book, bus, clock, ids })
   patron.registerHandlers()

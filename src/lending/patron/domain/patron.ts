@@ -7,8 +7,14 @@ import {
   type Result,
 } from '../../../commons/index.ts'
 import type { PatronId } from './patron-id.ts'
+import type {
+  BookPlacedOnHold,
+  MaximumNumberOfHoldsReached,
+} from './events.ts'
 
 export type PatronType = 'Regular' | 'Researcher'
+
+export const MAXIMUM_HOLDS = 5
 
 export type Hold = {
   readonly bookId: BookId
@@ -42,16 +48,8 @@ export type HoldRejection = {
 
 export type HoldPlacement = {
   readonly patron: Patron
-  readonly bookPlacedOnHold: {
-    patronId: PatronId
-    bookId: BookId
-    libraryBranchId: LibraryBranchId
-    till: number | null
-  }
-  readonly maximumNumberOfHoldsReached: {
-    patronId: PatronId
-    numberOfHolds: number
-  } | null
+  readonly bookPlacedOnHold: BookPlacedOnHold
+  readonly maximumNumberOfHoldsReached: MaximumNumberOfHoldsReached | null
 }
 
 export type CancelledHold = {
@@ -108,7 +106,7 @@ function overdueCheckoutsPolicy(
 
 // S6: policy 3.
 function maximumHoldsPolicy(patron: Patron): string | null {
-  if (patron.patronType === 'Regular' && patron.holds.length >= 5) {
+  if (patron.patronType === 'Regular' && patron.holds.length >= MAXIMUM_HOLDS) {
     return 'patron cannot hold more books'
   }
   return null
@@ -155,8 +153,8 @@ export function placeOnHold(
   }
   // S12/F11: only a regular patron reaching exactly five gets the warning.
   const maximumNumberOfHoldsReached =
-    patron.patronType === 'Regular' && holds.length === 5
-      ? { patronId: patron.patronId, numberOfHolds: 5 }
+    patron.patronType === 'Regular' && holds.length === MAXIMUM_HOLDS
+      ? { patronId: patron.patronId, numberOfHolds: MAXIMUM_HOLDS }
       : null
 
   return ok({

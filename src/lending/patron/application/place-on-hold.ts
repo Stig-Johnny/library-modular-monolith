@@ -1,7 +1,6 @@
 import type { BookId } from '../../../catalogue/index.ts'
 import {
   err,
-  newEvent,
   ok,
   ValidationError,
   type Result,
@@ -9,11 +8,12 @@ import {
 import {
   placeOnHold as placeHoldOnPatron,
   type BookHoldFailed,
+  type BookPlacedOnHold,
   type HoldRejection,
-  type Patron,
   type PatronId,
 } from '../domain/index.ts'
 import type { ApplicationPorts } from './ports.ts'
+import { publishPatronEvent } from './publish.ts'
 
 export type PlaceOnHoldInput = {
   patronId: PatronId
@@ -28,25 +28,23 @@ const DAY_IN_MILLISECONDS = 86_400_000
 function publishHoldFailed(
   ports: ApplicationPorts,
   failure: BookHoldFailed,
+  correlationId: string,
 ): void {
-  const eventId = ports.ids.next()
-  ports.publish(
-    newEvent({
-      type: 'BookHoldFailed',
-      aggregateId: failure.patronId,
-      payload: failure,
-      eventId,
-      occurredAt: ports.clock.now(),
-      correlationId: eventId,
-      causationId: null,
-    }),
+  publishPatronEvent(
+    ports,
+    'BookHoldFailed',
+    failure,
+    failure.patronId,
+    correlationId,
+    null,
   )
 }
 
 export function placeOnHold(
   input: PlaceOnHoldInput,
   ports: ApplicationPorts,
-): Result<Patron, PlaceOnHoldRejection> {
+): Result<BookPlacedOnHold, PlaceOnHoldRejection> {
+  const correlationId = ports.ids.next()
   const { holdDays } = input
   if (
     holdDays !== null &&
@@ -67,12 +65,16 @@ export function placeOnHold(
 
   const book = ports.findAvailableBook(input.bookId)
   if (book === null) {
-    publishHoldFailed(ports, {
-      patronId: patron.patronId,
-      bookId: input.bookId,
-      libraryBranchId: null,
-      reason: 'book is not available',
-    })
+    publishHoldFailed(
+      ports,
+      {
+        patronId: patron.patronId,
+        bookId: input.bookId,
+        libraryBranchId: null,
+        reason: 'book is not available',
+      },
+      correlationId,
+    )
     return err({ reason: 'book is not available' })
   }
 
@@ -83,43 +85,40 @@ export function placeOnHold(
 
   const placement = placeHoldOnPatron(patron, book, till)
   if (!placement.ok) {
-    publishHoldFailed(ports, {
-      patronId: patron.patronId,
-      bookId: input.bookId,
-      libraryBranchId: book.libraryBranchId,
-      reason: placement.error.reason,
-    })
+    publishHoldFailed(
+      ports,
+      {
+        patronId: patron.patronId,
+        bookId: input.bookId,
+        libraryBranchId: book.libraryBranchId,
+        reason: placement.error.reason,
+      },
+      correlationId,
+    )
     return err(placement.error)
   }
 
   ports.patrons.save(placement.value.patron, patron.version)
-  const correlationId = ports.ids.next()
-  ports.publish(
-    newEvent({
-      type: 'BookPlacedOnHold',
-      aggregateId: patron.patronId,
-      payload: placement.value.bookPlacedOnHold,
-      eventId: ports.ids.next(),
-      occurredAt: ports.clock.now(),
-      correlationId,
-      causationId: null,
-    }),
+  publishPatronEvent(
+    ports,
+    'BookPlacedOnHold',
+    placement.value.bookPlacedOnHold,
+    patron.patronId,
+    correlationId,
+    null,
   )
 
   const maximum = placement.value.maximumNumberOfHoldsReached
   if (maximum !== null) {
-    ports.publish(
-      newEvent({
-        type: 'MaximumNumberOfHoldsReached',
-        aggregateId: patron.patronId,
-        payload: maximum,
-        eventId: ports.ids.next(),
-        occurredAt: ports.clock.now(),
-        correlationId,
-        causationId: null,
-      }),
+    publishPatronEvent(
+      ports,
+      'MaximumNumberOfHoldsReached',
+      maximum,
+      patron.patronId,
+      correlationId,
+      null,
     )
   }
 
-  return ok(placement.value.patron)
+  return ok(placement.value.bookPlacedOnHold)
 }

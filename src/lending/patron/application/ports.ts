@@ -29,8 +29,6 @@ export type Patrons = {
 export type ApplicationPorts = {
   patrons: Patrons
   findAvailableBook: FindAvailableBook
-  findBookOnHold: FindBookOnHold
-  findCheckedOutBook: FindCheckedOutBook
   publish: Publisher
   clock: Clock
   ids: IdGenerator

@@ -1,3 +1,6 @@
+import { MalformedEvent } from './errors.ts'
+import type { Result, ValidationError } from './result.ts'
+
 export type DomainEvent = {
   eventId: string
   type: string
@@ -88,4 +91,30 @@ export function newEvent(input: {
     correlationId: input.correlationId,
     payload: input.payload,
   }
+}
+
+export function eventField<T>(
+  event: DomainEvent,
+  field: string,
+  parse: (text: string) => Result<T, ValidationError>,
+): T {
+  const value = event.payload[field]
+  if (typeof value !== 'string') {
+    throw new MalformedEvent(
+      event.type,
+      event.eventId,
+      field,
+      `${field} must be a string`,
+    )
+  }
+  const parsed = parse(value)
+  if (!parsed.ok) {
+    throw new MalformedEvent(
+      event.type,
+      event.eventId,
+      field,
+      parsed.error.message,
+    )
+  }
+  return parsed.value
 }

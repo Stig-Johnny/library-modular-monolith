@@ -508,14 +508,29 @@ test('S19: real path duplicate holds are compensated for the second patron', () 
   if (!secondHold.ok) assert.fail('expected the second hold')
 
   const dispatcher = createDispatcher({ bus, clock, maxAttempts: 5 })
+  const cancellations = new Map<string, DomainEvent>()
   for (let pass = 0; pass < 20; pass += 1) {
     if (dispatcher.dispatchOnce() === 0) break
+    for (const row of opened.ports.outbox.due(clock.now())) {
+      if (row.event.type === 'BookHoldCanceled') {
+        cancellations.set(row.event.eventId, row.event)
+      }
+    }
   }
+  assert.equal(cancellations.size, 1)
+  const cancellation = [...cancellations.values()][0]
+  assert.ok(cancellation)
+  assert.deepEqual(cancellation.payload, {
+    patronId: second.patronId,
+    bookId: 'book-1',
+    libraryBranchId: 'branch-1',
+    reason: 'duplicate',
+  })
 
   const book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)
-  assert.equal(book.state, 'OnHold')
-  if (book.state === 'OnHold') assert.equal(book.byPatron, first.patronId)
+  assert.ok(book.state === 'OnHold')
+  assert.equal(book.byPatron, first.patronId)
 
   const patrons = createPatrons(opened.patron)
   const firstStored = patrons.find(first.patronId)

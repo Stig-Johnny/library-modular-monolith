@@ -2,6 +2,7 @@ import type { Isbn } from './isbn.ts'
 import {
   err,
   ok,
+  trimmedNonEmpty,
   ValidationError,
   type LibraryBranchId,
   type Result,
@@ -24,17 +25,6 @@ export type BookInstance = {
   readonly isbn: Isbn
   readonly bookType: BookType
   readonly libraryBranchId: LibraryBranchId
-}
-
-function trimmedNonEmpty(
-  field: string,
-  input: string,
-): Result<string, ValidationError> {
-  const trimmed = input.trim()
-  if (trimmed.length === 0) {
-    return err(new ValidationError(field, `${field} must not be empty`))
-  }
-  return ok(trimmed)
 }
 
 export function bookIdOf(input: string): Result<BookId, ValidationError> {
