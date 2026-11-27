@@ -64,8 +64,8 @@ The same numbers go into the job ledger below, which is what P2 measures.
 | J03 | G1 and G2 with fixtures | P2 |
 | J04 | G3, G4 with fixtures; the per-component SQL capability | P2 |
 | J05 | Commons: bus, outbox, dispatcher, receipts | P2 |
-| J06 | Pilot slice: catalogue add-instance, patron place-on-hold, book state and duplicate detection, compensation | P2 |
-| J07 | G5 recorder and the three pilot flow tests; crash and concurrency tests | P2 |
+| J06 | Pilot slice in four jobs (J06-A to J06-D, see [Verification](verification/README.md#sqlite-and-the-pilot-slice-j06)): SQLite adapters, catalogue, patron and book, dailysheet and flows | P2 |
+| J07 | G5 recorder and the three pilot flow tests; the `patronprofile` HTTP endpoint; crash and concurrency tests (version conflict with two dispatchers) | P2 |
 | J08–J13 | P3 to P6 | later |
 
 ## Job ledger
