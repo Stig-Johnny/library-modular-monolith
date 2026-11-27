@@ -406,11 +406,11 @@ test('A: an unterminated regex literal cannot be analysed', () => {
 })
 
 // Review addition: the scanner reads the verify tools themselves (they contain regexes with backticks and quotes).
-test('A: the verify tools scan to exactly their built-in imports', () => {
+test('A: the verify tools scan to exactly their imports', () => {
   const specifiers = (name: string): string[] =>
     scanImports(readFileSync(path.join(import.meta.dirname, name), 'utf8'), name).map((ref) => ref.specifier)
-  assert.deepEqual(specifiers('contracts.ts'), ['node:fs', 'node:path'])
-  assert.deepEqual(specifiers('imports.ts'), ['node:fs', 'node:path'])
+  assert.deepEqual(specifiers('contracts.ts'), ['node:fs', 'node:path', './checked.ts'])
+  assert.deepEqual(specifiers('imports.ts'), ['node:fs', 'node:path', './checked.ts'])
 })
 
 // Second review additions: each hole the re-review found has a test that fails on the old scanner.
