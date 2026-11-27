@@ -1,0 +1,108 @@
+// Hand-written declarations for the Node 24 APIs this repository uses, so `tsc --strict` can check
+// the code without @types/node, which is not approved (issue #9; ADR 0002 allows one
+// devDependency). Only what the code calls is declared; a new API is added here with its caller.
+// Signatures follow the Node 24 documentation.
+
+declare module 'node:assert/strict' {
+  type AssertPredicate = RegExp | (new (...args: never[]) => Error) | ((error: unknown) => boolean)
+  interface Assert {
+    (value: unknown, message?: string): asserts value
+    ok(value: unknown, message?: string): asserts value
+    equal<T>(actual: unknown, expected: T, message?: string): asserts actual is T
+    deepEqual<T>(actual: unknown, expected: T, message?: string): asserts actual is T
+    match(value: string, pattern: RegExp, message?: string): void
+    throws(block: () => unknown, error?: AssertPredicate, message?: string): void
+    fail(message?: string): never
+  }
+  const assert: Assert
+  export default assert
+}
+
+declare module 'node:test' {
+  type TestFn = () => void | Promise<void>
+  function test(name: string, fn: TestFn): Promise<void>
+  export default test
+}
+
+declare module 'node:path' {
+  function join(...paths: string[]): string
+  function resolve(...paths: string[]): string
+  function relative(from: string, to: string): string
+  function dirname(path: string): string
+  function basename(path: string, suffix?: string): string
+  function isAbsolute(path: string): boolean
+  const sep: string
+  const path: {
+    join: typeof join
+    resolve: typeof resolve
+    relative: typeof relative
+    dirname: typeof dirname
+    basename: typeof basename
+    isAbsolute: typeof isAbsolute
+    sep: string
+  }
+  export { join, resolve, relative, dirname, basename, isAbsolute, sep }
+  export default path
+}
+
+declare module 'node:os' {
+  export function tmpdir(): string
+}
+
+declare module 'node:fs' {
+  interface Stats {
+    isFile(): boolean
+    isDirectory(): boolean
+    isSymbolicLink(): boolean
+  }
+  interface Dirent {
+    name: string
+    isFile(): boolean
+    isDirectory(): boolean
+    isSymbolicLink(): boolean
+  }
+  export function existsSync(path: string): boolean
+  export function readFileSync(path: string, encoding: 'utf8'): string
+  export function readFileSync(path: string): Uint8Array
+  export function writeFileSync(path: string, data: string): void
+  export function readdirSync(path: string): string[]
+  export function readdirSync(path: string, options: { withFileTypes: true }): Dirent[]
+  export function lstatSync(path: string): Stats
+  export function statSync(path: string): Stats
+  export function mkdirSync(path: string, options?: { recursive?: boolean }): void
+  export function mkdtempSync(prefix: string): string
+  export function rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void
+}
+
+declare module 'node:sqlite' {
+  type SqlValue = string | number | bigint | null | Uint8Array
+  class StatementSync {
+    run(...params: SqlValue[]): { changes: number | bigint; lastInsertRowid: number | bigint }
+    get(...params: SqlValue[]): Record<string, SqlValue> | undefined
+    all(...params: SqlValue[]): Record<string, SqlValue>[]
+  }
+  class DatabaseSync {
+    constructor(path: string)
+    readonly isTransaction: boolean
+    exec(sql: string): void
+    prepare(sql: string): StatementSync
+    close(): void
+  }
+  export { DatabaseSync, StatementSync }
+}
+
+interface ImportMeta {
+  readonly dirname: string
+  readonly filename: string
+  readonly main: boolean
+}
+
+declare const console: { log(...values: unknown[]): void }
+
+declare const process: {
+  readonly argv: string[]
+  readonly env: Record<string, string | undefined>
+  exitCode: number | undefined
+}
+
+declare function structuredClone<T>(value: T): T
