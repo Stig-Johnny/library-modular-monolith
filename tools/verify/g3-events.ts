@@ -14,14 +14,14 @@ const MODULE_COMPONENTS: Record<ManifestModule, string[]> = {
   lending: ['patron', 'book', 'dailysheet', 'patronprofile'],
 }
 
-const MODULES: ManifestModule[] = ['catalogue', 'lending']
+export const MODULES: ManifestModule[] = ['catalogue', 'lending']
 
 // Keys are identifier tokens; event names are string tokens whose value is an identifier.
 const EVENT_NAME = /^[A-Za-z][A-Za-z0-9_]*$/
 
 type EventEntry = { name: string; line: number }
 type SectionEntry = { component: string; line: number; events: EventEntry[] }
-type Manifest = { publishes: SectionEntry[]; handles: SectionEntry[] }
+export type Manifest = { publishes: SectionEntry[]; handles: SectionEntry[] }
 
 class ManifestShapeError extends Error {
   line: number
@@ -151,6 +151,16 @@ function parseManifest(tokens: Token[]): Manifest {
   return { publishes, handles }
 }
 
+/** Read and parse one module's manifest, rejecting the same shapes G3 rejects. */
+export function readManifest(file: string): Manifest {
+  const source = readFileSync(file, 'utf8')
+  const backtick = source.indexOf('`')
+  if (backtick !== -1) {
+    throw new ManifestShapeError(source.slice(0, backtick).split('\n').length)
+  }
+  return parseManifest(tokenize(source, file).tokens)
+}
+
 function compareSection(
   section: Section,
   entries: SectionEntry[],
@@ -275,19 +285,7 @@ export function checkEvents(srcDir: string, contractsDir: string): Violation[] {
     const relative = relativeName(file, srcDir)
 
     try {
-      const source = readFileSync(file, 'utf8')
-      const backtick = source.indexOf('`')
-      if (backtick !== -1) {
-        violations.push({
-          gate: 'G3',
-          file: relative,
-          line: source.slice(0, backtick).split('\n').length,
-          message: 'manifest not in the accepted shape',
-        })
-        continue
-      }
-      const tokens = tokenize(source, file).tokens
-      present.push({ module, file, manifest: parseManifest(tokens) })
+      present.push({ module, file, manifest: readManifest(file) })
     } catch (error) {
       // Review addition: a file the scanner cannot read is a G3 violation, not a crash of all.ts.
       if (error instanceof ImportError) {
