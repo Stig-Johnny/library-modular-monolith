@@ -520,6 +520,15 @@ test('S19: real path duplicate holds are compensated for the second patron', () 
   clock.advance(5_000)
 
   const dispatcher = createDispatcher({ bus, clock, maxAttempts: 5 })
+  let duplicate: DomainEvent | undefined
+  for (let pass = 0; pass < 20 && duplicate === undefined; pass += 1) {
+    if (dispatcher.dispatchOnce() === 0) break
+    duplicate = eventsOfType(opened, 'BookDuplicateHoldFound')[0]
+  }
+  assert.ok(duplicate)
+
+  clock.advance(3_000)
+
   const cancellations = new Map<string, DomainEvent>()
   for (let pass = 0; pass < 20; pass += 1) {
     if (dispatcher.dispatchOnce() === 0) break
@@ -539,6 +548,7 @@ test('S19: real path duplicate holds are compensated for the second patron', () 
     reason: 'duplicate',
   })
   assert.equal(cancellation.occurredAt, clock.now())
+  assert.notEqual(cancellation.occurredAt, duplicate.occurredAt)
 
   const book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)

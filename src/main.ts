@@ -2,6 +2,7 @@ import {
   createBus,
   createDispatcher,
   type Clock,
+  type Dispatcher,
   type IdGenerator,
   type OutboxStore,
 } from './commons/index.ts'
@@ -30,7 +31,7 @@ type LibraryDependencies = {
 }
 
 export function drainUntilSettled(
-  dispatcher: { dispatchOnce(): number },
+  dispatcher: Dispatcher,
   outboxes: readonly OutboxStore[],
   maximumPasses: number,
 ): void {

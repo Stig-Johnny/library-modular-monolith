@@ -8,7 +8,7 @@ type DispatcherOptions = {
   maxAttempts: number
 }
 
-type Dispatcher = {
+export type Dispatcher = {
   dispatchOnce(): number
 }
 
