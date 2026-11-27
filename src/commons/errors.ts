@@ -16,3 +16,15 @@ export class NestedTransactionError extends Error {
     this.name = 'NestedTransactionError'
   }
 }
+
+export class AggregateRootIsStale extends Error {
+  readonly aggregateType: string
+  readonly aggregateId: string
+
+  constructor(aggregateType: string, aggregateId: string) {
+    super(`aggregate is stale: ${aggregateType} ${aggregateId}`)
+    this.name = 'AggregateRootIsStale'
+    this.aggregateType = aggregateType
+    this.aggregateId = aggregateId
+  }
+}
