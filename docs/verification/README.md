@@ -117,6 +117,15 @@ faces) no built-in at all. `database.ts` may not re-export from `node:sqlite`
 may not import its own component's `index.ts`: the face is for other components, and going
 through it would hide a layer violation.
 
+## Intended vs actual (D13)
+
+`node tools/verify/extract.ts` draws the modules, lending-components and events diagrams as the
+code has them (from the gates' own import graph and the manifests), stamped with the commit
+(`GIT_COMMIT`), and lists for each what is built, what is designed but not built yet, and what is
+built but not designed (which the gates reject). Every `all.ts` run ends with one line per diagram,
+for example `design vs code: modules 0/6 edges built`, so progress against the design is visible in
+every check. Generated blocks carry `%% generated: actual` and are never read as contracts.
+
 ## Code shapes G3 and G4 read
 
 **Event manifest (G3).** Each module has a `module.ts` that holds one literal and nothing else
