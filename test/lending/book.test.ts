@@ -20,30 +20,6 @@ import { FakeClock } from '../support/memory.ts'
 
 type LendingDatabase = ReturnType<typeof openLending>
 
-// Test scaffolding until J06-D (dailysheet) adds its handlers.
-const PENDING_HANDLES = [
-  { component: 'dailysheet', type: 'BookPlacedOnHold' },
-  { component: 'dailysheet', type: 'BookHoldCanceled' },
-  { component: 'dailysheet', type: 'BookCheckedOut' },
-  { component: 'dailysheet', type: 'BookReturned' },
-  { component: 'dailysheet', type: 'BookHoldExpired' },
-  { component: 'dailysheet', type: 'OverdueCheckoutRegistered' },
-] as const
-
-function registerPendingHandlers(bus: Bus): void {
-  for (const entry of PENDING_HANDLES) {
-    bus.subscribe(
-      {
-        handlerId: `test-scaffold.${entry.component}.${entry.type}`,
-        module: 'lending',
-        component: entry.component,
-        type: entry.type,
-      },
-      () => {},
-    )
-  }
-}
-
 function createApp(): {
   opened: LendingDatabase
   bus: Bus
@@ -60,7 +36,6 @@ function createApp(): {
   }
   const bus = createBus({ modules: { lending: opened.ports } })
   createLending({ lending: opened, bus, clock, ids })
-  registerPendingHandlers(bus)
   bus.seal()
   return { opened, bus, clock }
 }

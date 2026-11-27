@@ -24,6 +24,8 @@ import type {
 } from './domain/index.ts'
 
 export { patronIdOf } from './domain/index.ts'
+export { createPatronQueries } from './infrastructure/patrons.ts'
+export type { PatronQueries } from './infrastructure/patrons.ts'
 export type {
   PatronCreated,
   PatronId,

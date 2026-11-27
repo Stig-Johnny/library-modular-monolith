@@ -34,6 +34,18 @@ function holdsOf(db: OwnerSql, patronId: PatronId): Hold[] {
   }))
 }
 
+export type PatronQueries = {
+  patronHolds(patronId: PatronId): Hold[]
+}
+
+export function createPatronQueries(db: OwnerSql): PatronQueries {
+  return {
+    patronHolds(patronId) {
+      return holdsOf(db, patronId)
+    },
+  }
+}
+
 function overdueCheckoutsOf(
   db: OwnerSql,
   patronId: PatronId,
