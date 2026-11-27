@@ -8,7 +8,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
-import { ImportError, tokenize, type Token } from './imports.ts'
+import { scanFailure } from './gate.ts'
+import { tokenize, type Token } from './imports.ts'
 
 export type StandardsViolation = { file: string; line: number; message: string }
 
@@ -174,8 +175,7 @@ export function checkStandards(srcDir: string, testDir: string, base: string): S
     src = load(srcDir, base, false)
     tests = load(testDir, base, true)
   } catch (error) {
-    if (!(error instanceof ImportError)) throw error
-    return [{ file: path.relative(base, error.file), line: error.line, message: error.message.slice(error.message.indexOf(': ', error.message.indexOf(`:${error.line}`)) + 2) }]
+    return [scanFailure(error, base)]
   }
   // main.ts is the composition root: what it exports is the program's entry, used by nothing.
   const exporters = src.filter((source) => source.file !== path.join(path.relative(base, srcDir), 'main.ts'))

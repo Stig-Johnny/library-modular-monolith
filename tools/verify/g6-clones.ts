@@ -4,7 +4,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
-import { ImportError, tokenize, type Token } from './imports.ts'
+import { scanFailure } from './gate.ts'
+import { tokenize, type Token } from './imports.ts'
 
 export const MINIMUM_CLONE_TOKENS = 60
 
@@ -186,8 +187,7 @@ export function checkClones(
   try {
     clones = findClones(roots, displayBase)
   } catch (error) {
-    if (!(error instanceof ImportError)) throw error
-    return [{ file: path.relative(displayBase, error.file), line: error.line, message: error.message.slice(error.message.indexOf(': ', error.message.indexOf(`:${error.line}`)) + 2) }]
+    return [scanFailure(error, displayBase)]
   }
   const violations: CloneViolation[] = []
   for (const exception of exceptions) {

@@ -21,6 +21,19 @@ export function edgeSet(contracts: Contract[], name: string): Set<string> {
   return new Set(contract.edges.map((edge) => `${edge.from} -> ${edge.to}`))
 }
 
+/** A scanner error (ImportError) as a location and message relative to `base`; rethrows anything else. */
+export function scanFailure(
+  error: unknown,
+  base: string,
+): { file: string; line: number; message: string } {
+  if (!(error instanceof ImportError)) throw error
+  const prefix = `${error.file}:${error.line}: `
+  const message = error.message.startsWith(prefix)
+    ? error.message.slice(prefix.length)
+    : error.message
+  return { file: relativeName(error.file, base), line: error.line, message }
+}
+
 /** Build the import graph, or return the scanner's error as the gate's only violation. */
 export function graphOrViolation(
   srcDir: string,
@@ -29,12 +42,7 @@ export function graphOrViolation(
   try {
     return buildImportGraph(srcDir)
   } catch (error) {
-    if (!(error instanceof ImportError)) throw error
-    const prefix = `${error.file}:${error.line}: `
-    const message = error.message.startsWith(prefix)
-      ? error.message.slice(prefix.length)
-      : error.message
-    return [{ gate, file: relativeName(error.file, srcDir), line: error.line, message }]
+    return [{ gate, ...scanFailure(error, srcDir) }]
   }
 }
 
