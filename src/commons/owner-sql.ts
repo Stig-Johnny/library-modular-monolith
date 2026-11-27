@@ -153,7 +153,10 @@ function checkBannedWord(word: string): void {
   const lower = word.toLowerCase()
   if (lower === 'attach') throw new SqlCapabilityError('statement may not use ATTACH')
   if (lower === 'detach') throw new SqlCapabilityError('statement may not use DETACH')
-  if (lower === 'pragma') throw new SqlCapabilityError('statement may not use PRAGMA')
+  // Lead review: table-valued pragma functions (pragma_table_list, ...) read the schema too.
+  if (lower === 'pragma' || lower.startsWith('pragma_')) {
+    throw new SqlCapabilityError('statement may not use PRAGMA')
+  }
   if (lower === 'load_extension') {
     throw new SqlCapabilityError('statement may not use load_extension')
   }
@@ -259,9 +262,26 @@ function checkSql(
     }
   }
 
+  // Lead review: values enter only through ${}. A ?, :name, @name or $name written in the text
+  // would bind against the wrong values.
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]
+    if (
+      token.kind === 'punct' &&
+      (token.value === ':' || token.value === '@' || token.value === '$') &&
+      tokens[index + 1] !== undefined &&
+      (tokens[index + 1].kind === 'word' || tokens[index + 1].kind === 'number')
+    ) {
+      throw new SqlCapabilityError('values only through ${}: parameter in the text')
+    }
+  }
+
   for (const token of tokens) {
-    if (token.kind !== 'word') continue
+    // Lead review: SQLite reads a single-quoted string in a table position as the table
+    // (SELECT * FROM 'patrons'), so a string naming a table is checked like a word, as G4 does.
+    if (token.kind !== 'word' && token.kind !== 'string') continue
     const name = token.value.toLowerCase()
+    if (token.kind === 'string' && !name.startsWith('sqlite_') && !allTables.has(name)) continue
     if (name.startsWith('sqlite_')) {
       if (!ownTables.has(name)) {
         throw new SqlCapabilityError(`table not owned by ${owner}: ${name}`)
@@ -278,6 +298,16 @@ function checkSql(
 }
 
 function joinText(strings: TemplateStringsArray): string {
+  // Lead review: only a real template object (frozen, with raw strings) is accepted, so sql()
+  // cannot be called with an array built at run time.
+  if (!Array.isArray(strings) || !Array.isArray(strings.raw) || !Object.isFrozen(strings)) {
+    throw new SqlCapabilityError('sql must be used as a tagged template')
+  }
+  for (const part of strings) {
+    if (part.includes('?')) {
+      throw new SqlCapabilityError('values only through ${}: ? in the text')
+    }
+  }
   let text = strings[0]
   for (let index = 1; index < strings.length; index += 1) {
     text += '?' + strings[index]

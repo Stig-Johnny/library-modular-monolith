@@ -143,3 +143,32 @@ test('the capability refuses a statement that does not start with an allowed wor
   const capability = makeCapability()
   rejects(() => capability.sql`DROP TABLE owner_books`, /must start with SELECT/)
 })
+
+// Lead review: SQLite reads a single-quoted string in a table position as the table itself.
+test("the capability refuses another owner's table written as a string literal", () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT * FROM 'other_table'`, /table not owned by book: other_table/)
+  rejects(() => capability.sql`SELECT * FROM 'sqlite_schema'`, /table not owned by book: sqlite_schema/)
+})
+
+// Lead review: table-valued pragma functions read the schema.
+test('the capability refuses a pragma table-valued function', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT name FROM pragma_table_list`, /PRAGMA/)
+})
+
+// Lead review: values enter only through ${}.
+test('the capability refuses parameters written in the text', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT id FROM owner_books WHERE id = :x`, /values only through/)
+  rejects(() => capability.sql`SELECT id FROM owner_books WHERE id = @x`, /values only through/)
+  rejects(() => capability.sql`SELECT id FROM owner_books WHERE id = $x`, /values only through/)
+  rejects(() => capability.sql`SELECT id FROM owner_books WHERE id = ?`, /values only through/)
+})
+
+// Lead review: an array built at run time is not a template object.
+test('the capability refuses a call that is not a tagged template', () => {
+  const capability = makeCapability()
+  const built = ['SELECT id FROM owner_books'] as unknown as TemplateStringsArray
+  rejects(() => capability.sql(built), /tagged template/)
+})
