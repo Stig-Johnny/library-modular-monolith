@@ -17,6 +17,7 @@ test('casts without a reason, unused exports (a same-named local and a test-only
   assert.deepEqual(check('bad'), [
     'checks/price-checks.ts:6: an assertion inside an `if` can be skipped; assert the condition, then the value',
     'checks/price-checks.ts:8: an assertion inside an `if` can be skipped; assert the condition, then the value',
+    'src/shop/domain/price.ts:1: `Price` is exported but no other src/ file imports it',
     'src/shop/domain/price.ts:4: a cast (`as`) needs a one-line reason in a comment on the line above',
     'src/shop/domain/price.ts:7: `unusedHelper` is exported but no other src/ file imports it',
     'src/shop/domain/price.ts:11: `testOnlyHelper` is exported but no other src/ file imports it',

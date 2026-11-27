@@ -4,7 +4,7 @@ import test from 'node:test'
 import {
   createOwnerSql,
   SqlCapabilityError,
-  type SqlResult,
+  type OwnerSql,
   type Statement,
 } from '../../src/commons/index.ts'
 import { createSqliteTestDatabase } from '../support/sqlite.ts'
@@ -12,9 +12,7 @@ import { createSqliteTestDatabase } from '../support/sqlite.ts'
 const OWN_TABLES = ['owner_books']
 const ALL_TABLES = ['owner_books', 'other_table']
 
-function makeCapability(): {
-  sql(strings: TemplateStringsArray, ...values: Array<string | number | bigint | null>): SqlResult
-} {
+function makeCapability(): OwnerSql {
   const runtime = createSqliteTestDatabase()
   runtime.db.exec(
     'CREATE TABLE owner_books (id TEXT PRIMARY KEY, title TEXT NOT NULL)',

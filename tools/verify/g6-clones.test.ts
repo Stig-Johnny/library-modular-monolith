@@ -19,7 +19,7 @@ test('a copy with every name and literal changed is a clone, reported with both 
   const [violation] = violations
   assert.ok(violation)
   assert.equal(violation.file, 'invoices.ts')
-  assert.match(violation.message, /tokens \(lines 2-13\) repeat in orders\.ts:1-12; give them one home$/)
+  assert.match(violation.message, /tokens \(lines 2-13\) repeat in orders\.ts:1-12; give them one home \(clone [0-9a-f]{8}\)$/)
 })
 
 test('a copy inside one file is a clone', () => {
