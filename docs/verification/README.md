@@ -214,6 +214,39 @@ assertFinalState(app, { book: 'onHold', heldBy: 'A' });
 - Crash tests stop the dispatcher between handlers, after a handler's commit and before marking
   sent, and before a handler's commit. Each asserts no lost and no double effect.
 
+## Commons: bus, outbox, dispatcher
+
+`src/commons` is pure code: no built-ins (G2), no database, no clock or random numbers of its own.
+Storage, time and ids come in through ports, so every rule above is testable in memory. The face
+`src/commons/index.ts` exports:
+
+| Name | Shape |
+|---|---|
+| `DomainEvent` | `{ eventId, type, schemaVersion, occurredAt, aggregateId, causationId, correlationId, payload }` (ADR 0006) |
+| `Manifest` | the `module.ts` literal: `{ publishes: { [component]: readonly string[] }, handles: { … } }` |
+| `OutboxStore` | per module: `append(row)`, `due(now)` (pending rows in append order, skipping rows whose next attempt is later and aggregates that are held), `markSent(eventId)`, `failed(eventId, handlerId, error, now)` (returns the attempt count and schedules the next attempt), `deadLetter(eventId, handlerId, error)` (also holds the publishing aggregate) |
+| `ReceiptStore` | per module: `has(eventId, handlerId)`, `record(eventId, handlerId)` |
+| `Transaction` | per module: `<T>(work: () => T) => T`; a handler's effects, its receipt and the events it publishes commit together |
+| `createBus(manifests)` | `subscribe({ handlerId, module, component, type }, handler)`; `seal()`; `publisherFor(module, component)` |
+| `createDispatcher({ bus, outboxes, receipts, transactions, clock, maxAttempts })` | `dispatchOnce(): number`, the number of handler runs it made |
+
+Rules the tests pin down:
+
+- **Wiring is checked at start-up** (G3's runtime half). `seal()` throws `WiringError` listing every
+  difference between the registered handlers and the manifests' `handles`, in both directions, and
+  any `handlerId` used twice. `subscribe` after `seal()` throws.
+- **Publisher identity.** `publisherFor(module, component)` returns `publish(event)`, which throws
+  `PublisherError` unless the module's manifest lists `event.type` under that component's
+  `publishes`; otherwise it appends to that module's outbox, inside the caller's transaction.
+- **Dispatch.** `dispatchOnce()` takes the due rows of every module in append order; for each row it
+  runs the subscribed handlers in `handlerId` order, each in its own module's transaction: a handler
+  with a receipt is skipped; otherwise it runs and its receipt is recorded in the same transaction.
+  When every handler has a receipt, the row is marked sent. A throwing handler's transaction is
+  rolled back by the port, the failure is recorded with backoff (`2^attempt × 100 ms` from the
+  injected clock), and after `maxAttempts` (5) the event is dead-lettered and its publishing
+  aggregate held; later rows of that aggregate wait.
+- In-memory adapters for these ports live in `test/support/`, not in `src/`.
+
 ## Concurrency: two different tests
 
 1. **Stale view, deterministic.** Two patrons place a hold while the dispatcher is paused. Draining
