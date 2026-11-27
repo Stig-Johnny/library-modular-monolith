@@ -3,14 +3,12 @@ title: "Security review: npm eslint 10.15.0 with typescript-eslint (8.74.0, and 
 description: "Review under the third-party code rule of adding ESLint and typescript-eslint as devDependencies next to typescript 6.0.3, for a flat-config lint gate run only in CI (GitHub-hosted Linux x64, no secrets) and in the isolated worker VM (Linux arm64, as the checker account), never on a developer Mac and never at runtime. The tree is 96 lockfile entries (95 new packages), none with an install script, none native, all registry-signed; eslint's 421 files are byte-identical to its v10.15.0 tag, and the typescript-eslint packages carry SLSA provenance to commit dccfeb95. The costs are size and trust spread: 110 maintainer accounts, 55 single-maintainer entries, and 12 packages loaded on every run from one maintainer whose account was compromised on 2026-08-04. The flat config is executed JavaScript and ESLint 10 looks it up per linted directory, so the config must be pinned by path. Verdict: APPROVE-WITH-CONDITIONS; the reviewer's recommendation is the 14-day-cooled set, and the owner should weigh the zero-dependency alternative first. The owner decides."
 type:     decision
 date:     2026-11-27
-updated:  2026-11-27
-status:   proposed (reviewer recommendation; the owner decides)
+updated:  2026-11-27 (by hand)
+status:   not chosen (owner, 2026-11-27, chose Biome); kept as the record of the comparison
 recommended: ["eslint 10.15.0 + typescript-eslint 8.72.2 + typescript 6.0.3 (97 lockfile entries, every entry at least 14 days old on 2026-11-27T21:34Z): non-type-aware lint, CI and worker VM, with every condition in section 7"]
 conditional: ["eslint 10.15.0 + typescript-eslint 8.74.0 + typescript 6.0.3 (96 entries): same conditions, but not before 2026-12-11T10:55Z, when its youngest entry (@eslint-community/regexpp 4.12.4) is 14 days old"]
 rejected: ["type-aware linting (parserOptions.project, projectService, programs, *TypeChecked configs)", "eslint --init, --mcp, --inspect-config, --env-info", "--fix, --cache, --output-file, --suppress-*, --plugin, --parser, --format <package>", "TypeScript config files (jiti or unstable_native_nodejs_ts_config)", "any editor integration, the ESLint language server or @eslint/mcp", "running eslint on a developer Mac", "npx eslint"]
 purpose:  "Lint src/ and tools/ with typescript-eslint's syntactic rules as an extra gate, next to G1/G2/G7"
-status:   not chosen (owner, 2026-11-27, chose Biome); kept as the record of the comparison
-updated:  updated by hand, 2026-11-27
 ---
 
 # Security review: `eslint` and `typescript-eslint` as a lint gate

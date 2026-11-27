@@ -3,13 +3,11 @@ title: "Security review: npm @biomejs/biome 2.6.9 as a second dev dependency"
 description: "Review under the third-party code rule of @biomejs/biome 2.6.9 (linter and formatter) as a second devDependency next to typescript 6.0.3. It would run `biome lint` and a check-only `biome format` (or `biome ci`) in CI on GitHub-hosted Linux x64 and in the isolated Linux arm64 worker VM, never on a developer Mac and never at runtime. Biome is a 92-100 MB stripped Rust executable behind a 108-line Node launcher, and npm installs it as one platform package out of ten optional ones. Every tarball matches its integrity, its npm registry signature and its SLSA provenance, which ties it to biomejs/biome's Release workflow run 45415715433 at commit cfef4254 (tag @biomejs/biome@2.6.9). The binaries also match the GitHub release assets and their GitHub artifact attestations. Nothing runs at install. At run time the binary has an HTTP client used only by `biome upgrade`, spawns `git`, `node` and `brew` only from commands that are not approved, and runs JavaScript plugins in an embedded engine (Boa) if biome.json lists any. It also searches parent directories and the user config directory for a config file. Verdict: APPROVE-WITH-CONDITIONS. The owner decides."
 type:     decision
 date:     2026-11-27
-updated:  2026-11-27
-status:   proposed (reviewer recommendation, 2026-11-27; owner decides)
+updated:  2026-11-27 (by hand)
+status:   accepted (owner, 2026-11-27: "Biome from Dec 1 (Recommended)"); adopt on or after 2026-12-01 under the conditions in section 7
 recommended: ["@biomejs/biome 2.6.9 (sha512-RelCBD...dPQA==) with @biomejs/cli-linux-x64 2.6.9 (CI) and @biomejs/cli-linux-arm64 2.6.9 (VM, glibc): `biome lint` and `biome format` without --write, or `biome ci`, with --config-path, CI and worker VM only"]
 rejected: ["biome upgrade, biome migrate (eslint/prettier/stylelint), start/stop/lsp-proxy/__run_server/--use-server, --write/--fix/--unsafe, --changed/--staged/--since, plugins (GritQL or JS), extends of packages, npx biome, any use on a developer Mac"]
 purpose:  "Lint and format check of the repository's own source"
-status:   accepted (owner, 2026-11-27: "Biome from Dec 1 (Recommended)"); adopt on or after 2026-12-01 under the conditions in section 7
-updated:  updated by hand, 2026-11-27
 ---
 
 # Security review: `@biomejs/biome` 2.6.9 as a second dev dependency
