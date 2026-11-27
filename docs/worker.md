@@ -109,6 +109,8 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | J06-Q4 build | #24 | 91 (six rounds) | 1.293 | six rounds at the step limit, not finished | 103 findings in one brief did not fit 15 steps a round; it edited two forbidden files the lead's brief also listed errors in (read: equivalent) | G6, G8, tsc (new) |
 | J06-Q4b build | #24 | 77 (five rounds) | 1.302 | five rounds, not finished | Removed a clone by writing an unused overloaded generic validator and left an import to a function that did not exist | G8, tsc |
 | J06-Q4c build | #24 | 15 | 0.114 | one round | Exactly the briefed edit, nothing more | - |
+| J06-D build | #24 | 66 (five rounds) | 1.084 | five rounds; first job on the template, against lead-written tests | Gates passed before hand-over; lead read found D1-D3 (one caused by the lead's brief) | G6, G8 and tsc during its own runs |
+| J06-D fix | #24 | 26 | 0.266 | two rounds | D1-D3 fixed as briefed | - |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 
@@ -130,6 +132,7 @@ fix commits.
 | J06-C2 | 1,424 | 7 (R1-R7) | 0.5 | 0 | Copied book's helpers an hour after Q2 tidied them (G6, inventory); unused ports (unused-export rule, `noUnusedLocals`) |
 | J06-Q3 | 520 | 0 | 0 | 0 | - |
 | J06-Q4, Q4b, Q4c | about 300 | 2 (a speculative generic validator; a dangling import) | about 0.7 | 0 | Big lists split by file; "the smallest change, no generic function" in the brief; G6 exceptions for shared shape without shared knowledge |
+| J06-D | 482 | 3 (D1-D3; D1 caused by the brief) | 0.6 (0.4 from the worker alone) | 0 (lead wrote the tests first: 218 lines) | Remaining kinds are judgement (a silent skip boxed in by the brief, knowledge repeated below G6's threshold, unnamed numbers), not the copy, cast, face and test patterns of C1 and C2 |
 
 So far the worker fixes everything a precise list names, and repeats the same patterns when the
 list is absent. J06-D is the first job built under the new gates and brief.
