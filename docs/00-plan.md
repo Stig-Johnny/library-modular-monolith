@@ -11,6 +11,11 @@ Show, on a small but complete domain, how a modular monolith stays honest when A
 the code: contracts as diagrams, gates that are proven able to fail, event plumbing that survives
 crashes and races, and runtime signals for what gates cannot catch.
 
+It is also an experiment (D19): can the instructions, rules and gates be made good enough that a
+low-cost model writes code we are proud of? So a finding in a worker patch is not quietly fixed by
+the lead: it is traced to the rule, brief or gate that should have prevented it, that is
+improved, and first-pass quality is measured per job ([worker](worker.md#first-pass-quality)).
+
 ## Honesty rules
 
 - The domain, rules and test scenarios are the original authors'. The README credits them; the MIT

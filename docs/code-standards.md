@@ -61,3 +61,12 @@ should-fix, not a matter of taste.
 The worker's brief links this page. The lead reads every line of a worker patch before it is
 reviewed, and the fresh reviewer gets this page with the diff. Findings and their fixes are in the
 job's review record under [reviews](reviews/README.md).
+
+Because this repo also tests whether rules can make a low-cost model write good code (D19):
+
+- **A finding is fixed at its cause.** Each one names what should have prevented it: a gate (then
+  the gate gets the rule), the brief (then the brief template changes), or this page (then it gets
+  the rule). The worker fixes its own code in a follow-up job; the lead writes code only for gates,
+  security fixes and tests written first.
+- **First-pass quality is measured**: findings per 100 changed lines in the worker's first patch,
+  and the lines the lead wrote, per job.

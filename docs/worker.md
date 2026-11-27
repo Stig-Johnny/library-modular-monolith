@@ -112,3 +112,21 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 **J03 totals:** 96 worker requests, USD 1.50; 4 accepted worker patches plus 5 reviewer commits. A second code review found three more lexer routes (a lone CR ending a comment, unicode escapes and spread around the hazard list, an unrecognised export dropping its edge); the reviewer made the scanner fail closed there and added `--disallow-code-generation-from-strings` to every check. A long fix round costs more per request: each round re-reads a growing context (USD 0.20, 0.35, 0.41).
 
 **J04 totals:** 120 worker requests, USD 2.39; 3 accepted worker patches plus 2 reviewer commits.
+
+## First-pass quality
+
+Updated by hand after each job (D19). A finding is a code-standards finding in the worker's first
+patch for the job, counted at the lead's read; lead lines are lines the lead wrote in the job's
+fix commits.
+
+| Job | Changed lines (first patch) | Findings | Per 100 lines | Lead lines | Causes, and what now prevents them |
+|---|---|---|---|---|---|
+| J06-C1 | 996 | 9 (Q1-Q9) | 0.9 | 0 | Copies (G6, inventory in the brief); silent fallbacks and unchecked casts (checklist; `as` rule); wide face (unused-export rule); weak tests (no `assert` inside `if`; mutation smoke) |
+| J06-Q1 | 407 | 0 | 0 | 1 (and one emptied file deleted) | It cannot delete files; a moved cast lost its reason (checklist) |
+| J06-Q2 | 773 | 4 | 0.5 | 43 added, 67 removed | Copies it created itself (G6) |
+| J06-C2 | 1,424 | 7 (R1-R7) | 0.5 | 0 | Copied book's helpers an hour after Q2 tidied them (G6, inventory); unused ports (unused-export rule, `noUnusedLocals`) |
+| J06-Q3 | 520 | 0 | 0 | 0 | - |
+
+So far the worker fixes everything a precise list names, and repeats the same patterns when the
+list is absent. J06-D is the first job built under the new gates and brief.
+
