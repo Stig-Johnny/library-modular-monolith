@@ -11,7 +11,8 @@ CI. **Built so far:** the contract parser, G1 and G2 (each broken fixture fails 
 message; `node --test` checks that), the static parts of G3 and G4, G3's start-up half (the bus's
 `seal()`, J05), G4's runtime half (the per-owner SQL capability, J06), and G7's type check
 (`tsc --noEmit --strict` with TypeScript 6.0.3 in the worker VM; a deliberate type error fails it).
-G5, G6 and G7's coverage and mutation parts are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
+G6 (clones) and G8 (code standards) run on the real repository (D19). G5 and G7's coverage
+and mutation parts are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
 
 ## Gates
 
@@ -22,8 +23,9 @@ G5, G6 and G7's coverage and mutation parts are designed below and not built. A 
 | **G3 Events** | [events.md](../architecture/events.md) | A manifest or a registered handler differs from the diagram, in either direction; a publish the manifest does not allow for the publisher it names |
 | **G4 Data** | [data.md](../architecture/data.md) | `node:sqlite`, `.exec(` or `.prepare(` outside a module's factory; SQL naming another owner's table; `ATTACH`; SQL the gate cannot analyse |
 | **G5 Flows** | [flows/](../architecture/flows/) | A recorded flow differs from its diagram (rules below); a flow has no test; a final-state assertion fails |
-| **G6 Clones** | — | A clone of 60 or more normalised tokens (identifiers and literals replaced) in `src/` or `tools/`, unless listed in `tools/verify/duplicates-baseline.json` |
+| **G6 Clones** | — | A clone of 60 or more normalised tokens (identifiers and literals replaced) in `src/` or `tools/`, unless listed in `tools/verify/duplicates-baseline.json` with two files, an owner, a rationale and an expiry date (an expired entry fails). Built (D19); import statements and re-exports are left out |
 | **G7 Types and tests** | — | `tsc --noEmit --strict` fails (built); a test fails; a domain file under 90 % line coverage, counting files no test loads as 0 %; a policy mutant survives |
+| **G8 Code standards** | [code standards](../code-standards.md) | In `src/`: a cast (`as`) without a one-line reason on the line above; an export no other file uses, or a face's export nothing outside its directory uses. In tests: an assertion other than `assert.fail` inside an `if`. Built (D19) |
 
 Each gate has a broken project under `tools/verify/fixtures/<gate>/`: an illegal import, a cycle, a
 layer violation, an undeclared handler, a cross-owner query, an `ATTACH`, a flow out of order, a
