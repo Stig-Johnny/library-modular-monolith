@@ -5,12 +5,13 @@ import {
   ok,
   type Result,
 } from '../../commons/index.ts'
-import { bookIdOf, bookTypeOf, isbnOf, type BookInstance } from '../domain/index.ts'
+import { bookTypeOf, isbnOf, type BookInstance } from '../domain/index.ts'
 import type {
   AddBookInstanceInput,
   AddBookInstanceRejection,
   ApplicationPorts,
 } from './ports.ts'
+import { newCatalogueEntry } from './new-entry.ts'
 
 export function addBookInstance(
   input: AddBookInstanceInput,
@@ -30,17 +31,19 @@ export function addBookInstance(
     return err({ kind: 'unknown-isbn', isbn: isbn.value })
   }
 
-  const id = bookIdOf(ports.ids.next())
-  if (!id.ok) return err(id.error)
+  const added = newCatalogueEntry(
+    ports.ids,
+    (id): BookInstance => ({
+      id,
+      isbn: book.isbn,
+      bookType: bookType.value,
+      libraryBranchId: libraryBranchId.value,
+    }),
+    (instance) => ports.books.addInstance(instance),
+  )
+  if (!added.ok) return err(added.error)
 
-  const instance: BookInstance = {
-    id: id.value,
-    isbn: book.isbn,
-    bookType: bookType.value,
-    libraryBranchId: libraryBranchId.value,
-  }
-  ports.books.addInstance(instance)
-
+  const instance = added.value
   const eventId = ports.ids.next()
   ports.publish(
     newEvent({

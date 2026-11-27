@@ -27,20 +27,41 @@ function integerIn(value: SqlValue | undefined, column: string): number {
   throw new RowShapeError(column, 'integer', value)
 }
 
+function readIn<T>(
+  row: Row,
+  column: string,
+  read: (value: SqlValue | undefined, column: string) => T,
+  nullable: true,
+): T | null
+function readIn<T>(
+  row: Row,
+  column: string,
+  read: (value: SqlValue | undefined, column: string) => T,
+  nullable: false,
+): T
+function readIn<T>(
+  row: Row,
+  column: string,
+  read: (value: SqlValue | undefined, column: string) => T,
+  nullable: boolean,
+): T | null {
+  const value = row[column]
+  if (value === null && nullable) return null
+  return read(value, column)
+}
+
 export function readText(row: Row, column: string): string {
-  return textIn(row[column], column)
+  return readIn(row, column, textIn, false)
 }
 
 export function readNullableText(row: Row, column: string): string | null {
-  const value = row[column]
-  return value === null ? null : textIn(value, column)
+  return readIn(row, column, textIn, true)
 }
 
 export function readInteger(row: Row, column: string): number {
-  return integerIn(row[column], column)
+  return readIn(row, column, integerIn, false)
 }
 
 export function readNullableInteger(row: Row, column: string): number | null {
-  const value = row[column]
-  return value === null ? null : integerIn(value, column)
+  return readIn(row, column, integerIn, true)
 }

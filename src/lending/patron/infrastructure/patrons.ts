@@ -6,7 +6,6 @@ import {
   readNullableInteger,
   readText,
   valueOrThrow,
-  type LibraryBranchId,
   type OwnerSql,
   type Row,
 } from '../../../commons/index.ts'

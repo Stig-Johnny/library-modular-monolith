@@ -14,7 +14,7 @@ import type {
 
 export type PatronType = 'Regular' | 'Researcher'
 
-export const MAXIMUM_HOLDS = 5
+const MAXIMUM_HOLDS = 5
 
 export type Hold = {
   readonly bookId: BookId
@@ -46,13 +46,13 @@ export type HoldRejection = {
   readonly reason: string
 }
 
-export type HoldPlacement = {
+type HoldPlacement = {
   readonly patron: Patron
   readonly bookPlacedOnHold: BookPlacedOnHold
   readonly maximumNumberOfHoldsReached: MaximumNumberOfHoldsReached | null
 }
 
-export type CancelledHold = {
+type CancelledHold = {
   readonly patron: Patron
   readonly hold: Hold
 }

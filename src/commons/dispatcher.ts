@@ -2,13 +2,13 @@ import type { Bus } from './bus.ts'
 import { DuplicateReceiptError } from './errors.ts'
 import type { Clock, OutboxRow } from './event.ts'
 
-export type DispatcherOptions = {
+type DispatcherOptions = {
   bus: Bus
   clock: Clock
   maxAttempts: number
 }
 
-export type Dispatcher = {
+type Dispatcher = {
   dispatchOnce(): number
 }
 

@@ -7,7 +7,7 @@ import {
 } from '../../../commons/index.ts'
 import { patronIdOf, type PatronId } from '../domain/index.ts'
 
-export type DuplicateHoldFound = {
+type DuplicateHoldFound = {
   bookId: BookId
   firstPatronId: PatronId
   secondPatronId: PatronId

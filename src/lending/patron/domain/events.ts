@@ -20,13 +20,6 @@ export type MaximumNumberOfHoldsReached = {
   numberOfHolds: number
 }
 
-export type BookHoldCanceled = {
-  patronId: PatronId
-  bookId: BookId
-  libraryBranchId: LibraryBranchId
-  reason: 'duplicate'
-}
-
 // A missing book has no branch, so the failure carries the branch only when one is known.
 export type BookHoldFailed = {
   patronId: PatronId

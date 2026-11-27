@@ -31,7 +31,7 @@ export type AddBookInstanceInput = {
   libraryBranchId: string
 }
 
-export type UnknownIsbn = {
+type UnknownIsbn = {
   readonly kind: 'unknown-isbn'
   readonly isbn: string
 }

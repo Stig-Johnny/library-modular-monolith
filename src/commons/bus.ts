@@ -1,19 +1,19 @@
 import type { DomainEvent, ModulePorts } from './event.ts'
 
-export type EventHandler = (event: DomainEvent) => void
+type EventHandler = (event: DomainEvent) => void
 
-export type HandlerRegistration = {
+type HandlerRegistration = {
   handlerId: string
   module: string
   component: string
   type: string
 }
 
-export type RegisteredHandler = HandlerRegistration & {
+type RegisteredHandler = HandlerRegistration & {
   handler: EventHandler
 }
 
-export type BusOptions = {
+type BusOptions = {
   modules: Readonly<Record<string, ModulePorts>>
 }
 

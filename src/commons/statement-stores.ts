@@ -19,7 +19,7 @@ export function isConstraintError(error: unknown): boolean {
   return (candidate.errcode & 255) === 19
 }
 
-export type OutboxStatements = {
+type OutboxStatements = {
   insert: Statement
   unsent: Statement
   byEventId: Statement
@@ -27,12 +27,12 @@ export type OutboxStatements = {
   setDelivery: Statement
 }
 
-export type ReceiptStatements = {
+type ReceiptStatements = {
   has: Statement
   insert: Statement
 }
 
-export type StoredOutboxRow = {
+type StoredOutboxRow = {
   seq: number
   event: DomainEvent
   publisher: PublisherIdentity
@@ -68,12 +68,14 @@ function readRecord<T>(row: Row, column: string): Record<string, T> {
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw new Error(`column is not an object: ${column}`)
   }
+  // JSON.parse returned a non-array object whose fields carry the stored values.
   return parsed as Record<string, T>
 }
 
 function stateFromRow(row: Row): OutboxState {
   return {
     seq: readNumber(row, 'seq'),
+    // The outbox stores a DomainEvent document written by append().
     event: JSON.parse(readString(row, 'event_json')) as DomainEvent,
     publisher: {
       module: readString(row, 'publisher_module'),
@@ -116,7 +118,7 @@ function latestNext(row: StoredOutboxRow): number {
   return latest
 }
 
-export function selectDue(rows: readonly StoredOutboxRow[], now: number): OutboxRow[] {
+function selectDue(rows: readonly StoredOutboxRow[], now: number): OutboxRow[] {
   const held = new Set<string>()
   for (const row of rows) {
     if (Object.keys(row.dead).length > 0) {
@@ -267,6 +269,7 @@ export function createControlledTransaction(controls: TransactionControls): Tran
         if (
           value !== null &&
           (typeof value === 'object' || typeof value === 'function') &&
+          // Only objects/functions reach here, so a possible then can be read.
           typeof (value as { then?: unknown }).then === 'function'
         ) {
           throw new Error('transaction work must be synchronous')

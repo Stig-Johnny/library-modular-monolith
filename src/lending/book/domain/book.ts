@@ -9,17 +9,17 @@ type BookBase = {
   readonly version: number
 }
 
-export type Available = BookBase & {
+type Available = BookBase & {
   readonly state: 'Available'
 }
 
-export type OnHold = BookBase & {
+type OnHold = BookBase & {
   readonly state: 'OnHold'
   readonly byPatron: PatronId
   readonly till: number | null
 }
 
-export type CheckedOut = BookBase & {
+type CheckedOut = BookBase & {
   readonly state: 'CheckedOut'
   readonly byPatron: PatronId
 }

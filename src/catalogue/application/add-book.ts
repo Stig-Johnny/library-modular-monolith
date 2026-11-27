@@ -1,6 +1,7 @@
-import { bookIdOf, bookTitleOf, authorOf, isbnOf, type Book } from '../domain/index.ts'
+import { bookTitleOf, authorOf, isbnOf, type Book } from '../domain/index.ts'
 import type { ApplicationPorts, AddBookInput } from './ports.ts'
-import { err, ok, type Result, type ValidationError } from '../../commons/index.ts'
+import { err, type Result, type ValidationError } from '../../commons/index.ts'
+import { firstBookProblem, newCatalogueEntry } from './new-entry.ts'
 
 export function addBook(
   input: AddBookInput,
@@ -10,20 +11,18 @@ export function addBook(
   if (!isbn.ok) return err(isbn.error)
 
   const title = bookTitleOf(input.title)
-  if (!title.ok) return err(title.error)
-
   const author = authorOf(input.author)
-  if (!author.ok) return err(author.error)
+  const problem = firstBookProblem([title, author])
+  if (problem !== null) return err(problem)
 
-  const id = bookIdOf(ports.ids.next())
-  if (!id.ok) return err(id.error)
-
-  const book: Book = {
-    id: id.value,
-    isbn: isbn.value,
-    title: title.value,
-    author: author.value,
-  }
-  ports.books.addBook(book)
-  return ok(book)
+  return newCatalogueEntry(
+    ports.ids,
+    (id): Book => ({
+      id,
+      isbn: isbn.value,
+      title: title.value,
+      author: author.value,
+    }),
+    (book) => ports.books.addBook(book),
+  )
 }
