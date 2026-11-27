@@ -101,6 +101,9 @@ export function createDispatcher({
             return store !== undefined && store.has(row.event.eventId, handler.handlerId)
           })
           if (complete) outbox.markSent(row.event.eventId)
+          // Review fix: ordering is per publishing aggregate, so a row that did not complete (a
+          // handler failed and waits for its retry) holds its aggregate for the rest of the pass.
+          else held.add(holdKey)
         }
       }
 

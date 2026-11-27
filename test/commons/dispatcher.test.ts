@@ -463,3 +463,50 @@ test('a row with no subscribed handlers is marked sent without a run', () => {
   assert.equal(dispatcher.dispatchOnce(), 0)
   assert.ok(lending.outbox.isSent('event-1'))
 })
+
+// Review addition: ordering is per publishing aggregate. A row waiting for its retry must hold the
+// later rows of the same aggregate (in the same pass and in later ones), not another aggregate's.
+test('a row waiting for a retry holds later rows of its aggregate only', () => {
+  const manifests: Record<string, Manifest> = {
+    lending: {
+      publishes: { patron: ['BookPlacedOnHold'] },
+      handles: { book: ['BookPlacedOnHold'] },
+    },
+  }
+  const lending = createMemoryModule()
+  const book = createMemoryModule()
+  const clock = new FakeClock()
+  const bus = createBus({ manifests, outboxes: { lending: lending.outbox } })
+  const seen: string[] = []
+  let failedOnce = false
+  bus.subscribe(
+    { handlerId: 'book-holds', module: 'lending', component: 'book', type: 'BookPlacedOnHold' },
+    (event) => {
+      if (event.eventId === 'a-1' && !failedOnce) {
+        failedOnce = true
+        throw new Error('temporary failure')
+      }
+      seen.push(event.eventId)
+    },
+  )
+  bus.seal()
+  const dispatcher = makeDispatcher({
+    bus,
+    outboxes: { lending: lending.outbox },
+    receipts: { lending: book.receipts },
+    transactions: { lending: book.transaction },
+    clock,
+  })
+  append(lending.outbox, makeEvent('BookPlacedOnHold', 'a-1', 'aggregate-a'))
+  append(lending.outbox, makeEvent('BookPlacedOnHold', 'a-2', 'aggregate-a'))
+  append(lending.outbox, makeEvent('BookPlacedOnHold', 'b-1', 'aggregate-b'))
+
+  dispatcher.dispatchOnce()
+  assert.deepEqual(seen, ['b-1'], 'a-2 must not overtake a-1 in the same pass')
+  clock.advance(50)
+  dispatcher.dispatchOnce()
+  assert.deepEqual(seen, ['b-1'], 'a-2 must not overtake a-1 while a-1 waits')
+  clock.advance(50)
+  dispatcher.dispatchOnce()
+  assert.deepEqual(seen, ['b-1', 'a-1', 'a-2'])
+})

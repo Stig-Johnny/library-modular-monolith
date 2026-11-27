@@ -224,7 +224,7 @@ Storage, time and ids come in through ports, so every rule above is testable in 
 |---|---|
 | `DomainEvent` | `{ eventId, type, schemaVersion, occurredAt, aggregateId, causationId, correlationId, payload }` (ADR 0006) |
 | `Manifest` | the `module.ts` literal: `{ publishes: { [component]: readonly string[] }, handles: { … } }` |
-| `OutboxStore` | per module: `append(row)`, `due(now)` (pending rows in append order, skipping rows whose next attempt is later and aggregates that are held), `markSent(eventId)`, `failed(eventId, handlerId, error, now)` (returns the attempt count and schedules the next attempt), `deadLetter(eventId, handlerId, error)` (also holds the publishing aggregate) |
+| `OutboxStore` | per module: `append(row)`, `due(now)` (pending rows in append order, skipping rows whose next attempt is later, the later rows of their aggregate, and aggregates that are held), `markSent(eventId)`, `failed(eventId, handlerId, error, now)` (returns the attempt count and schedules the next attempt), `deadLetter(eventId, handlerId, error)` (also holds the publishing aggregate) |
 | `ReceiptStore` | per module: `has(eventId, handlerId)`, `record(eventId, handlerId)` |
 | `Transaction` | per module: `<T>(work: () => T) => T`; a handler's effects, its receipt and the events it publishes commit together |
 | `createBus({ manifests, outboxes })` | `subscribe({ handlerId, module, component, type }, handler)` where `handler(event)`; `seal()`; `publisherFor(module, component)` |
@@ -246,6 +246,8 @@ Rules the tests pin down:
   rolled back by the port, the failure is recorded with backoff (`2^attempt × 100 ms` from the
   injected clock: 100, 200, 400, 800 ms), and when that handler reaches `maxAttempts` (5) the event
   is dead-lettered for it and its publishing aggregate held; later rows of that aggregate wait. A row
+  that did not complete holds its aggregate for the rest of the pass, so no event overtakes an
+  earlier one from the same aggregate. A row
   with no handlers is marked sent at once.
 - In-memory adapters for these ports live in `test/support/`, not in `src/`.
 

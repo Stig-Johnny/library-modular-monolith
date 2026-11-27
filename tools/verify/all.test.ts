@@ -73,7 +73,8 @@ test('E: the real repository parses its contracts and passes', () => {
   const result = runAll(path.join(repo, 'src'), contractsDir)
   assert.deepEqual(result.lines, [
     'contracts: 12 parsed',
-    'G1, G2, G3, G4: src/ does not exist yet; nothing to check',
+    // src/ exists since J05 (commons only): every gate passes on it.
+    'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s)',
     'design vs code: modules 0/6 edges built',
     'design vs code: lending-components 0/16 edges built',
     'design vs code: events 0/26 edges built',

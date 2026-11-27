@@ -66,13 +66,18 @@ export class MemoryOutbox implements OutboxStore {
   }
 
   due(now: number): OutboxRow[] {
+    // Review fix: a row waiting for its retry blocks the later rows of its publishing aggregate.
+    const blocked = new Set<string>()
     return this.rows
       .filter((row) => {
         if (row.sent || row.dead.size > 0) return false
-        if (this.held.has(holdKey(row.publisher.module, row.event.aggregateId))) {
+        const key = holdKey(row.publisher.module, row.event.aggregateId)
+        if (this.held.has(key) || blocked.has(key)) return false
+        if (this.nextDue(row) > now) {
+          blocked.add(key)
           return false
         }
-        return this.nextDue(row) <= now
+        return true
       })
       .map((row) => this.publicRow(row))
   }
