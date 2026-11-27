@@ -12,6 +12,10 @@
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
     "noImplicitReturns": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
     "types": []
   },
   "include": ["../../src/**/*.ts", "../../test/**/*.ts", "./*.ts", "./types/*.d.ts"],
