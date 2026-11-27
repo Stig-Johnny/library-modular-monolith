@@ -11,14 +11,11 @@ import {
   type OutboxEntry,
   type OutboxRow,
   type OutboxStore,
-  type ReceiptStore,
-  type Transaction,
 } from '../../src/commons/index.ts'
 import {
   createMemoryModule,
   FakeClock,
   MemoryOutbox,
-  type MemoryModule,
 } from '../support/memory.ts'
 
 function makeEvent(type: string, eventId: string, aggregateId: string): DomainEvent {
@@ -34,13 +31,7 @@ function makeEvent(type: string, eventId: string, aggregateId: string): DomainEv
   }
 }
 
-function makeDispatcher(input: {
-  bus: Bus
-  outboxes: Record<string, OutboxStore>
-  receipts: Record<string, ReceiptStore>
-  transactions: Record<string, Transaction>
-  clock: Clock
-}) {
+function makeDispatcher(input: { bus: Bus; clock: Clock }) {
   return createDispatcher({ ...input, maxAttempts: 5 })
 }
 
@@ -72,12 +63,23 @@ class CrashOnceOutbox implements OutboxStore {
     this.inner.markSent(eventId)
   }
 
-  failed(eventId: string, handlerId: string, error: unknown, now: number): number {
-    return this.inner.failed(eventId, handlerId, error, now)
+  failed(
+    eventId: string,
+    handlerId: string,
+    error: unknown,
+    attempt: number,
+    nextAttemptAt: number,
+  ): void {
+    this.inner.failed(eventId, handlerId, error, attempt, nextAttemptAt)
   }
 
-  deadLetter(eventId: string, handlerId: string, error: unknown): void {
-    this.inner.deadLetter(eventId, handlerId, error)
+  deadLetter(
+    eventId: string,
+    handlerId: string,
+    error: unknown,
+    attempt: number,
+  ): void {
+    this.inner.deadLetter(eventId, handlerId, error, attempt)
   }
 }
 
@@ -96,11 +98,11 @@ test('dispatches events in append order and handlers in handlerId order', () => 
       handles: { dailysheet: ['BookPlacedOnHold'] },
     },
   }
-  const lending = createMemoryModule()
-  const book = createMemoryModule()
-  const dailysheet = createMemoryModule()
+  const lending = createMemoryModule(manifests.lending)
+  const book = createMemoryModule(manifests.book)
+  const dailysheet = createMemoryModule(manifests.dailysheet)
   const clock = new FakeClock()
-  const bus = createBus({ manifests, outboxes: { lending: lending.outbox } })
+  const bus = createBus({ modules: { lending, book, dailysheet } })
   const log: string[] = []
 
   bus.subscribe(
@@ -123,13 +125,7 @@ test('dispatches events in append order and handlers in handlerId order', () => 
   )
   bus.seal()
 
-  const dispatcher = makeDispatcher({
-    bus,
-    outboxes: { lending: lending.outbox },
-    receipts: { book: book.receipts, dailysheet: dailysheet.receipts },
-    transactions: { book: book.transaction, dailysheet: dailysheet.transaction },
-    clock,
-  })
+  const dispatcher = makeDispatcher({ bus, clock })
 
   append(lending.outbox, makeEvent('BookPlacedOnHold', 'first', 'aggregate-1'))
   append(lending.outbox, makeEvent('BookPlacedOnHold', 'second', 'aggregate-2'))
@@ -149,20 +145,26 @@ test('a repeat after a crash between commit and markSent runs no handler twice',
   const manifests: Record<string, Manifest> = {
     lending: {
       publishes: { patron: ['BookPlacedOnHold'] },
+      handles: {},
+    },
+    book: {
+      publishes: {},
       handles: { book: ['BookPlacedOnHold'] },
     },
   }
-  const lending = createMemoryModule()
-  const book = createMemoryModule()
+  const lending = createMemoryModule(manifests.lending)
+  const book = createMemoryModule(manifests.book)
   const clock = new FakeClock()
   const crashing = new CrashOnceOutbox(lending.outbox)
-  const bus = createBus({ manifests, outboxes: { lending: crashing } })
+  const bus = createBus({
+    modules: { lending: { ...lending, outbox: crashing }, book },
+  })
   let runs = 0
 
   bus.subscribe(
     {
       handlerId: 'book-handler',
-      module: 'lending',
+      module: 'book',
       component: 'book',
       type: 'BookPlacedOnHold',
     },
@@ -172,13 +174,7 @@ test('a repeat after a crash between commit and markSent runs no handler twice',
   )
   bus.seal()
 
-  const dispatcher = makeDispatcher({
-    bus,
-    outboxes: { lending: crashing },
-    receipts: { lending: book.receipts },
-    transactions: { lending: book.transaction },
-    clock,
-  })
+  const dispatcher = makeDispatcher({ bus, clock })
 
   append(lending.outbox, makeEvent('BookPlacedOnHold', 'event-1', 'aggregate-1'))
 
@@ -199,19 +195,23 @@ test('a handler that throws twice succeeds on the third due attempt', () => {
   const manifests: Record<string, Manifest> = {
     lending: {
       publishes: { patron: ['BookPlacedOnHold'] },
+      handles: {},
+    },
+    book: {
+      publishes: {},
       handles: { book: ['BookPlacedOnHold'] },
     },
   }
-  const lending = createMemoryModule()
-  const book = createMemoryModule()
+  const lending = createMemoryModule(manifests.lending)
+  const book = createMemoryModule(manifests.book)
   const clock = new FakeClock()
-  const bus = createBus({ manifests, outboxes: { lending: lending.outbox } })
+  const bus = createBus({ modules: { lending, book } })
   let calls = 0
 
   bus.subscribe(
     {
       handlerId: 'flaky',
-      module: 'lending',
+      module: 'book',
       component: 'book',
       type: 'BookPlacedOnHold',
     },
@@ -222,13 +222,7 @@ test('a handler that throws twice succeeds on the third due attempt', () => {
   )
   bus.seal()
 
-  const dispatcher = makeDispatcher({
-    bus,
-    outboxes: { lending: lending.outbox },
-    receipts: { lending: book.receipts },
-    transactions: { lending: book.transaction },
-    clock,
-  })
+  const dispatcher = makeDispatcher({ bus, clock })
 
   append(lending.outbox, makeEvent('BookPlacedOnHold', 'event-1', 'aggregate-1'))
 
@@ -266,19 +260,23 @@ test('dead letters after five attempts, holding the aggregate but not the module
   const manifests: Record<string, Manifest> = {
     lending: {
       publishes: { patron: ['BookPlacedOnHold'] },
+      handles: {},
+    },
+    book: {
+      publishes: {},
       handles: { book: ['BookPlacedOnHold'] },
     },
   }
-  const lending = createMemoryModule()
-  const book = createMemoryModule()
+  const lending = createMemoryModule(manifests.lending)
+  const book = createMemoryModule(manifests.book)
   const clock = new FakeClock()
-  const bus = createBus({ manifests, outboxes: { lending: lending.outbox } })
+  const bus = createBus({ modules: { lending, book } })
   const delivered: string[] = []
 
   bus.subscribe(
     {
       handlerId: 'book-handler',
-      module: 'lending',
+      module: 'book',
       component: 'book',
       type: 'BookPlacedOnHold',
     },
@@ -289,13 +287,7 @@ test('dead letters after five attempts, holding the aggregate but not the module
   )
   bus.seal()
 
-  const dispatcher = makeDispatcher({
-    bus,
-    outboxes: { lending: lending.outbox },
-    receipts: { lending: book.receipts },
-    transactions: { lending: book.transaction },
-    clock,
-  })
+  const dispatcher = makeDispatcher({ bus, clock })
 
   append(lending.outbox, makeEvent('BookPlacedOnHold', 'a-1', 'aggregate-a'))
   append(lending.outbox, makeEvent('BookPlacedOnHold', 'a-2', 'aggregate-a'))
@@ -341,9 +333,9 @@ test('a handler-published event waits a pass and rolls back with the receipt', (
       },
     },
   }
-  const lending = createMemoryModule()
+  const lending = createMemoryModule(manifests.lending)
   const clock = new FakeClock()
-  const bus = createBus({ manifests, outboxes: { lending: lending.outbox } })
+  const bus = createBus({ modules: { lending } })
   const publishFollowed = bus.publisherFor('lending', 'book')
   const log: string[] = []
 
@@ -372,13 +364,7 @@ test('a handler-published event waits a pass and rolls back with the receipt', (
   )
   bus.seal()
 
-  const dispatcher = makeDispatcher({
-    bus,
-    outboxes: { lending: lending.outbox },
-    receipts: { lending: lending.receipts },
-    transactions: { lending: lending.transaction },
-    clock,
-  })
+  const dispatcher = makeDispatcher({ bus, clock })
 
   append(lending.outbox, makeEvent('BookPlacedOnHold', 'placed', 'aggregate-1'))
 
@@ -394,11 +380,8 @@ test('a handler-published event waits a pass and rolls back with the receipt', (
   assert.ok(lending.outbox.isSent('followed'))
   assert.ok(lending.receipts.has('followed', 'patron-handler'))
 
-  const rolledBack = createMemoryModule()
-  const throwingBus = createBus({
-    manifests,
-    outboxes: { lending: rolledBack.outbox },
-  })
+  const rolledBack = createMemoryModule(manifests.lending)
+  const throwingBus = createBus({ modules: { lending: rolledBack } })
   const publishLost = throwingBus.publisherFor('lending', 'book')
 
   throwingBus.subscribe(
@@ -424,13 +407,7 @@ test('a handler-published event waits a pass and rolls back with the receipt', (
   )
   throwingBus.seal()
 
-  const throwingDispatcher = makeDispatcher({
-    bus: throwingBus,
-    outboxes: { lending: rolledBack.outbox },
-    receipts: { lending: rolledBack.receipts },
-    transactions: { lending: rolledBack.transaction },
-    clock,
-  })
+  const throwingDispatcher = makeDispatcher({ bus: throwingBus, clock })
 
   append(rolledBack.outbox, makeEvent('BookPlacedOnHold', 'placed-2', 'aggregate-2'))
 
@@ -448,17 +425,11 @@ test('a row with no subscribed handlers is marked sent without a run', () => {
       handles: {},
     },
   }
-  const lending = createMemoryModule()
+  const lending = createMemoryModule(manifests.lending)
   const clock = new FakeClock()
-  const bus = createBus({ manifests, outboxes: { lending: lending.outbox } })
+  const bus = createBus({ modules: { lending } })
   bus.seal()
-  const dispatcher = makeDispatcher({
-    bus,
-    outboxes: { lending: lending.outbox },
-    receipts: {},
-    transactions: {},
-    clock,
-  })
+  const dispatcher = makeDispatcher({ bus, clock })
 
   append(lending.outbox, makeEvent('PatronCreated', 'event-1', 'aggregate-1'))
 
@@ -472,17 +443,21 @@ test('a row waiting for a retry holds later rows of its aggregate only', () => {
   const manifests: Record<string, Manifest> = {
     lending: {
       publishes: { patron: ['BookPlacedOnHold'] },
+      handles: {},
+    },
+    book: {
+      publishes: {},
       handles: { book: ['BookPlacedOnHold'] },
     },
   }
-  const lending = createMemoryModule()
-  const book = createMemoryModule()
+  const lending = createMemoryModule(manifests.lending)
+  const book = createMemoryModule(manifests.book)
   const clock = new FakeClock()
-  const bus = createBus({ manifests, outboxes: { lending: lending.outbox } })
+  const bus = createBus({ modules: { lending, book } })
   const seen: string[] = []
   let failedOnce = false
   bus.subscribe(
-    { handlerId: 'book-holds', module: 'lending', component: 'book', type: 'BookPlacedOnHold' },
+    { handlerId: 'book-holds', module: 'book', component: 'book', type: 'BookPlacedOnHold' },
     (event) => {
       if (event.eventId === 'a-1' && !failedOnce) {
         failedOnce = true
@@ -492,13 +467,7 @@ test('a row waiting for a retry holds later rows of its aggregate only', () => {
     },
   )
   bus.seal()
-  const dispatcher = makeDispatcher({
-    bus,
-    outboxes: { lending: lending.outbox },
-    receipts: { lending: book.receipts },
-    transactions: { lending: book.transaction },
-    clock,
-  })
+  const dispatcher = makeDispatcher({ bus, clock })
   append(lending.outbox, makeEvent('BookPlacedOnHold', 'a-1', 'aggregate-a'))
   append(lending.outbox, makeEvent('BookPlacedOnHold', 'a-2', 'aggregate-a'))
   append(lending.outbox, makeEvent('BookPlacedOnHold', 'b-1', 'aggregate-b'))

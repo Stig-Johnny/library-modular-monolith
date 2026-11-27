@@ -1,12 +1,15 @@
-import type {
-  Clock,
-  DomainEvent,
-  OutboxEntry,
-  OutboxRow,
-  OutboxStore,
-  PublisherIdentity,
-  ReceiptStore,
-  Transaction,
+import {
+  DuplicateReceiptError,
+  NestedTransactionError,
+  type Clock,
+  type DomainEvent,
+  type Manifest,
+  type OutboxEntry,
+  type OutboxRow,
+  type OutboxStore,
+  type PublisherIdentity,
+  type ReceiptStore,
+  type Transaction,
 } from '../../src/commons/index.ts'
 
 type StoredRow = {
@@ -51,10 +54,13 @@ export class MemoryOutbox implements OutboxStore {
   private held = new Set<string>()
 
   append(entry: OutboxEntry): OutboxRow {
+    if (this.rows.some((candidate) => candidate.event.eventId === entry.event.eventId)) {
+      throw new Error(`duplicate event: ${entry.event.eventId}`)
+    }
     const row: StoredRow = {
       seq: this.nextSeq,
-      event: entry.event,
-      publisher: entry.publisher,
+      event: structuredClone(entry.event),
+      publisher: { ...entry.publisher },
       sent: false,
       attempts: new Map(),
       nextAt: new Map(),
@@ -83,22 +89,31 @@ export class MemoryOutbox implements OutboxStore {
   }
 
   markSent(eventId: string): void {
-    const row = this.rows.find((candidate) => candidate.event.eventId === eventId)
-    if (row !== undefined) row.sent = true
+    findByEvent(this.rows, eventId).sent = true
   }
 
-  failed(eventId: string, handlerId: string, error: unknown, now: number): number {
+  failed(
+    eventId: string,
+    handlerId: string,
+    error: unknown,
+    attempt: number,
+    nextAttemptAt: number,
+  ): void {
     void error
     const row = findByEvent(this.rows, eventId)
-    const count = (row.attempts.get(handlerId) ?? 0) + 1
-    row.attempts.set(handlerId, count)
-    row.nextAt.set(handlerId, now + 2 ** (count - 1) * 100)
-    return count
+    row.attempts.set(handlerId, attempt)
+    row.nextAt.set(handlerId, nextAttemptAt)
   }
 
-  deadLetter(eventId: string, handlerId: string, error: unknown): void {
+  deadLetter(
+    eventId: string,
+    handlerId: string,
+    error: unknown,
+    attempt: number,
+  ): void {
     void error
     const row = findByEvent(this.rows, eventId)
+    row.attempts.set(handlerId, attempt)
     row.dead.add(handlerId)
     this.held.add(holdKey(row.publisher.module, row.event.aggregateId))
   }
@@ -131,8 +146,8 @@ export class MemoryOutbox implements OutboxStore {
     return {
       rows: this.rows.map((row) => ({
         seq: row.seq,
-        event: row.event,
-        publisher: row.publisher,
+        event: structuredClone(row.event),
+        publisher: { ...row.publisher },
         sent: row.sent,
         attempts: [...row.attempts],
         nextAt: [...row.nextAt],
@@ -147,8 +162,8 @@ export class MemoryOutbox implements OutboxStore {
     const snapshot = state as OutboxSnapshot
     this.rows = snapshot.rows.map((row) => ({
       seq: row.seq,
-      event: row.event,
-      publisher: row.publisher,
+      event: structuredClone(row.event),
+      publisher: { ...row.publisher },
       sent: row.sent,
       attempts: new Map(row.attempts),
       nextAt: new Map(row.nextAt),
@@ -159,7 +174,12 @@ export class MemoryOutbox implements OutboxStore {
   }
 
   private publicRow(row: StoredRow): OutboxRow {
-    return { seq: row.seq, event: row.event, publisher: row.publisher }
+    return {
+      seq: row.seq,
+      event: structuredClone(row.event),
+      publisher: { ...row.publisher },
+      attempts: Object.fromEntries(row.attempts),
+    }
   }
 
   private nextDue(row: StoredRow): number {
@@ -184,7 +204,9 @@ export class MemoryReceiptStore implements ReceiptStore {
   }
 
   record(eventId: string, handlerId: string): void {
-    this.recorded.add(receiptKey(eventId, handlerId))
+    const key = receiptKey(eventId, handlerId)
+    if (this.recorded.has(key)) throw new DuplicateReceiptError(eventId, handlerId)
+    this.recorded.add(key)
   }
 
   size(): number {
@@ -206,29 +228,44 @@ export type SnapshotStore = {
 }
 
 export function createTransaction(...stores: SnapshotStore[]): Transaction {
+  let running = false
   return <T>(work: () => T): T => {
-    const snapshots = stores.map((store) => store.snapshot())
+    if (running) throw new NestedTransactionError()
+    running = true
     try {
-      return work()
-    } catch (error) {
-      for (let index = 0; index < stores.length; index += 1) {
-        stores[index].restore(snapshots[index])
+      const snapshots = stores.map((store) => store.snapshot())
+      try {
+        return work()
+      } catch (error) {
+        for (let index = 0; index < stores.length; index += 1) {
+          stores[index].restore(snapshots[index])
+        }
+        throw error
       }
-      throw error
+    } finally {
+      running = false
     }
   }
 }
 
 export type MemoryModule = {
+  manifest: Manifest
   outbox: MemoryOutbox
   receipts: MemoryReceiptStore
   transaction: Transaction
 }
 
-export function createMemoryModule(): MemoryModule {
+export function createMemoryModule(
+  manifest: Manifest = { publishes: {}, handles: {} },
+): MemoryModule {
   const outbox = new MemoryOutbox()
   const receipts = new MemoryReceiptStore()
-  return { outbox, receipts, transaction: createTransaction(outbox, receipts) }
+  return {
+    manifest,
+    outbox,
+    receipts,
+    transaction: createTransaction(outbox, receipts),
+  }
 }
 
 export class FakeClock implements Clock {

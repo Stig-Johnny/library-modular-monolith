@@ -1,4 +1,4 @@
-import type { DomainEvent, Manifest, OutboxStore } from './event.ts'
+import type { DomainEvent, ModulePorts } from './event.ts'
 
 export type EventHandler = (event: DomainEvent) => void
 
@@ -14,15 +14,17 @@ export type RegisteredHandler = HandlerRegistration & {
 }
 
 export type BusOptions = {
-  manifests: Readonly<Record<string, Manifest>>
-  outboxes: Readonly<Record<string, OutboxStore>>
+  modules: Readonly<Record<string, ModulePorts>>
 }
 
 export type Bus = {
   subscribe(registration: HandlerRegistration, handler: EventHandler): void
   seal(): void
+  isSealed(): boolean
   publisherFor(module: string, component: string): (event: DomainEvent) => void
   handlersFor(type: string): readonly RegisteredHandler[]
+  moduleNames(): readonly string[]
+  ports(module: string): ModulePorts
 }
 
 export class WiringError extends Error {
@@ -55,25 +57,50 @@ function manifestKey(module: string, component: string, type: string): string {
 }
 
 function wiringProblems(
-  manifests: Readonly<Record<string, Manifest>>,
+  modules: Readonly<Record<string, ModulePorts>>,
   handlers: readonly RegisteredHandler[],
 ): string[] {
   const problems = new Set<string>()
   const counts = new Map<string, number>()
+  const registrations = new Map<string, RegisteredHandler[]>()
   const registered = new Set<string>()
   const manifestKeys = new Set<string>()
 
   for (const handler of handlers) {
     counts.set(handler.handlerId, (counts.get(handler.handlerId) ?? 0) + 1)
-    registered.add(manifestKey(handler.module, handler.component, handler.type))
+    const key = manifestKey(handler.module, handler.component, handler.type)
+    const group = registrations.get(key)
+    if (group === undefined) registrations.set(key, [handler])
+    else group.push(handler)
+    if (Object.hasOwn(modules, handler.module)) registered.add(key)
+    else problems.add(`unknown module: ${handler.module}`)
   }
+
   for (const [handlerId, count] of counts) {
     if (count > 1) problems.add(`duplicate handlerId: ${handlerId}`)
   }
 
-  for (const module of Object.keys(manifests).sort()) {
-    const handles = manifests[module].handles
+  for (const group of registrations.values()) {
+    if (group.length > 1) {
+      const handler = group[0]
+      problems.add(
+        `duplicate registration: ${handler.type} -> ${handler.component} (${handler.module})`,
+      )
+    }
+  }
+
+  const portNames = ['manifest', 'outbox', 'receipts', 'transaction'] as const
+  for (const module of Object.keys(modules).sort()) {
+    const ports = modules[module]
+    for (const port of portNames) {
+      if (!Object.hasOwn(ports, port)) {
+        problems.add(`missing port: ${port} (${module})`)
+      }
+    }
+    if (!Object.hasOwn(ports, 'manifest')) continue
+    const handles = ports.manifest.handles
     for (const component of Object.keys(handles).sort()) {
+      if (!Object.hasOwn(handles, component)) continue
       for (const type of handles[component]) {
         const key = manifestKey(module, component, type)
         manifestKeys.add(key)
@@ -85,6 +112,7 @@ function wiringProblems(
   }
 
   for (const handler of handlers) {
+    if (!Object.hasOwn(modules, handler.module)) continue
     const key = manifestKey(handler.module, handler.component, handler.type)
     if (!manifestKeys.has(key)) {
       problems.add(
@@ -102,9 +130,16 @@ function byHandlerId(left: RegisteredHandler, right: RegisteredHandler): number 
   return 0
 }
 
-export function createBus({ manifests, outboxes }: BusOptions): Bus {
+const emptyHandlers: readonly RegisteredHandler[] = Object.freeze([])
+
+export function createBus({ modules }: BusOptions): Bus {
   const handlers: RegisteredHandler[] = []
   let sealed = false
+  let handlersByType: Readonly<Record<string, readonly RegisteredHandler[]>> = {}
+
+  function requireSealed(): void {
+    if (!sealed) throw new Error('bus is not sealed')
+  }
 
   return {
     subscribe(registration, handler) {
@@ -114,28 +149,67 @@ export function createBus({ manifests, outboxes }: BusOptions): Bus {
 
     seal() {
       if (sealed) return
-      const problems = wiringProblems(manifests, handlers)
+      const problems = wiringProblems(modules, handlers)
       if (problems.length > 0) throw new WiringError(problems)
+      const grouped: Record<string, RegisteredHandler[]> = {}
+      for (const handler of handlers) {
+        if (!Object.hasOwn(grouped, handler.type)) grouped[handler.type] = []
+        grouped[handler.type].push(handler)
+      }
+      const frozen: Record<string, readonly RegisteredHandler[]> = {}
+      for (const type of Object.keys(grouped)) {
+        const sorted = grouped[type].sort(byHandlerId)
+        const records: RegisteredHandler[] = sorted.map((handler) =>
+          Object.freeze({ ...handler }),
+        )
+        frozen[type] = Object.freeze(records)
+      }
+      handlersByType = Object.freeze(frozen)
       sealed = true
+    },
+
+    isSealed() {
+      return sealed
     },
 
     publisherFor(module, component) {
       return (event) => {
-        const manifest = manifests[module]
-        const allowed = manifest === undefined ? [] : manifest.publishes[component] ?? []
+        const known = Object.hasOwn(modules, module)
+        const manifest =
+          known && Object.hasOwn(modules[module], 'manifest')
+            ? modules[module].manifest
+            : undefined
+        const allowed =
+          manifest !== undefined && Object.hasOwn(manifest.publishes, component)
+            ? manifest.publishes[component]
+            : []
         if (!allowed.includes(event.type)) {
           throw new PublisherError(component, module, event.type)
         }
-        const outbox = outboxes[module]
-        if (outbox === undefined) {
+        if (!known || !Object.hasOwn(modules[module], 'outbox')) {
           throw new Error(`no outbox for module: ${module}`)
         }
-        outbox.append({ event, publisher: { module, component } })
+        modules[module].outbox.append({ event, publisher: { module, component } })
       }
     },
 
     handlersFor(type) {
-      return handlers.filter((handler) => handler.type === type).sort(byHandlerId)
+      requireSealed()
+      if (!Object.hasOwn(handlersByType, type)) return emptyHandlers
+      return handlersByType[type]
+    },
+
+    moduleNames() {
+      requireSealed()
+      return Object.freeze(Object.keys(modules).sort())
+    },
+
+    ports(module) {
+      requireSealed()
+      if (!Object.hasOwn(modules, module)) {
+        throw new Error(`unknown module: ${module}`)
+      }
+      return modules[module]
     },
   }
 }

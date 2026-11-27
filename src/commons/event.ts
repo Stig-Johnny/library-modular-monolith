@@ -23,6 +23,7 @@ export type OutboxRow = {
   seq: number
   event: DomainEvent
   publisher: PublisherIdentity
+  attempts: Readonly<Record<string, number>>
 }
 
 export type OutboxEntry = {
@@ -34,8 +35,14 @@ export type OutboxStore = {
   append(row: OutboxEntry): OutboxRow
   due(now: number): OutboxRow[]
   markSent(eventId: string): void
-  failed(eventId: string, handlerId: string, error: unknown, now: number): number
-  deadLetter(eventId: string, handlerId: string, error: unknown): void
+  failed(
+    eventId: string,
+    handlerId: string,
+    error: unknown,
+    attempt: number,
+    nextAttemptAt: number,
+  ): void
+  deadLetter(eventId: string, handlerId: string, error: unknown, attempt: number): void
 }
 
 export type ReceiptStore = {
@@ -44,6 +51,13 @@ export type ReceiptStore = {
 }
 
 export type Transaction = <T>(work: () => T) => T
+
+export type ModulePorts = {
+  manifest: Manifest
+  outbox: OutboxStore
+  receipts: ReceiptStore
+  transaction: Transaction
+}
 
 export type Clock = {
   now(): number
