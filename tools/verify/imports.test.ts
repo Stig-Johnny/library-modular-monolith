@@ -510,3 +510,9 @@ test('A: a non-tagged sql access or sql string is recorded as a misuse', () => {
     { line: 4 },
   ])
 })
+
+// Review of the strict-flags change: a backslash as the last character used to read past the end
+// as undefined and fail; `charAt` reads '' there, so the end of input is checked explicitly.
+test('a backslash at the very end of a file fails closed', () => {
+  assert.throws(() => scanImports("const x = 'a\\", 'end.ts'), ImportError)
+})

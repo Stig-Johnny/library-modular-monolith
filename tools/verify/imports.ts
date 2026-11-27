@@ -123,8 +123,8 @@ export function tokenize(
   }
 
   function decodeEscape(): string {
+    if (index >= source.length) fail(line)
     const c = source.charAt(index)
-    if (c === undefined) fail(line)
     switch (c) {
       case 'b':
         index += 1
