@@ -24,7 +24,7 @@ const OWN_TABLES = [
   'catalogue_outbox',
 ] as const
 
-const ALL_TABLES = [
+export const ALL_TABLES = [
   'catalogue_book',
   'catalogue_book_instance',
   'catalogue_outbox',

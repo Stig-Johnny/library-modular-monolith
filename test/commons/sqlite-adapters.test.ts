@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { openCatalogue } from '../../src/catalogue/index.ts'
 import {
   createRefusingReceiptStore,
   type DomainEvent,
   type OutboxEntry,
 } from '../../src/commons/index.ts'
+import { openLending } from '../../src/lending/index.ts'
 import {
   outboxContract,
   receiptContract,
@@ -33,18 +35,29 @@ function makeEntry(eventId: string, aggregateId: string): OutboxEntry {
   }
 }
 
-outboxContract('SQLite outbox', () => createSqliteTestDatabase().outbox)
+outboxContract(
+  'SQLite lending outbox',
+  () => openLending(':memory:').ports.outbox,
+)
 
-receiptContract('SQLite receipts', () => createSqliteTestDatabase().receipts)
+receiptContract(
+  'SQLite lending receipts',
+  () => openLending(':memory:').ports.receipts,
+)
 
-transactionContract('SQLite transaction', () => {
-  const runtime = createSqliteTestDatabase()
+transactionContract('SQLite lending transaction', () => {
+  const opened = openLending(':memory:')
   return {
-    transaction: runtime.transaction,
-    outbox: runtime.outbox,
-    receipts: runtime.receipts,
+    transaction: opened.ports.transaction,
+    outbox: opened.ports.outbox,
+    receipts: opened.ports.receipts,
   }
 })
+
+outboxContract(
+  'SQLite catalogue outbox',
+  () => openCatalogue(':memory:').ports.outbox,
+)
 
 test('createRefusingReceiptStore refuses has and record', () => {
   const receipts = createRefusingReceiptStore('catalogue')

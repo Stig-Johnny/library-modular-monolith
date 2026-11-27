@@ -324,6 +324,28 @@ test('publisherFor treats constructor as an ordinary unknown name', () => {
   assert.equal(lending.outbox.stored().length, 0)
 })
 
+test('ports and handlersFor treat constructor as an ordinary unknown name', () => {
+  const lending = createMemoryModule(lendingManifest())
+  const bus = createBus({ modules: { lending } })
+  bus.subscribe(
+    {
+      handlerId: 'hold-handler',
+      module: 'lending',
+      component: 'book',
+      type: 'BookPlacedOnHold',
+    },
+    () => {},
+  )
+  bus.seal()
+
+  assert.throws(
+    () => bus.ports('constructor'),
+    (error: unknown) =>
+      error instanceof Error && error.message === 'unknown module: constructor',
+  )
+  assert.deepEqual(bus.handlersFor('constructor'), [])
+})
+
 // Lead review: the bus copies the modules map, so a module added to the caller's map after
 // createBus is not seen, and seal() has checked every module the bus will ever use.
 test('a module added to the caller map after createBus is not seen', () => {

@@ -9,6 +9,7 @@ import type {
   Transaction,
 } from './event.ts'
 import type { Row, Statement, TransactionControls } from './statement.ts'
+import { readInteger, readText } from './rows.ts'
 
 export function isConstraintError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false
@@ -50,21 +51,8 @@ type OutboxState = {
   dead: Record<string, string>
 }
 
-function readString(row: Row, column: string): string {
-  const value = row[column]
-  if (typeof value !== 'string') throw new Error(`column is not text: ${column}`)
-  return value
-}
-
-function readNumber(row: Row, column: string): number {
-  const value = row[column]
-  if (typeof value === 'number') return value
-  if (typeof value === 'bigint') return Number(value)
-  throw new Error(`column is not numeric: ${column}`)
-}
-
 function readRecord<T>(row: Row, column: string): Record<string, T> {
-  const parsed: unknown = JSON.parse(readString(row, column))
+  const parsed: unknown = JSON.parse(readText(row, column))
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw new Error(`column is not an object: ${column}`)
   }
@@ -74,12 +62,12 @@ function readRecord<T>(row: Row, column: string): Record<string, T> {
 
 function stateFromRow(row: Row): OutboxState {
   return {
-    seq: readNumber(row, 'seq'),
+    seq: readInteger(row, 'seq'),
     // The outbox stores a DomainEvent document written by append().
-    event: JSON.parse(readString(row, 'event_json')) as DomainEvent,
+    event: JSON.parse(readText(row, 'event_json')) as DomainEvent,
     publisher: {
-      module: readString(row, 'publisher_module'),
-      component: readString(row, 'publisher_component'),
+      module: readText(row, 'publisher_module'),
+      component: readText(row, 'publisher_component'),
     },
     attempts: readRecord<number>(row, 'attempts_json'),
     next: readRecord<number>(row, 'next_json'),

@@ -54,10 +54,6 @@ export function readText(row: Row, column: string): string {
   return readIn(row, column, textIn, false)
 }
 
-export function readNullableText(row: Row, column: string): string | null {
-  return readIn(row, column, textIn, true)
-}
-
 export function readInteger(row: Row, column: string): number {
   return readIn(row, column, integerIn, false)
 }

@@ -3,16 +3,14 @@ import { DatabaseSync } from 'node:sqlite'
 import {
   createControlledTransaction,
   createStatementOutbox,
-  createStatementReceiptStore,
+  isConstraintError,
   type OutboxStore,
-  type ReceiptStore,
   type Statement,
   type Transaction,
 } from '../../src/commons/index.ts'
 
 export type SqliteTestDatabase = {
   outbox: OutboxStore
-  receipts: ReceiptStore
   transaction: Transaction
   db: DatabaseSync
 }
@@ -29,23 +27,9 @@ const OUTBOX_TABLE = 'CREATE TABLE test_outbox (' +
   "next_json TEXT NOT NULL DEFAULT '{}', " +
   "dead_json TEXT NOT NULL DEFAULT '{}')"
 
-const RECEIPTS_TABLE = 'CREATE TABLE test_receipts (' +
-  'event_id TEXT NOT NULL, ' +
-  'handler_id TEXT NOT NULL, ' +
-  'PRIMARY KEY (event_id, handler_id))'
-
-function isConstraintError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false
-  const candidate = error as { code?: unknown; errcode?: unknown }
-  if (candidate.code !== 'ERR_SQLITE_ERROR') return false
-  if (typeof candidate.errcode !== 'number') return false
-  return (candidate.errcode & 255) === 19
-}
-
 export function createSqliteTestDatabase(): SqliteTestDatabase {
   const db = new DatabaseSync(':memory:')
   db.exec(OUTBOX_TABLE)
-  db.exec(RECEIPTS_TABLE)
 
   const outbox = createStatementOutbox(
     {
@@ -71,18 +55,6 @@ export function createSqliteTestDatabase(): SqliteTestDatabase {
     isConstraintError,
   )
 
-  const receipts = createStatementReceiptStore(
-    {
-      has: db.prepare(
-        'SELECT 1 FROM test_receipts WHERE event_id = ? AND handler_id = ?',
-      ) as unknown as Statement,
-      insert: db.prepare(
-        'INSERT INTO test_receipts (event_id, handler_id) VALUES (?, ?)',
-      ) as unknown as Statement,
-    },
-    isConstraintError,
-  )
-
   const transaction = createControlledTransaction({
     begin(): void {
       db.exec('BEGIN IMMEDIATE')
@@ -98,5 +70,5 @@ export function createSqliteTestDatabase(): SqliteTestDatabase {
     },
   })
 
-  return { outbox, receipts, transaction, db }
+  return { outbox, transaction, db }
 }

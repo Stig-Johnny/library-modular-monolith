@@ -1,8 +1,4 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 
 import {
@@ -14,18 +10,15 @@ import {
   createBus,
   newEvent,
   PublisherError,
+  ValidationError,
 } from '../../src/commons/index.ts'
 import { FakeClock } from '../support/memory.ts'
 
-function databasePath(): string {
-  return join(mkdtempSync(join(tmpdir(), 'catalogue-')), 'catalogue.db')
-}
-
-function createApp(path: string): {
+function createApp(): {
   app: Catalogue
   opened: ReturnType<typeof openCatalogue>
 } {
-  const opened = openCatalogue(path)
+  const opened = openCatalogue(':memory:')
   const bus = createBus({ modules: { catalogue: opened.ports } })
   bus.seal()
   let next = 0
@@ -49,91 +42,136 @@ function addSampleBook(app: Catalogue): string {
     title: 'Domain-Driven Design',
     author: 'Eric Evans',
   })
-  assert.equal(result.ok, true)
-  return result.ok ? result.value.id : ''
+  if (!result.ok) assert.fail('addSampleBook must succeed')
+  return result.value.id
 }
 
 test('S1: adding a book persists it', () => {
-  const path = databasePath()
-  const { app, opened } = createApp(path)
+  const { app, opened } = createApp()
   const result = app.addBook({
     isbn: '123456789X',
     title: '  Domain-Driven Design  ',
     author: ' Eric Evans ',
   })
-  assert.equal(result.ok, true)
-  opened.close()
+  if (!result.ok) assert.fail('addBook must succeed')
 
-  const db = new DatabaseSync(path)
-  const row = db.prepare('SELECT isbn, title, author FROM catalogue_book').get()
-  assert.equal(row?.isbn, '123456789X')
-  assert.equal(row?.title, 'Domain-Driven Design')
-  assert.equal(row?.author, 'Eric Evans')
-  db.close()
+  const rows = opened.capability.sql`
+    SELECT isbn, title, author
+    FROM catalogue_book
+  `.rows
+  const row = rows[0]
+  assert.ok(row !== undefined)
+  assert.equal(row.isbn, '123456789X')
+  assert.equal(row.title, 'Domain-Driven Design')
+  assert.equal(row.author, 'Eric Evans')
+  opened.close()
+})
+
+test('S1: an invalid ISBN is rejected', () => {
+  const { app, opened } = createApp()
+  const result = app.addBook({
+    isbn: '123',
+    title: 'Dune',
+    author: 'Frank Herbert',
+  })
+  const error = result.ok ? undefined : result.error
+  assert.ok(error instanceof ValidationError)
+  assert.equal(error.field, 'isbn')
+  assert.equal(opened.capability.sql`SELECT id FROM catalogue_book`.rows.length, 0)
+  opened.close()
+})
+
+test('S1: a blank title or author is rejected', () => {
+  const { app, opened } = createApp()
+  const blankTitle = app.addBook({
+    isbn: '123456789X',
+    title: '   ',
+    author: 'Frank Herbert',
+  })
+  const titleError = blankTitle.ok ? undefined : blankTitle.error
+  assert.ok(titleError instanceof ValidationError)
+  assert.equal(titleError.field, 'title')
+
+  const blankAuthor = app.addBook({
+    isbn: '123456789X',
+    title: 'Dune',
+    author: '\t',
+  })
+  const authorError = blankAuthor.ok ? undefined : blankAuthor.error
+  assert.ok(authorError instanceof ValidationError)
+  assert.equal(authorError.field, 'author')
+  assert.equal(opened.capability.sql`SELECT id FROM catalogue_book`.rows.length, 0)
+  opened.close()
 })
 
 test('S2: adding an instance stores it with its type and branch', () => {
-  const path = databasePath()
-  const { app, opened } = createApp(path)
+  const { app, opened } = createApp()
   addSampleBook(app)
   const result = app.addBookInstance({
     isbn: '123456789X',
     bookType: 'Circulating',
     libraryBranchId: 'branch-1',
   })
-  assert.equal(result.ok, true)
-  opened.close()
+  if (!result.ok) assert.fail('addBookInstance must succeed')
 
-  const db = new DatabaseSync(path)
-  const row = db
-    .prepare('SELECT id, isbn, book_type, library_branch_id FROM catalogue_book_instance')
-    .get()
-  assert.equal(row?.isbn, '123456789X')
-  assert.equal(row?.book_type, 'Circulating')
-  assert.equal(row?.library_branch_id, 'branch-1')
-  assert.equal(row?.id, result.ok ? result.value.id : undefined)
-  db.close()
+  const rows = opened.capability.sql`
+    SELECT id, isbn, book_type, library_branch_id
+    FROM catalogue_book_instance
+  `.rows
+  const row = rows[0]
+  assert.ok(row !== undefined)
+  assert.equal(row.isbn, '123456789X')
+  assert.equal(row.book_type, 'Circulating')
+  assert.equal(row.library_branch_id, 'branch-1')
+  assert.equal(row.id, result.value.id)
+  opened.close()
 })
 
-test('adding an instance appends exactly one outbox row with its event', () => {
-  const path = databasePath()
-  const { app, opened } = createApp(path)
+test('S2: an instance for an unknown ISBN is rejected', () => {
+  const { app, opened } = createApp()
+  const result = app.addBookInstance({
+    isbn: '0000000000',
+    bookType: 'Circulating',
+    libraryBranchId: 'branch-1',
+  })
+  assert.deepEqual(result, {
+    ok: false,
+    error: { kind: 'unknown-isbn', isbn: '0000000000' },
+  })
+  assert.equal(opened.ports.outbox.due(0).length, 0)
+  opened.close()
+})
+
+test('Event delivery: adding an instance appends exactly one outbox row with its event', () => {
+  const { app, opened } = createApp()
   addSampleBook(app)
   const result = app.addBookInstance({
     isbn: '123456789X',
     bookType: 'Restricted',
     libraryBranchId: 'branch-2',
   })
-  assert.equal(result.ok, true)
-  opened.close()
+  if (!result.ok) assert.fail('addBookInstance must succeed')
 
-  const db = new DatabaseSync(path)
-  const rows = db.prepare('SELECT * FROM catalogue_outbox').all()
+  const rows = opened.ports.outbox.due(0)
   assert.equal(rows.length, 1)
   const stored = rows[0]
   assert.ok(stored !== undefined)
-  assert.equal(stored.publisher_module, 'catalogue')
-  assert.equal(stored.publisher_component, 'catalogue')
-  const event = JSON.parse(String(stored.event_json)) as {
-    type: string
-    aggregateId: string
-    payload: Record<string, unknown>
-  }
-  const bookId = result.ok ? result.value.id : ''
-  assert.equal(event.type, 'BookInstanceAddedToCatalogue')
-  assert.equal(event.aggregateId, bookId)
-  assert.deepEqual(event.payload, {
+  assert.equal(stored.publisher.module, 'catalogue')
+  assert.equal(stored.publisher.component, 'catalogue')
+  const bookId = result.value.id
+  assert.equal(stored.event.type, 'BookInstanceAddedToCatalogue')
+  assert.equal(stored.event.aggregateId, bookId)
+  assert.deepEqual(stored.event.payload, {
     bookId,
     isbn: '123456789X',
     bookType: 'Restricted',
     libraryBranchId: 'branch-2',
   })
-  db.close()
+  opened.close()
 })
 
-test('a failed outbox append rolls the stored instance back', () => {
-  const path = databasePath()
-  const { app, opened } = createApp(path)
+test('Event delivery: a failed outbox append rolls the stored instance back', () => {
+  const { app, opened } = createApp()
   addSampleBook(app)
   opened.ports.outbox.append = () => {
     throw new Error('outbox append failed')
@@ -147,19 +185,16 @@ test('a failed outbox append rolls the stored instance back', () => {
       }),
     /outbox append failed/,
   )
-  opened.close()
 
-  const db = new DatabaseSync(path)
-  const row = db
-    .prepare('SELECT COUNT(*) AS n FROM catalogue_book_instance')
-    .get()
-  assert.equal(Number(row?.n), 0)
-  db.close()
+  const rows = opened.capability.sql`
+    SELECT id FROM catalogue_book_instance
+  `.rows
+  assert.equal(rows.length, 0)
+  opened.close()
 })
 
-test('the bus refuses an event the manifest does not list', () => {
-  const path = databasePath()
-  const opened = openCatalogue(path)
+test('Event delivery: the bus refuses an event the manifest does not list', () => {
+  const opened = openCatalogue(':memory:')
   const bus = createBus({ modules: { catalogue: opened.ports } })
   bus.seal()
   const publish = bus.publisherFor('catalogue', 'catalogue')

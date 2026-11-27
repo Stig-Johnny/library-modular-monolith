@@ -4,7 +4,6 @@ import test from 'node:test'
 import {
   readInteger,
   readNullableInteger,
-  readNullableText,
   readText,
   RowShapeError,
   type Row,
@@ -20,14 +19,6 @@ test('readText accepts text and rejects every other value', () => {
   rejects(() => readText({ title: 7n }, 'title'))
   rejects(() => readText({ title: null }, 'title'))
   rejects(() => readText({}, 'title'))
-})
-
-test('readNullableText accepts text and NULL and rejects every other value', () => {
-  assert.equal(readNullableText({ title: 'Dune' }, 'title'), 'Dune')
-  assert.equal(readNullableText({ title: null }, 'title'), null)
-  rejects(() => readNullableText({ title: 7 }, 'title'))
-  rejects(() => readNullableText({ title: 7n }, 'title'))
-  rejects(() => readNullableText({}, 'title'))
 })
 
 test('readInteger accepts integers, converts safe bigints and rejects every other value', () => {

@@ -204,6 +204,7 @@ export function createBus(options: BusOptions): Bus {
 
     handlersFor(type) {
       requireSealed()
+      if (!Object.hasOwn(handlersByType, type)) return emptyHandlers
       const registered = handlersByType[type]
       return registered === undefined ? emptyHandlers : registered
     },
@@ -215,6 +216,9 @@ export function createBus(options: BusOptions): Bus {
 
     ports(module) {
       requireSealed()
+      if (!Object.hasOwn(modules, module)) {
+        throw new Error(`unknown module: ${module}`)
+      }
       const ports = modules[module]
       if (ports === undefined) {
         throw new Error(`unknown module: ${module}`)
