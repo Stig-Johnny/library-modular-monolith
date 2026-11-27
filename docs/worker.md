@@ -105,6 +105,7 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | J06-Q1 build | #24 | 31 (15 + 16) | 0.567 | two rounds; round 1 only read | Refactor right first time (Q1, Q2, Q4 and catalogue's smells). Its shell cannot delete files, so the lead removed an emptied file and added the reason for a moved cast | - |
 | J06-Q2 build | #24 | 32 (16 + 13 + 3) | 0.535 | three rounds; round 1 only read, round 3 repeated its report | Q3, Q5-Q8 right first time; lead removed three copies it left (parsers, "if not ok, throw" pairs) and a needless wrapper | - |
 | J06-C2 build | #24 | 51 (16 + 16 + 15 + 4) | 0.942 | four rounds; round 3 ended without running the checks, round 4 ran them green | Behaviour right first time (S4-S12, S19, F1, F10-F12); lead read found R1-R6 for a quality job, see [J06](reviews/J06.md) | - |
+| J06-Q3 build | #24 | 40 (15 + 15 + 10) | 0.764 | three rounds; round 2 had six failed edits it recovered from | R1-R6 fixed as briefed; nothing left for the lead but a blank line | - |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 
