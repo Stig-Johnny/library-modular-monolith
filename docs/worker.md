@@ -88,6 +88,10 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | J04b build | #18 | 39 (16 + 15 + 8) | 0.827 | three rounds | The factory did not own its components' tables, so `CREATE TABLE books` in `database.ts` failed; an upsert's `DO UPDATE SET` was read as a table | — |
 | J04 fix | #18 | 46 (15 + 15 + 16) | 1.023 | three rounds; listed its reuse plan first (D13) | Code review: `db.sql<Row>` templates never scanned; quoted names, commas after JOIN, `IN books` and CTE-shadowed targets passed; escapes cooked at runtime; G3 missed template-literal events and duplicate keys | — |
 | J05x build | #21 | 25 (15 + 10) | 0.411 | two rounds; listed its reuse plan first | `built` counted undesigned edges too ("Built 7 of 6"); a copy of `edgeSet` | — |
+| J05 plan | #23 | 5 | 0.030 | 5 of 5 | Open points answered as rulings R1-R10 | - |
+| J05 build | #23 | 27 (16 + 11) | 0.458 | two rounds | An event could overtake an earlier, still-retrying event of its aggregate; the worker's own dead-letter test encoded it (fixed by the lead) | - |
+| J05 fix | #23 | 60 (four rounds of 15) | 1.143 | four rounds; asked three questions, answered as rulings | Code review B1, S1-S9: dispatching before `seal()` lost events; receipts checked outside the transaction; backoff only in the test adapter. Lead then found a live modules map and a too-broad duplicate-receipt catch | - |
+| J05 fix 2 | #23 | 37 (15 + 15 + 7) | 0.584 | three rounds | Code review B2: crash tests missing. Its first crash tests wrapped the wrong outbox; re-review found a module-order test that could not fail (fixed by the lead) | - |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 

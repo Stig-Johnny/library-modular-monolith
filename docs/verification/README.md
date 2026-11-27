@@ -1,6 +1,6 @@
 ---
 title: Verification
-status: reviewed 2026-11-26 — G1, G2 and the static parts of G3 and G4 built; the rest designed
+status: updated by hand 2026-11-27 — G1, G2, the static parts of G3 and G4 and G3's start-up half (commons, J05) built; the rest designed
 ---
 
 # Verification
@@ -8,7 +8,8 @@ status: reviewed 2026-11-26 — G1, G2 and the static parts of G3 and G4 built; 
 `node tools/verify/all.ts` runs the gates; G7 is the type check and test run. Both run in the
 worker VM and, once G7 lands, in CI. **Built so far:** the contract parser, G1 and G2 (each broken
 fixture fails with its expected message; `node --test` checks that), and the static parts of G3
-and G4. Their start-up halves, G5, G6 and G7 are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
+and G4, and G3's start-up half (the bus's `seal()`, J05). G4's runtime half, G5, G6 and G7 are
+designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
 
 ## Gates
 
@@ -16,7 +17,7 @@ and G4. Their start-up halves, G5, G6 and G7 are designed below and not built. A
 |---|---|---|
 | **G1 Modules** | [modules.md](../architecture/modules.md) | An import is not an edge; an import reaches past an `index.ts`; a cycle. Imports and re-exports are resolved, not pattern-matched |
 | **G2 Layers** | [layers.md](../architecture/layers.md) | An import between layers is not an edge; a layer uses a built-in it is not allowed |
-| **G3 Events** | [events.md](../architecture/events.md) | A manifest, a registered handler or a `publish` call's publisher identity differs from the diagram, in either direction |
+| **G3 Events** | [events.md](../architecture/events.md) | A manifest or a registered handler differs from the diagram, in either direction; a publish the manifest does not allow for the publisher it names |
 | **G4 Data** | [data.md](../architecture/data.md) | `node:sqlite`, `.exec(` or `.prepare(` outside a module's factory; SQL naming another owner's table; `ATTACH`; SQL the gate cannot analyse |
 | **G5 Flows** | [flows/](../architecture/flows/) | A recorded flow differs from its diagram (rules below); a flow has no test; a final-state assertion fails |
 | **G6 Clones** | — | A clone of 60 or more normalised tokens (identifiers and literals replaced) in `src/` or `tools/`, unless listed in `tools/verify/duplicates-baseline.json` |
@@ -145,8 +146,10 @@ twice in one section (JavaScript would keep only the last). Once a module's `ind
 `module.ts` must exist too. Neither `module.ts` nor `database.ts` may be re-exported. G3 fails when the manifests and the `events` contract differ in
 either direction: a publish or handle edge in one and not the other, a component that is not in the
 module, or an event listed twice. `module.ts` is imported only by its module's face and by
-`main.ts`; G2 allows it no built-in. At start-up the bus compares the handlers actually registered,
-and the publisher each `publish` names, with the same manifests (J05).
+`main.ts`; G2 allows it no built-in. At start-up `seal()` compares the handlers actually registered
+with the same manifests; at publish time `publish` refuses an event the manifest does not list for
+the publisher it names (J05). Which code may hold which publisher is not checked yet (see "Known
+limits" under Commons).
 
 **SQL (G4).** An owner runs SQL only through the capability its module's factory hands it, as a
 tagged template whose tag is a member named `sql`: `` db.sql`SELECT version FROM books WHERE id = ${id}` ``.
@@ -171,10 +174,12 @@ scanner keeps the raw text of templates tagged `.sql`) and:
   their argument must be a string literal, and G4 analyses it like a template, owned by the module.
 
 The static rules are a detector. Aliases the scanner cannot follow (`const { sql: q } = db`) are
-caught at runtime: each capability belongs to one owner and checks every statement itself (J05).
+caught at runtime: each capability belongs to one owner and checks every statement itself (J06,
+not built yet).
 
 The factory's own SQL (creating tables, the outbox, receipts and dead letters) is in `database.ts`
-and is owned by the module. The same rules run again at runtime inside the capability (J05).
+and is owned by the module. The same rules run again at runtime inside the capability (J06, not
+built yet).
 
 ## G5: how a flow is compared
 
@@ -213,6 +218,82 @@ assertFinalState(app, { book: 'onHold', heldBy: 'A' });
   (ADR 0006).
 - Crash tests stop the dispatcher between handlers, after a handler's commit and before marking
   sent, and before a handler's commit. Each asserts no lost and no double effect.
+- **Two dispatchers on one outbox** (concurrency test 2) take no claim or lease: both may see the
+  same row. The guard is the receipt. Its insert fails on an existing `(eventId, handlerId)` (a
+  primary key in SQLite), which rolls the second run's effects back, so an effect still happens once.
+
+## Commons: bus, outbox, dispatcher
+
+`src/commons` is pure code: no built-ins (G2), no database, no clock or random numbers of its own.
+Storage, time and ids come in through ports, so every rule above is testable in memory. The face
+`src/commons/index.ts` exports:
+
+| Name | Shape |
+|---|---|
+| `DomainEvent` | `{ eventId, type, schemaVersion, occurredAt, aggregateId, causationId, correlationId, payload }` (ADR 0006) |
+| `Manifest` | the `module.ts` literal: `{ publishes: { [component]: readonly string[] }, handles: { … } }` |
+| `OutboxRow` | `{ seq, event, publisher: { module, component }, attempts }`; `attempts` maps a `handlerId` to the failed attempts recorded for it so far |
+| `OutboxStore` | per module: `append({ event, publisher })` (stores a copy; a second row with the same `eventId` throws), `due(now)` (pending rows in append order, skipping rows whose next attempt is later, the later rows of their aggregate, and aggregates that are held), `markSent(eventId)`, `failed(eventId, handlerId, error, attempt, nextAttemptAt)` (records the attempt count and when the row is due again), `deadLetter(eventId, handlerId, error, attempt)` (also holds the publishing aggregate). An unknown `eventId` throws |
+| `ReceiptStore` | per module: `has(eventId, handlerId)`, `record(eventId, handlerId)`, which throws `DuplicateReceiptError` when the receipt exists (a SQLite adapter maps its primary-key error to it) |
+| `Transaction` | per module: `<T>(work: () => T) => T`; a handler's effects, its receipt and the events it publishes commit together. **Not reentrant:** calling a module's transaction while it is running throws `NestedTransactionError`, in every adapter (SQLite has no nested `BEGIN`; a use case a handler calls takes the open transaction, it does not open one) |
+| `ModulePorts` | `{ manifest, outbox, receipts, transaction }`, one per module |
+| `createBus({ modules })` | `modules` maps each module name to its `ModulePorts`, the one map both the bus and the dispatcher read. `subscribe({ handlerId, module, component, type }, handler)` where `handler(event)`; `seal()`; `isSealed()`; `publisherFor(module, component)`; `handlersFor(type)` (frozen, in `handlerId` order), `moduleNames()` (sorted) and `ports(module)`, which throw until `seal()` has passed |
+| `createDispatcher({ bus, clock, maxAttempts })` | throws unless the bus is sealed. `dispatchOnce(): number`, the number of handler runs it started |
+
+Rules the tests pin down:
+
+- **Wiring is checked at start-up** (G3's runtime half). `seal()` throws `WiringError` listing every
+  difference between the registered handlers and the manifests' `handles`, in both directions; any
+  `handlerId` used twice; the same `(module, component, type)` registered twice
+  (`duplicate registration: <Event> -> <component> (<module>)`); a handler for a module not in
+  `modules`; and a module whose ports are incomplete (`missing port: <port> (<module>)`).
+  `subscribe` after `seal()` throws. Nothing dispatches before `seal()` has passed: an unsealed bus
+  would see no handlers and mark every row sent, losing it.
+- **Publisher identity.** `publisherFor(module, component)` returns `publish(event)`, which throws
+  `PublisherError` unless the module's manifest lists `event.type` under that component's
+  `publishes`; otherwise it appends to that module's outbox, inside the caller's transaction.
+  Module and component names are looked up as own keys only (`Object.hasOwn`), so `constructor`
+  is an unknown name, not a crash.
+- **Dispatch.** `dispatchOnce()` visits the modules in name order and, for each, takes the rows due
+  when the pass starts (all modules are read before any handler runs, so an event a handler
+  publishes, into any module, waits for the next pass), in that module's append order. For each
+  row it runs the subscribed handlers in `handlerId` order, each in its own module's transaction.
+  Inside that transaction it checks the receipt: with one, the handler is skipped; otherwise it
+  runs and its receipt is recorded. A `DuplicateReceiptError` for this same `(eventId, handlerId)` means another
+  dispatcher got there first: the effects roll back and it counts as delivered, not as a failure.
+  One a handler raises for anything else is an ordinary failure. When every handler
+  has a receipt, the row is marked sent.
+- **Retries belong to the dispatcher.** A throwing handler's transaction is rolled back by the port.
+  The dispatcher computes the attempt number from the row's `attempts` and the next attempt time
+  from the injected clock: after the n-th failure, `now + 2^(n-1) × 100 ms` (100, 200, 400, 800).
+  At attempt `maxAttempts` (5) it calls `deadLetter` instead of `failed`. Only those two counts
+  are per `(event, handler)`; a retry reruns only handlers with no receipt.
+- **Ordering is per publishing aggregate.** A row that did not complete holds its aggregate
+  (publishing module plus `aggregateId`) for the rest of the pass, so no event overtakes an
+  earlier one from the same aggregate; other aggregates and modules carry on. A dead letter holds
+  the aggregate until an operator replays or skips it (P3).
+- A row with no handlers is marked sent at once.
+- **Adapters are tested against the port, not trusted.** In-memory adapters live in
+  `test/support/`, not in `src/`. The rules a store must keep (append order, what `due` skips,
+  attempts, dead letters, duplicate receipts, no nesting) are one contract suite in
+  `test/support/port-contracts.ts`, run against the memory adapters now and against SQLite in J06.
+
+**Known limits (J05).**
+
+- Any code can call `publisherFor('lending', 'patron')`; nothing checks that the caller is that
+  component, or that a handler publishes only through its own module (a publish into another
+  module's outbox escapes the handler's transaction). A static check on `publisherFor` call sites
+  is tracked in #19.
+- A row's next attempt is the latest one scheduled for any of its handlers that is not
+  dead-lettered, so backoff is per row; a handler that starts failing late may wait for another
+  handler's longer delay.
+- After a dead letter the handlers after it in `handlerId` order do not run for that row, and the
+  aggregate stays held: replay and skip are operator commands (P3).
+- An error from the stores' own bookkeeping (`failed`, `deadLetter`, `markSent`) ends the pass, as
+  a crash would; the next pass repeats from the receipts. If `deadLetter` throws, that handler
+  runs once more.
+- Two components that publish the same `aggregateId` string in one module share a hold, which
+  holds more than needed, never less.
 
 ## Concurrency: two different tests
 

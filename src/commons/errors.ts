@@ -1,0 +1,18 @@
+export class DuplicateReceiptError extends Error {
+  readonly eventId: string
+  readonly handlerId: string
+
+  constructor(eventId: string, handlerId: string) {
+    super(`receipt exists: ${eventId} ${handlerId}`)
+    this.name = 'DuplicateReceiptError'
+    this.eventId = eventId
+    this.handlerId = handlerId
+  }
+}
+
+export class NestedTransactionError extends Error {
+  constructor() {
+    super('transaction is already running')
+    this.name = 'NestedTransactionError'
+  }
+}

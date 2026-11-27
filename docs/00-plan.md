@@ -38,6 +38,8 @@ crashes and races, and runtime signals for what gates cannot catch.
 | P6 | Read models: daily sheet, patron profile HTTP API | Endpoint tests green |
 | P7 | PostgreSQL adapter: one schema and one role per module, two app instances in the race test (if the `pg` review is approved) | Same tests green on PostgreSQL |
 | P8 | Walkthrough script, "break the architecture" demo, provenance and review-effort table | Owner dry run |
+| P9 | Same diagrams, second language (D14): C#/.NET port of the pilot slice; a C# extractor feeding the same comparer; .NET SDK reviewed and pinned in the worker VM | "design vs code" reported for TypeScript and C# from one set of contracts; the .NET pilot tests green |
+| P10 | Same diagrams over the original Java (D14): a Java extractor run on `ddd-by-examples/library`, read only | "design vs code" for the original next to both ports |
 
 ## P2: the pilot slice
 
