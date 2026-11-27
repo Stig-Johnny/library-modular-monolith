@@ -517,6 +517,8 @@ test('S19: real path duplicate holds are compensated for the second patron', () 
   })
   if (!secondHold.ok) assert.fail('expected the second hold')
 
+  clock.advance(5_000)
+
   const dispatcher = createDispatcher({ bus, clock, maxAttempts: 5 })
   const cancellations = new Map<string, DomainEvent>()
   for (let pass = 0; pass < 20; pass += 1) {

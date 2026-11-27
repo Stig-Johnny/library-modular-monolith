@@ -69,15 +69,17 @@ test('S1: adding a book persists it', () => {
 
 test('S1: an invalid ISBN is rejected', () => {
   const { app, opened } = createApp()
-  const result = app.addBook({
-    isbn: '123',
-    title: 'Dune',
-    author: 'Frank Herbert',
-  })
-  const error = result.ok ? undefined : result.error
-  assert.ok(error instanceof ValidationError)
-  assert.equal(error.field, 'isbn')
-  assert.equal(opened.capability.sql`SELECT id FROM catalogue_book`.rows.length, 0)
+  for (const isbn of ['123', '12345678X9', '123456789Y', '123456789|']) {
+    const result = app.addBook({
+      isbn,
+      title: 'Dune',
+      author: 'Frank Herbert',
+    })
+    const error = result.ok ? undefined : result.error
+    assert.ok(error instanceof ValidationError)
+    assert.equal(error.field, 'isbn')
+    assert.equal(opened.capability.sql`SELECT id FROM catalogue_book`.rows.length, 0)
+  }
   opened.close()
 })
 

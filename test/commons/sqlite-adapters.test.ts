@@ -15,6 +15,8 @@ import {
 } from '../support/port-contracts.ts'
 import { createSqliteTestDatabase } from '../support/sqlite.ts'
 
+const openedDatabases: { close(): void }[] = []
+
 function makeEvent(eventId: string, aggregateId: string): DomainEvent {
   return {
     eventId,
@@ -35,18 +37,21 @@ function makeEntry(eventId: string, aggregateId: string): OutboxEntry {
   }
 }
 
-outboxContract(
-  'SQLite lending outbox',
-  () => openLending(':memory:').ports.outbox,
-)
+outboxContract('SQLite lending outbox', () => {
+  const opened = openLending(':memory:')
+  openedDatabases.push(opened)
+  return opened.ports.outbox
+})
 
-receiptContract(
-  'SQLite lending receipts',
-  () => openLending(':memory:').ports.receipts,
-)
+receiptContract('SQLite lending receipts', () => {
+  const opened = openLending(':memory:')
+  openedDatabases.push(opened)
+  return opened.ports.receipts
+})
 
 transactionContract('SQLite lending transaction', () => {
   const opened = openLending(':memory:')
+  openedDatabases.push(opened)
   return {
     transaction: opened.ports.transaction,
     outbox: opened.ports.outbox,
@@ -54,10 +59,11 @@ transactionContract('SQLite lending transaction', () => {
   }
 })
 
-outboxContract(
-  'SQLite catalogue outbox',
-  () => openCatalogue(':memory:').ports.outbox,
-)
+outboxContract('SQLite catalogue outbox', () => {
+  const opened = openCatalogue(':memory:')
+  openedDatabases.push(opened)
+  return opened.ports.outbox
+})
 
 test('createRefusingReceiptStore refuses has and record', () => {
   const receipts = createRefusingReceiptStore('catalogue')
@@ -115,4 +121,9 @@ test('a transaction refuses asynchronous work and rolls it back', () => {
     /transaction work must be synchronous/,
   )
   assert.equal(runtime.db.isTransaction, false)
+})
+
+test('the contract databases are closed when done', () => {
+  assert.ok(openedDatabases.length > 0)
+  for (const opened of openedDatabases) opened.close()
 })

@@ -60,11 +60,11 @@ test('S22/N4: a late expiry does not reopen a checked-out hold', () => {
   ])
 })
 
-test('S22/N4: a return after a return changes nothing', () => {
+test('S22/N4: an overdue registration after a return changes nothing', () => {
   const sheet = openSheet()
   sheet.publish('BookCheckedOut', { ...HOLD, patronId: ANN })
   sheet.publish('BookReturned', { ...HOLD, patronId: ANN })
-  sheet.publish('BookReturned', { ...HOLD, patronId: ANN })
+  sheet.publish('OverdueCheckoutRegistered', { ...HOLD, patronId: ANN })
 
   assert.deepEqual(sheet.lending.sheetCheckouts(), [
     { ...HOLD, patronId: ANN, status: 'Returned' },

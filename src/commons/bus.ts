@@ -216,10 +216,9 @@ export function createBus(options: BusOptions): Bus {
 
     ports(module) {
       requireSealed()
-      if (!Object.hasOwn(modules, module)) {
-        throw new Error(`unknown module: ${module}`)
-      }
-      const ports = modules[module]
+      const ports = Object.hasOwn(modules, module)
+        ? modules[module]
+        : undefined
       if (ports === undefined) {
         throw new Error(`unknown module: ${module}`)
       }

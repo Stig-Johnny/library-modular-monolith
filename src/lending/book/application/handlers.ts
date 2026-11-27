@@ -65,7 +65,7 @@ export function onBookPlacedOnHold(
   })
 }
 
-function applyHoldChange(
+function applyPatronChange(
   event: DomainEvent,
   ports: ApplicationPorts,
   change: (book: Book, patronId: PatronId) => Book,
@@ -78,26 +78,26 @@ export function onBookHoldCanceled(
   event: DomainEvent,
   ports: ApplicationPorts,
 ): void {
-  applyHoldChange(event, ports, releaseHold)
+  applyPatronChange(event, ports, releaseHold)
 }
 
 export function onBookHoldExpired(
   event: DomainEvent,
   ports: ApplicationPorts,
 ): void {
-  applyHoldChange(event, ports, releaseHold)
+  applyPatronChange(event, ports, releaseHold)
 }
 
 export function onBookCheckedOut(
   event: DomainEvent,
   ports: ApplicationPorts,
 ): void {
-  applyHoldChange(event, ports, checkOut)
+  applyPatronChange(event, ports, checkOut)
 }
 
 export function onBookReturned(
   event: DomainEvent,
   ports: ApplicationPorts,
 ): void {
-  applyHoldChange(event, ports, returnBook)
+  applyPatronChange(event, ports, returnBook)
 }

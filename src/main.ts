@@ -3,6 +3,7 @@ import {
   createDispatcher,
   type Clock,
   type IdGenerator,
+  type OutboxStore,
 } from './commons/index.ts'
 import {
   createCatalogue,
@@ -26,6 +27,32 @@ type LibraryDependencies = {
   lendingDatabase: string
   clock: Clock
   ids: IdGenerator
+}
+
+export function drainUntilSettled(
+  dispatcher: { dispatchOnce(): number },
+  outboxes: readonly OutboxStore[],
+  maximumPasses: number,
+): void {
+  // A delivery loop that never settles is a bug to report, not to wait out.
+  let passes = 0
+  while (dispatcher.dispatchOnce() > 0) {
+    passes += 1
+    if (passes >= maximumPasses) {
+      throw new Error(`drain did not settle after ${maximumPasses} passes`)
+    }
+  }
+  // due() skips every row of an aggregate once one of its rows is dead-lettered, so a
+  // dead-lettered row is held, not reported here, until P3's dead-letter metrics.
+  const undelivered = outboxes.flatMap((outbox) =>
+    outbox.due(Number.MAX_SAFE_INTEGER),
+  )
+  if (undelivered.length > 0) {
+    const events = undelivered
+      .map((row) => `${row.event.type} ${row.event.eventId}`)
+      .join(', ')
+    throw new Error(`drain left undelivered events: ${events}`)
+  }
 }
 
 export function createLibrary(dependencies: LibraryDependencies): Library {
@@ -57,26 +84,11 @@ export function createLibrary(dependencies: LibraryDependencies): Library {
     catalogue,
     lending,
     drain() {
-      // A delivery loop that never settles is a bug to report, not to wait out.
-      let passes = 0
-      while (dispatcher.dispatchOnce() > 0) {
-        passes += 1
-        if (passes >= MAXIMUM_DRAIN_PASSES) {
-          throw new Error(
-            `drain did not settle after ${MAXIMUM_DRAIN_PASSES} passes`,
-          )
-        }
-      }
-      const undelivered = [
-        ...catalogueModule.ports.outbox.due(Number.MAX_SAFE_INTEGER),
-        ...lendingModule.ports.outbox.due(Number.MAX_SAFE_INTEGER),
-      ]
-      if (undelivered.length > 0) {
-        const events = undelivered
-          .map((row) => `${row.event.type} ${row.event.eventId}`)
-          .join(', ')
-        throw new Error(`drain left undelivered events: ${events}`)
-      }
+      drainUntilSettled(
+        dispatcher,
+        [catalogueModule.ports.outbox, lendingModule.ports.outbox],
+        MAXIMUM_DRAIN_PASSES,
+      )
     },
     close() {
       lendingModule.close()
