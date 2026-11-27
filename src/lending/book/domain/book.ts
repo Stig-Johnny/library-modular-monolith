@@ -57,9 +57,7 @@ export function placeOnHold(
 ): Book {
   if (book.state !== 'Available') return book
   return {
-    bookId: book.bookId,
-    bookType: book.bookType,
-    libraryBranchId: book.libraryBranchId,
+    ...book,
     state: 'OnHold',
     byPatron: patronId,
     till,
@@ -86,8 +84,10 @@ export function checkOut(book: Book, patronId: PatronId): Book {
   }
 }
 
-export function returnBook(book: Book): Book {
+// S17/F2: only the patron holding the copy may return it.
+export function returnBook(book: Book, patronId: PatronId): Book {
   if (book.state !== 'CheckedOut') return book
+  if (book.byPatron !== patronId) return book
   return availableAtNextVersion(book)
 }
 

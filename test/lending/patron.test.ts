@@ -359,7 +359,42 @@ test('F11: a researcher reaching five holds gets no maximum warning', () => {
   opened.close()
 })
 
-test('policies run in order and the first rejection wins', () => {
+test('S-3/F1: a second hold on the same copy by the same patron is rejected and published', () => {
+  const { opened, lending } = createApp()
+  addBook(opened)
+  const patron = lending.createPatron({ patronType: 'Regular' })
+
+  const first = lending.placeOnHold({
+    patronId: patron.patronId,
+    bookId: bookId('book-1'),
+    holdDays: 7,
+  })
+  if (!first.ok) assert.fail('expected the first hold')
+
+  const second = lending.placeOnHold({
+    patronId: patron.patronId,
+    bookId: bookId('book-1'),
+    holdDays: 7,
+  })
+  if (second.ok) assert.fail('expected the second hold to be rejected')
+  assert.deepEqual(second.error, {
+    reason: 'patron already holds this book',
+  })
+
+  const failed = eventsOfType(opened, 'BookHoldFailed')
+  assert.equal(failed.length, 1)
+  assert.deepEqual(failed[0]?.payload, {
+    patronId: patron.patronId,
+    bookId: 'book-1',
+    libraryBranchId: 'branch-1',
+    reason: 'patron already holds this book',
+  })
+  assert.equal(eventsOfType(opened, 'BookPlacedOnHold').length, 1)
+  assert.equal(createPatrons(opened.patron).find(patron.patronId)?.holds.length, 1)
+  opened.close()
+})
+
+test('S4-S12: policies run in order and the first rejection wins', () => {
   const { opened, lending } = createApp()
   const regular = lending.createPatron({ patronType: 'Regular' })
   holdBooks(lending, opened, regular.patronId, [
@@ -412,7 +447,7 @@ test('policies run in order and the first rejection wins', () => {
   opened.close()
 })
 
-test('holdDays must be a whole number of at least one', () => {
+test('S11: holdDays must be a whole number of at least one', () => {
   const { opened, lending } = createApp()
   for (const holdDays of [0, -1, 1.5]) {
     const result = lending.placeOnHold({
@@ -427,7 +462,7 @@ test('holdDays must be a whole number of at least one', () => {
   opened.close()
 })
 
-test('an unknown patron is rejected without an event', () => {
+test('F1: an unknown patron is rejected without an event', () => {
   const { opened, lending } = createApp()
   const result = lending.placeOnHold({
     patronId: patronId('missing'),
@@ -440,7 +475,7 @@ test('an unknown patron is rejected without an event', () => {
   opened.close()
 })
 
-test('a missing available book publishes BookHoldFailed', () => {
+test('F1: a missing available book publishes BookHoldFailed', () => {
   const { opened, lending } = createApp()
   const patron = lending.createPatron({ patronType: 'Regular' })
 
@@ -501,6 +536,7 @@ test('S19: real path duplicate holds are compensated for the second patron', () 
     libraryBranchId: 'branch-1',
     reason: 'duplicate',
   })
+  assert.equal(cancellation.occurredAt, clock.now())
 
   const book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)

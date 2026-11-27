@@ -13,6 +13,7 @@ import {
   onBookPlacedOnHold,
   onBookReturned,
 } from './application/handlers.ts'
+import type { ApplicationPorts } from './application/ports.ts'
 import { createBooks } from './infrastructure/books.ts'
 
 export { createBookQueries } from './infrastructure/books.ts'
@@ -25,44 +26,33 @@ export type BookHandlerDependencies = {
   ids: IdGenerator
 }
 
+type Handler = (event: DomainEvent, ports: ApplicationPorts) => void
+type HandlerEntry = readonly [string, string, Handler]
+
+const HANDLERS: readonly HandlerEntry[] = [
+  ['book.on-instance-added', 'BookInstanceAddedToCatalogue', onBookInstanceAdded],
+  ['book.on-placed-on-hold', 'BookPlacedOnHold', onBookPlacedOnHold],
+  ['book.on-hold-canceled', 'BookHoldCanceled', onBookHoldCanceled],
+  ['book.on-checked-out', 'BookCheckedOut', onBookCheckedOut],
+  ['book.on-returned', 'BookReturned', onBookReturned],
+  ['book.on-hold-expired', 'BookHoldExpired', onBookHoldExpired],
+]
+
 export function registerBookHandlers(
   dependencies: BookHandlerDependencies,
 ): void {
   const { capability, bus, clock, ids } = dependencies
-  const ports = {
+  const ports: ApplicationPorts = {
     books: createBooks(capability),
     publish: bus.publisherFor('lending', 'book'),
     clock,
     ids,
   }
 
-  const register = (
-    handlerId: string,
-    type: string,
-    handler: (event: DomainEvent) => void,
-  ): void => {
+  for (const [handlerId, type, handler] of HANDLERS) {
     bus.subscribe(
       { handlerId, module: 'lending', component: 'book', type },
-      handler,
+      (event) => handler(event, ports),
     )
   }
-
-  register('book.on-instance-added', 'BookInstanceAddedToCatalogue', (event) =>
-    onBookInstanceAdded(event, ports),
-  )
-  register('book.on-placed-on-hold', 'BookPlacedOnHold', (event) =>
-    onBookPlacedOnHold(event, ports),
-  )
-  register('book.on-hold-canceled', 'BookHoldCanceled', (event) =>
-    onBookHoldCanceled(event, ports),
-  )
-  register('book.on-checked-out', 'BookCheckedOut', (event) =>
-    onBookCheckedOut(event, ports),
-  )
-  register('book.on-returned', 'BookReturned', (event) =>
-    onBookReturned(event, ports),
-  )
-  register('book.on-hold-expired', 'BookHoldExpired', (event) =>
-    onBookHoldExpired(event, ports),
-  )
 }

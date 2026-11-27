@@ -4,14 +4,18 @@ import {
   type Clock,
   type IdGenerator,
 } from './commons/index.ts'
-import { createCatalogue, openCatalogue } from './catalogue/index.ts'
+import {
+  createCatalogue,
+  openCatalogue,
+  type Catalogue,
+} from './catalogue/index.ts'
 import { createLending, openLending } from './lending/index.ts'
 
 const MAXIMUM_DELIVERY_ATTEMPTS = 5
 const MAXIMUM_DRAIN_PASSES = 100
 
 export type Library = {
-  catalogue: ReturnType<typeof createCatalogue>
+  catalogue: Catalogue
   lending: ReturnType<typeof createLending>
   drain(): void
   close(): void
@@ -57,11 +61,21 @@ export function createLibrary(dependencies: LibraryDependencies): Library {
       let passes = 0
       while (dispatcher.dispatchOnce() > 0) {
         passes += 1
-        if (passes > MAXIMUM_DRAIN_PASSES) {
+        if (passes >= MAXIMUM_DRAIN_PASSES) {
           throw new Error(
             `drain did not settle after ${MAXIMUM_DRAIN_PASSES} passes`,
           )
         }
+      }
+      const undelivered = [
+        ...catalogueModule.ports.outbox.due(Number.MAX_SAFE_INTEGER),
+        ...lendingModule.ports.outbox.due(Number.MAX_SAFE_INTEGER),
+      ]
+      if (undelivered.length > 0) {
+        const events = undelivered
+          .map((row) => `${row.event.type} ${row.event.eventId}`)
+          .join(', ')
+        throw new Error(`drain left undelivered events: ${events}`)
       }
     },
     close() {

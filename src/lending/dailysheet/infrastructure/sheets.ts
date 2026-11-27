@@ -84,7 +84,7 @@ export function createSheet(db: OwnerSql): Sheet {
       db.sql`
         UPDATE dailysheet_holds
         SET status = ${status}
-        WHERE book_id = ${bookId} AND patron_id = ${patronId}
+        WHERE book_id = ${bookId} AND patron_id = ${patronId} AND status = 'Active'
       `
     },
 
@@ -99,11 +99,19 @@ export function createSheet(db: OwnerSql): Sheet {
     },
 
     changeCheckoutStatus(bookId, patronId, status) {
-      db.sql`
-        UPDATE dailysheet_checkouts
-        SET status = ${status}
-        WHERE book_id = ${bookId} AND patron_id = ${patronId}
-      `
+      if (status === 'Overdue') {
+        db.sql`
+          UPDATE dailysheet_checkouts
+          SET status = ${status}
+          WHERE book_id = ${bookId} AND patron_id = ${patronId} AND status = 'CheckedOut'
+        `
+      } else {
+        db.sql`
+          UPDATE dailysheet_checkouts
+          SET status = ${status}
+          WHERE book_id = ${bookId} AND patron_id = ${patronId} AND status IN ('CheckedOut', 'Overdue')
+        `
+      }
     },
   }
 }

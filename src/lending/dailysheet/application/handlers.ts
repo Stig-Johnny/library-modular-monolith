@@ -3,7 +3,7 @@ import {
   parseBookAndPatron,
   parseBookPatronAndBranch,
   parseBookPlacedOnHold,
-} from './events.ts'
+} from '../../patron/index.ts'
 import type { ApplicationPorts } from './ports.ts'
 
 type HoldStatusChange = 'Canceled' | 'Expired'

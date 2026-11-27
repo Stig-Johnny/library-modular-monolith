@@ -14,16 +14,6 @@
       "src/catalogue/database.ts",
       "src/lending/database.ts"
     ],
-    "fingerprint": "dee4fdfe",
-    "owner": "Claude (lead)",
-    "rationale": "Forced by G4: each module's SQL (outbox statements) and its transaction literals (BEGIN IMMEDIATE, COMMIT, ROLLBACK) must be string literals in its own factory, and commons may hold no SQL. Re-review with P7 (PostgreSQL).",
-    "expires": "2027-05-27"
-  },
-  {
-    "files": [
-      "src/catalogue/database.ts",
-      "src/lending/database.ts"
-    ],
     "fingerprint": "6eafbfe4",
     "owner": "Claude (lead)",
     "rationale": "Forced by G4: each module's SQL (outbox statements) and its transaction literals (BEGIN IMMEDIATE, COMMIT, ROLLBACK) must be string literals in its own factory, and commons may hold no SQL. Re-review with P7 (PostgreSQL).",

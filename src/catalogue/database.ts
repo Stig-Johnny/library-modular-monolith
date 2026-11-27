@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 
 import {
+  ALL_TABLES,
   createControlledTransaction,
   createOwnerSql,
   createRefusingReceiptStore,
@@ -22,21 +23,6 @@ const OWN_TABLES = [
   'catalogue_book',
   'catalogue_book_instance',
   'catalogue_outbox',
-] as const
-
-export const ALL_TABLES = [
-  'catalogue_book',
-  'catalogue_book_instance',
-  'catalogue_outbox',
-  'patrons',
-  'patron_holds',
-  'patron_overdue_checkouts',
-  'books',
-  'dailysheet_holds',
-  'dailysheet_checkouts',
-  'lending_outbox',
-  'lending_receipts',
-  'lending_dead_letters',
 ] as const
 
 export function openCatalogueDatabase(

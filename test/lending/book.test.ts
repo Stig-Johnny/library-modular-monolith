@@ -250,6 +250,18 @@ test('S17/F2: BookCheckedOut and BookReturned follow only the holding patron', (
   deliverBook(
     bus,
     'BookReturned',
+    { bookId: 'book-1', patronId: 'patron-B' },
+    'return-B',
+  )
+  book = createBooks(opened.book).find(bookId('book-1'))
+  assert.ok(book)
+  assert.ok(book.state === 'CheckedOut')
+  assert.equal(book.version, 2)
+  assert.equal(book.byPatron, 'patron-A')
+
+  deliverBook(
+    bus,
+    'BookReturned',
     { bookId: 'book-1', patronId: 'patron-A' },
     'return-A',
   )
@@ -359,7 +371,7 @@ test('S20/F10: saving from a stale version throws AggregateRootIsStale and keeps
   opened.close()
 })
 
-test('events about an unknown book id are ignored', () => {
+test('Q5: events about an unknown book id are ignored', () => {
   const { opened, bus } = createApp()
   deliverBook(
     bus,
@@ -397,7 +409,7 @@ test('events about an unknown book id are ignored', () => {
   opened.close()
 })
 
-test('a BookPlacedOnHold without a till is malformed, not an open-ended hold', () => {
+test('Q3: a BookPlacedOnHold without a till is malformed, not an open-ended hold', () => {
   const { opened, bus } = createApp()
   addBook(bus)
 
@@ -406,7 +418,11 @@ test('a BookPlacedOnHold without a till is malformed, not an open-ended hold', (
       deliverBook(
         bus,
         'BookPlacedOnHold',
-        { bookId: 'book-1', patronId: 'patron-A' },
+        {
+          bookId: 'book-1',
+          patronId: 'patron-A',
+          libraryBranchId: 'branch-1',
+        },
         'malformed-hold',
       ),
     (error: unknown) =>
@@ -423,7 +439,7 @@ test('a BookPlacedOnHold without a till is malformed, not an open-ended hold', (
   opened.close()
 })
 
-test('libraryBranchIdOf and bookIdOf trim and reject whitespace-only input', () => {
+test('Q7: libraryBranchIdOf and bookIdOf trim and reject whitespace-only input', () => {
   const branch = libraryBranchIdOf(' branch-1 ')
   assert.ok(branch.ok)
   assert.equal(branch.value, 'branch-1')

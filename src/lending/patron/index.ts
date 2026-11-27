@@ -5,7 +5,10 @@ import type {
   OwnerSql,
   Result,
 } from '../../commons/index.ts'
-import { createPatron as createPatronUseCase } from './application/create-patron.ts'
+import {
+  createPatron as createPatronUseCase,
+  type CreatePatronInput,
+} from './application/create-patron.ts'
 import {
   placeOnHold as placeOnHoldUseCase,
   type PlaceOnHoldInput,
@@ -20,12 +23,16 @@ import { createPatrons } from './infrastructure/patrons.ts'
 import type {
   BookPlacedOnHold,
   PatronCreated,
-  PatronType,
 } from './domain/index.ts'
 
 export { patronIdOf } from './domain/index.ts'
 export { createPatronQueries } from './infrastructure/patrons.ts'
 export type { PatronQueries } from './infrastructure/patrons.ts'
+export {
+  parseBookAndPatron,
+  parseBookPatronAndBranch,
+  parseBookPlacedOnHold,
+} from './application/events.ts'
 export type {
   PatronCreated,
   PatronId,
@@ -49,7 +56,7 @@ type PatronDependencies = {
 }
 
 export type PatronApplication = {
-  createPatron(input: { patronType: PatronType }): PatronCreated
+  createPatron(input: CreatePatronInput): PatronCreated
   placeOnHold(
     input: PlaceOnHoldInput,
   ): Result<BookPlacedOnHold, PlaceOnHoldRejection>

@@ -1,6 +1,10 @@
 import type { BookId } from '../../../catalogue/index.ts'
 import { newEvent, type DomainEvent } from '../../../commons/index.ts'
-import type { PatronId } from '../../patron/index.ts'
+import {
+  parseBookAndPatron,
+  parseBookPlacedOnHold,
+  type PatronId,
+} from '../../patron/index.ts'
 import {
   checkOut,
   isOnHoldByAnotherPatron,
@@ -10,12 +14,7 @@ import {
   returnBook,
   type Book,
 } from '../domain/index.ts'
-import {
-  parseBookAndPatron,
-  parseBookInstanceAdded,
-  parseBookPlacedOnHold,
-  parseBookReturned,
-} from './events.ts'
+import { parseBookInstanceAdded } from './events.ts'
 import type { ApplicationPorts } from './ports.ts'
 
 function applyToBook(
@@ -75,25 +74,18 @@ function applyHoldChange(
   applyToBook(ports, bookId, (book) => change(book, patronId))
 }
 
-function releaseBookOnHold(
+export function onBookHoldCanceled(
   event: DomainEvent,
   ports: ApplicationPorts,
 ): void {
   applyHoldChange(event, ports, releaseHold)
 }
 
-export function onBookHoldCanceled(
-  event: DomainEvent,
-  ports: ApplicationPorts,
-): void {
-  releaseBookOnHold(event, ports)
-}
-
 export function onBookHoldExpired(
   event: DomainEvent,
   ports: ApplicationPorts,
 ): void {
-  releaseBookOnHold(event, ports)
+  applyHoldChange(event, ports, releaseHold)
 }
 
 export function onBookCheckedOut(
@@ -107,6 +99,5 @@ export function onBookReturned(
   event: DomainEvent,
   ports: ApplicationPorts,
 ): void {
-  const { bookId } = parseBookReturned(event)
-  applyToBook(ports, bookId, returnBook)
+  applyHoldChange(event, ports, returnBook)
 }

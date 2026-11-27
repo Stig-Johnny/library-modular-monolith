@@ -128,6 +128,10 @@ export function placeOnHold(
   book: BookForHold,
   till: number | null,
 ): Result<HoldPlacement, HoldRejection> {
+  // S-3: a patron cannot hold the same copy twice.
+  if (patron.holds.some((hold) => hold.bookId === book.bookId)) {
+    return err({ reason: 'patron already holds this book' })
+  }
   const rejections = [
     restrictedBookPolicy(patron, book),
     overdueCheckoutsPolicy(patron, book),
