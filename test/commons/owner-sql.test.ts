@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import {
+  createOwnerSql,
+  SqlCapabilityError,
+  type SqlResult,
+  type Statement,
+} from '../../src/commons/index.ts'
+import { createSqliteTestDatabase } from '../support/sqlite.ts'
+
+const OWN_TABLES = ['owner_books']
+const ALL_TABLES = ['owner_books', 'other_table']
+
+function makeCapability(): {
+  sql(strings: TemplateStringsArray, ...values: Array<string | number | bigint | null>): SqlResult
+} {
+  const runtime = createSqliteTestDatabase()
+  runtime.db.exec(
+    'CREATE TABLE owner_books (id TEXT PRIMARY KEY, title TEXT NOT NULL)',
+  )
+  return createOwnerSql({
+    owner: 'book',
+    ownTables: OWN_TABLES,
+    allTables: ALL_TABLES,
+    prepareChecked: (checkedSql: string): Statement =>
+      runtime.db.prepare(checkedSql) as unknown as Statement,
+  })
+}
+
+function rejects(run: () => unknown, pattern: RegExp): void {
+  assert.throws(run, (error: unknown) => {
+    return error instanceof SqlCapabilityError && pattern.test(error.message)
+  })
+}
+
+test('owner INSERT and SELECT run and return changes and rows', () => {
+  const capability = makeCapability()
+
+  const inserted = capability.sql`INSERT INTO owner_books (id, title) VALUES (${'book-1'}, ${'Dune'})`
+  assert.deepEqual(inserted.rows, [])
+  assert.equal(inserted.changes, 1)
+
+  const selected = capability.sql`SELECT id, title FROM owner_books WHERE id = ${'book-1'}`
+  assert.equal(selected.changes, 0)
+  assert.equal(selected.rows.length, 1)
+  assert.equal(selected.rows[0].id, 'book-1')
+  assert.equal(selected.rows[0].title, 'Dune')
+})
+
+test('values are bound, not spliced into the statement text', () => {
+  const capability = makeCapability()
+  const value = "x' OR 1=1 --"
+
+  capability.sql`INSERT INTO owner_books (id, title) VALUES (${'book-2'}, ${value})`
+  const selected = capability.sql`SELECT title FROM owner_books WHERE id = ${'book-2'}`
+  assert.equal(selected.rows[0].title, value)
+
+  const counted = capability.sql`SELECT COUNT(*) AS total FROM owner_books`
+  assert.equal(Number(counted.rows[0].total), 1)
+})
+
+test('a WITH statement is allowed and its name does not need to be a table', () => {
+  const capability = makeCapability()
+  capability.sql`INSERT INTO owner_books (id, title) VALUES (${'book-3'}, ${'Emma'})`
+
+  const selected = capability.sql`WITH recent AS (SELECT id, title FROM owner_books) SELECT id FROM recent`
+
+  assert.equal(selected.rows.length, 1)
+  assert.equal(selected.rows[0].id, 'book-3')
+})
+
+test('the capability refuses ATTACH', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`ATTACH DATABASE ${'file.db'} AS other`, /ATTACH/)
+})
+
+test('the capability refuses DETACH', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`DETACH DATABASE ${'other'}`, /DETACH/)
+})
+
+test('the capability refuses PRAGMA', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`PRAGMA table_info(owner_books)`, /PRAGMA/)
+})
+
+test('the capability refuses load_extension', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT load_extension(${'x'})`, /load_extension/)
+})
+
+test('the capability refuses two statements', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT 1; SELECT 2`, /semicolon/)
+})
+
+test('the capability refuses a trailing semicolon', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT 1;`, /semicolon/)
+})
+
+test('the capability refuses a quoted identifier', () => {
+  const capability = makeCapability()
+  rejects(
+    () => capability.sql`SELECT "id" FROM owner_books`,
+    /quoted identifier/,
+  )
+})
+
+test('the capability refuses a comment', () => {
+  const capability = makeCapability()
+  rejects(
+    () => capability.sql`SELECT id FROM owner_books -- trailing`,
+    /comment/,
+  )
+})
+
+test('the capability refuses a backslash', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT 'a\\b'`, /backslash/)
+})
+
+test("the capability refuses another owner's table", () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT * FROM other_table`, /table not owned by book: other_table/)
+})
+
+test('the capability refuses a sqlite_ table', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT * FROM sqlite_master`, /table not owned by book: sqlite_master/)
+})
+
+test('the capability refuses a WITH name that shadows a table', () => {
+  const capability = makeCapability()
+  rejects(
+    () => capability.sql`WITH owner_books AS (SELECT 1 AS id) SELECT id FROM owner_books`,
+    /WITH name shadows a table: owner_books/,
+  )
+})
+
+test('the capability refuses a statement that does not start with an allowed word', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`DROP TABLE owner_books`, /must start with SELECT/)
+})
