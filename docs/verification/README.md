@@ -1,14 +1,14 @@
 ---
 title: Verification
-status: reviewed 2026-11-26 — G1 and G2 built; G3–G7 designed
+status: reviewed 2026-11-26 — G1, G2 and the static parts of G3 and G4 built; the rest designed
 ---
 
 # Verification
 
 `node tools/verify/all.ts` runs the gates; G7 is the type check and test run. Both run in the
 worker VM and, once G7 lands, in CI. **Built so far:** the contract parser, G1 and G2 (each broken
-fixture fails with its expected message; `node --test` checks that). G3–G7 are designed below and
-not built. A gate counts as working only once its broken fixture fails for the right reason.
+fixture fails with its expected message; `node --test` checks that), and the static parts of G3
+and G4. Their start-up halves, G5, G6 and G7 are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
 
 ## Gates
 
@@ -53,8 +53,10 @@ A file's place in `src/` decides its module, component and layer. The gates read
 | `src/catalogue/index.ts` | `catalogue` | `catalogue` | — (public face) |
 | `src/catalogue/<layer>/**` | `catalogue` | `catalogue` | `<layer>` |
 | `src/catalogue/database.ts` | `catalogue` | — | — (database factory) |
+| `src/catalogue/module.ts` | `catalogue` | — | — (event manifest) |
 | `src/lending/index.ts` | `lending` | `root` | — |
 | `src/lending/database.ts` | `lending` | — | — (database factory) |
+| `src/lending/module.ts` | `lending` | — | — (event manifest) |
 | `src/lending/<component>/index.ts` | `lending` | `<component>` | — (public face) |
 | `src/lending/<component>/<layer>/**` | `lending` | `<component>` | `<layer>` |
 
@@ -114,6 +116,56 @@ faces) no built-in at all. `database.ts` may not re-export from `node:sqlite`
 (`export … from 'node:sqlite'`); handing out a value it imported is G4's to catch. A layer
 may not import its own component's `index.ts`: the face is for other components, and going
 through it would hide a layer violation.
+
+## Code shapes G3 and G4 read
+
+**Event manifest (G3).** Each module has a `module.ts` that holds one literal and nothing else
+(no imports, no other statements):
+
+```ts
+export const manifest = {
+  publishes: { patron: ['BookPlacedOnHold', 'BookHoldCanceled'], book: ['BookDuplicateHoldFound'] },
+  handles: { book: ['BookPlacedOnHold', 'BookHoldCanceled'], patron: ['BookDuplicateHoldFound'] },
+} as const
+```
+
+Keys of `publishes` and `handles` are components of that module (`catalogue` for catalogue); values
+are arrays of event names as string literals. G3 reads it with the scanner's tokens and does not
+run it; any other shape fails, as do a template literal anywhere in the file and a component listed
+twice in one section (JavaScript would keep only the last). Once a module's `index.ts` exists, its
+`module.ts` must exist too. Neither `module.ts` nor `database.ts` may be re-exported. G3 fails when the manifests and the `events` contract differ in
+either direction: a publish or handle edge in one and not the other, a component that is not in the
+module, or an event listed twice. `module.ts` is imported only by its module's face and by
+`main.ts`; G2 allows it no built-in. At start-up the bus compares the handlers actually registered,
+and the publisher each `publish` names, with the same manifests (J05).
+
+**SQL (G4).** An owner runs SQL only through the capability its module's factory hands it, as a
+tagged template whose tag is a member named `sql`: `` db.sql`SELECT version FROM books WHERE id = ${id}` ``.
+`${ … }` stands for a bound value, never a name. The tag is written exactly so: no type arguments
+(`db.sql<Row>`), no alias (`const q = db.sql`), no brackets (`db['sql']`); any `.sql` not followed
+directly by a backtick, and any `'sql'` string, fails. G4 reads every such template in `src/` (the
+scanner keeps the raw text of templates tagged `.sql`) and:
+
+- finds the tables after `FROM` (a comma list too), `JOIN`, `INTO`, `UPDATE`, `TABLE` and the `ON`
+  of `CREATE INDEX`; each must be a table the file's owner has in `data`, or a name its own `WITH`
+  defines. A `WITH` name may not equal a table in `data`. As a backstop for positions the extractor
+  does not read, every word or `'…'` string in the SQL that equals a table in `data`, or starts with
+  `sqlite_`, must also be the owner's. The owner is the file's component, or its module for the factory; `main.ts`, `commons`,
+  `lending/index.ts` and `module.ts` own no table and may hold no `sql` template;
+- fails on `ATTACH`, `DETACH`, `PRAGMA`, `load_extension`, a backslash (template text is raw; an
+  escape would change the SQL at runtime), a `${ … }` where a table name goes, a quoted identifier,
+  an SQL comment, a statement that does not start with `SELECT`, `INSERT`, `UPDATE`, `DELETE`,
+  `WITH`, `CREATE TABLE` or `CREATE [UNIQUE] INDEX`, and more than one statement in a template
+  ("SQL G4 cannot analyse");
+- fails on `.exec` and `.prepare` (also `.exec?.(` and `['exec']`) anywhere except the module's
+  `database.ts` (a value import of `node:sqlite` outside it is already G2's). Inside the factory,
+  their argument must be a string literal, and G4 analyses it like a template, owned by the module.
+
+The static rules are a detector. Aliases the scanner cannot follow (`const { sql: q } = db`) are
+caught at runtime: each capability belongs to one owner and checks every statement itself (J05).
+
+The factory's own SQL (creating tables, the outbox, receipts and dead letters) is in `database.ts`
+and is owned by the module. The same rules run again at runtime inside the capability (J05).
 
 ## G5: how a flow is compared
 

@@ -6,7 +6,7 @@ import { ImportError, buildImportGraph, type ImportGraph } from './imports.ts'
 import { relativeName } from './layout.ts'
 
 export type Violation = {
-  gate: 'G1' | 'G2'
+  gate: 'G1' | 'G2' | 'G3' | 'G4'
   file: string
   line: number
   message: string

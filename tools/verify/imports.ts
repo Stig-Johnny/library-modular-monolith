@@ -22,7 +22,13 @@ export type ImportRef = {
 
 export type Hazard = { name: string; line: number }
 
-type Token =
+export type SqlTemplate = { line: number; text: string }
+
+export type SqlMisuse = { line: number; otherTag?: boolean }
+
+export type Call = { line: number; name: 'exec' | 'prepare'; arg: string | null }
+
+export type Token =
   | { type: 'identifier'; value: string; line: number }
   | { type: 'string'; value: string; line: number }
   | { type: 'punctuation'; value: string; line: number }
@@ -50,14 +56,21 @@ const NOT_AFTER_DOT = new Set(['process', 'globalThis', 'global', 'eval', 'Funct
 // Hazards that matter wherever they appear, including after a dot.
 const ANYWHERE = new Set(['getBuiltinModule', 'createRequire', 'dlopen'])
 
-function tokenize(
+export function tokenize(
   source: string,
   file: string,
-): { tokens: Token[]; regexLines: number[] } {
+): {
+  tokens: Token[]
+  regexLines: number[]
+  sqlTemplates: SqlTemplate[]
+  sqlMisuses: SqlMisuse[]
+} {
   let index = 0
   let line = 1
   const tokens: Token[] = []
   const regexLines: number[] = []
+  const sqlTemplates: SqlTemplate[] = []
+  const sqlMisuses: SqlMisuse[] = []
 
   const disallowed = DISALLOWED_CHARACTER.exec(source)
   if (disallowed !== null) {
@@ -233,6 +246,11 @@ function tokenize(
       index += 1
     }
     tokens.push({ type: 'identifier', value, line: startLine })
+    // G4: the only accepted sql tag is `.sql` directly followed by a backtick. Record every other
+    // property named sql (a type argument, an alias, a bracket string, or a call).
+    if (value === 'sql' && isPunctuation(tokens[tokens.length - 2], '.') && source[index] !== '`') {
+      sqlMisuses.push({ line: startLine })
+    }
   }
 
   /** Tokenize the code inside `${ ... }` of a template literal. */
@@ -330,36 +348,71 @@ function tokenize(
     fail(startLine)
   }
 
+  /** True when the tokens just before a backtick are the tag `sql` (bare or `.sql`). */
+  function isSqlTag(): boolean {
+    const last = tokens[tokens.length - 1]
+    return last !== undefined && last.type === 'identifier' && last.value === 'sql'
+  }
+
+  /** Re-review addition: is the template about to start tagged (by a name, a call or an index)? */
+  function isTagged(): boolean {
+    const last = tokens[tokens.length - 1]
+    if (last === undefined) return false
+    if (last.type === 'identifier') return !REGEX_AFTER_KEYWORD.has(last.value)
+    // ">" closes type arguments (db.all<Row>`...`), but not the ">" of an arrow "=>", which
+    // returns a plain template. "x > `s`" is rare and fails closed.
+    if (last.type !== 'punctuation') return false
+    if (last.value === '>') return !isPunctuation(tokens[tokens.length - 2], '=')
+    return last.value === ')' || last.value === ']'
+  }
+
   function skipTemplate(startLine: number): void {
+    const taggedSql = isSqlTag()
+    // Re-review addition: a template tagged by anything but sql (db.all`...`, sql.all`...`,
+    // db[`sql`]`...`) would run unchecked SQL, so every other tag is recorded as a misuse.
+    // One misuse per line: db.sql<Row>`...` is already recorded as a misused sql tag.
+    const alreadyRecorded = sqlMisuses.some((misuse) => misuse.line === startLine)
+    if (!taggedSql && isTagged() && !alreadyRecorded) sqlMisuses.push({ line: startLine, otherTag: true })
+    const text: string[] = []
     index += 1
     while (index < source.length) {
       const c = source[index]
       if (c === '\\') {
+        text.push(c)
         index += 1
         if (index >= source.length) fail(startLine)
         if (source[index] === '\n') {
           line += 1
+          text.push(source[index])
           index += 1
           continue
         }
         if (source[index] === '\r') {
+          text.push(source[index])
           index += 1
-          if (source[index] === '\n') index += 1
+          if (source[index] === '\n') {
+            text.push(source[index])
+            index += 1
+          }
           line += 1
           continue
         }
+        text.push(source[index])
         index += 1
         continue
       }
       if (c === '`') {
         index += 1
+        if (taggedSql) sqlTemplates.push({ line: startLine, text: text.join('') })
         return
       }
       if (c === '$' && source[index + 1] === '{') {
+        text.push('?')
         index += 2
         scanTemplateExpression(startLine)
         continue
       }
+      text.push(c)
       bump()
     }
     fail(startLine)
@@ -409,7 +462,16 @@ function tokenize(
     index += 1
   }
 
-  return { tokens, regexLines }
+  // G4: a bracket string is the same property as a dot access, so 'sql', 'exec' and 'prepare'
+  // string tokens are recorded wherever they appear.
+  for (const token of tokens) {
+    if (token.type === 'string' && token.value === 'sql') {
+      sqlMisuses.push({ line: token.line })
+    }
+  }
+  sqlMisuses.sort((left, right) => left.line - right.line)
+
+  return { tokens, regexLines, sqlTemplates, sqlMisuses }
 }
 
 function isPunctuation(token: Token | undefined, value: string): boolean {
@@ -679,15 +741,49 @@ function findHazards(tokens: Token[], regexLines: number[]): Hazard[] {
   return hazards
 }
 
-/** Scan one source file for imports, re-exports and dynamic-loading hazards. */
+function findCalls(tokens: Token[]): Call[] {
+  const calls: Call[] = []
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]
+    // A bracket string reaches the same member as a dot access, so 'exec' and 'prepare' count.
+    if (token.type === 'string') {
+      if (token.value === 'exec' || token.value === 'prepare') {
+        calls.push({ line: token.line, name: token.value, arg: null })
+      }
+      continue
+    }
+    if (!isPunctuation(token, '.')) continue
+    const name = tokens[index + 1]
+    if (name === undefined || name.type !== 'identifier') continue
+    if (name.value !== 'exec' && name.value !== 'prepare') continue
+    // Record the access whatever follows (`.exec?.()`, `.exec.call()`), and the string argument
+    // only for the direct `.exec('...')` / `.prepare('...')` form.
+    // Re-review fix: only a single string literal counts ("'SELECT ' + table" is not one).
+    const arg = isPunctuation(tokens[index + 2], '(') && isString(tokens[index + 3]) &&
+      isPunctuation(tokens[index + 4], ')')
+      ? tokens[index + 3].value
+      : null
+    calls.push({ line: name.line, name: name.value, arg })
+  }
+  return calls
+}
+
+/** Scan one source file for imports, re-exports, dynamic-loading hazards, SQL and calls. */
 export function scanSource(
   source: string,
   file: string,
-): { refs: ImportRef[]; hazards: Hazard[] } {
-  const { tokens, regexLines } = tokenize(source, file)
+): {
+  refs: ImportRef[]
+  hazards: Hazard[]
+  sqlTemplates: SqlTemplate[]
+  sqlMisuses: SqlMisuse[]
+  calls: Call[]
+} {
+  const { tokens, regexLines, sqlTemplates, sqlMisuses } = tokenize(source, file)
   const refs = scanRefs(tokens, file)
   const hazards = findHazards(tokens, regexLines)
-  return { refs, hazards }
+  const calls = findCalls(tokens)
+  return { refs, hazards, sqlTemplates, sqlMisuses, calls }
 }
 
 /** Scan one source file for import and re-export references. */
@@ -776,11 +872,25 @@ export type ImportEdge = {
 
 export type ImportHazard = { file: string; line: number; name: string }
 
+export type ImportSqlTemplate = { file: string; line: number; text: string }
+
+export type ImportSqlMisuse = { file: string; line: number; otherTag: boolean }
+
+export type ImportCall = {
+  file: string
+  line: number
+  name: 'exec' | 'prepare'
+  arg: string | null
+}
+
 export type ImportGraph = {
   files: string[]
   edges: ImportEdge[]
   others: string[]
   hazards: ImportHazard[]
+  sqlTemplates: ImportSqlTemplate[]
+  sqlMisuses: ImportSqlMisuse[]
+  calls: ImportCall[]
 }
 
 /** Build the import graph for every .ts file under srcDir, plus everything else. */
@@ -808,11 +918,23 @@ export function buildImportGraph(srcDir: string): ImportGraph {
 
   const edges: ImportEdge[] = []
   const hazards: ImportHazard[] = []
+  const sqlTemplates: ImportSqlTemplate[] = []
+  const sqlMisuses: ImportSqlMisuse[] = []
+  const calls: ImportCall[] = []
   for (const file of files) {
     const source = readFileSync(file, 'utf8')
     const scanned = scanSource(source, file)
     for (const hazard of scanned.hazards) {
       hazards.push({ file, line: hazard.line, name: hazard.name })
+    }
+    for (const template of scanned.sqlTemplates) {
+      sqlTemplates.push({ file, line: template.line, text: template.text })
+    }
+    for (const misuse of scanned.sqlMisuses) {
+      sqlMisuses.push({ file, line: misuse.line, otherTag: misuse.otherTag === true })
+    }
+    for (const call of scanned.calls) {
+      calls.push({ file, line: call.line, name: call.name, arg: call.arg })
     }
     for (const ref of scanned.refs) {
       let resolved: Resolved
@@ -832,7 +954,7 @@ export function buildImportGraph(srcDir: string): ImportGraph {
     }
   }
 
-  return { files, edges, others, hazards }
+  return { files, edges, others, hazards, sqlTemplates, sqlMisuses, calls }
 }
 
 /** Return one entry per value-import cycle in the graph. */

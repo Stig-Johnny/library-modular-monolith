@@ -74,14 +74,53 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
   }
 
   for (const edge of graph.edges) {
+    const from: Location | null = locate(edge.from, srcDir)
+    if (from === null) continue
+
+    // A manifest is the one literal it is; any import from it is a G1 violation, built-ins
+    // included, and is reported before the built-in skip below.
+    if (from.role === 'manifest') {
+      violations.push({
+        gate: 'G1',
+        file: relativeName(edge.from, srcDir),
+        line: edge.line,
+        message: 'module.ts may not import anything',
+      })
+      continue
+    }
+
     if (edge.to.startsWith('node:')) continue
 
-    const from: Location | null = locate(edge.from, srcDir)
     const to: Location | null = locate(edge.to, srcDir)
-    if (from === null || to === null) continue
+    if (to === null) continue
 
     const target = relativeName(edge.to, srcDir)
     let message: string | null = null
+
+    // A manifest may be imported only by its own module's face or by main.ts, and never re-exported.
+    if (to.role === 'manifest') {
+      if (edge.kind === 'export') {
+        violations.push({
+          gate: 'G1',
+          file: relativeName(edge.from, srcDir),
+          line: edge.line,
+          message: `module.ts may not be re-exported: ${target}`,
+        })
+        continue
+      }
+      const byMain = from.module === 'main'
+      const byOwnFace =
+        from.module === to.module && isModuleFace(to.module, relativeName(edge.from, srcDir))
+      if (!byMain && !byOwnFace) {
+        violations.push({
+          gate: 'G1',
+          file: relativeName(edge.from, srcDir),
+          line: edge.line,
+          message: `module.ts may be imported only by its module face or main.ts: ${target}`,
+        })
+      }
+      continue
+    }
 
     // Second review addition: a re-export would hand the database factory to anyone who may
     // import the face, so database.ts is never re-exported.
