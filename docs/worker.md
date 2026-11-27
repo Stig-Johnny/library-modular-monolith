@@ -111,6 +111,8 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | J06-Q4c build | #24 | 15 | 0.114 | one round | Exactly the briefed edit, nothing more | - |
 | J06-D build | #24 | 66 (five rounds) | 1.084 | five rounds; first job on the template, against lead-written tests | Gates passed before hand-over; lead read found D1-D3 (one caused by the lead's brief) | G6, G8 and tsc during its own runs |
 | J06-D fix | #24 | 26 | 0.266 | two rounds | D1-D3 fixed as briefed | - |
+| J06-R-A | #24 | 83 (six rounds) | 1.493 | six rounds | Fresh-review findings in catalogue, commons and test support, as briefed (B1's tests, contracts on the real factories, own keys in the bus) | - |
+| J06-R-B | #24 | 81 (six rounds) | 1.481 | six rounds | Fresh-review findings in lending and main.ts, as briefed; removed the one G6 exception its fix made stale (protected file, accepted) | G8 (stricter) |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 
