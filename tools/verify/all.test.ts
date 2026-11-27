@@ -12,7 +12,16 @@ const goodSrc = path.join(fixturesDir, 'good/src')
 test('A: the good project passes every gate', () => {
   const result = runAll(goodSrc, contractsDir)
   assert.equal(result.exitCode, 0)
-  assert.equal(result.lines.at(-1), 'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s)')
+  assert.ok(
+    result.lines.includes(
+      'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s)',
+    ),
+  )
+  assert.deepEqual(result.lines.slice(-3), [
+    'design vs code: modules 6/6 edges built',
+    'design vs code: lending-components 5/16 edges built',
+    'design vs code: events 26/26 edges built',
+  ])
 })
 
 test('B: a broken G2 fixture fails with its message', () => {
@@ -65,6 +74,9 @@ test('E: the real repository parses its contracts and passes', () => {
   assert.deepEqual(result.lines, [
     'contracts: 12 parsed',
     'G1, G2, G3, G4: src/ does not exist yet; nothing to check',
+    'design vs code: modules 0/6 edges built',
+    'design vs code: lending-components 0/16 edges built',
+    'design vs code: events 0/26 edges built',
   ])
   assert.equal(result.exitCode, 0)
 })

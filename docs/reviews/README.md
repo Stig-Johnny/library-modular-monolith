@@ -1,0 +1,17 @@
+---
+title: Review findings
+status: updated by hand, 2026-11-27 (one file per job; J02-J04 backfilled from the review reports)
+---
+
+# Review findings
+
+One file per worker job: every finding a review raised, the commit it was raised against, and
+what happened to it (fixed by the worker, fixed by the lead, accepted with a reason, or moved to an
+issue). This is the evidence behind "review catches" in the [job ledger](../worker.md#job-ledger)
+(plan, D13).
+
+| Job | What | PR | File |
+|---|---|---|---|
+| J02 | Contract-block parser | #11 | [J02](J02.md) |
+| J03 | Gates G1 and G2 | #14 | [J03](J03.md) |
+| J04 | Gates G3 and G4, static parts | #18 | [J04](J04.md) |
