@@ -227,7 +227,7 @@ Storage, time and ids come in through ports, so every rule above is testable in 
 | `OutboxStore` | per module: `append(row)`, `due(now)` (pending rows in append order, skipping rows whose next attempt is later and aggregates that are held), `markSent(eventId)`, `failed(eventId, handlerId, error, now)` (returns the attempt count and schedules the next attempt), `deadLetter(eventId, handlerId, error)` (also holds the publishing aggregate) |
 | `ReceiptStore` | per module: `has(eventId, handlerId)`, `record(eventId, handlerId)` |
 | `Transaction` | per module: `<T>(work: () => T) => T`; a handler's effects, its receipt and the events it publishes commit together |
-| `createBus(manifests)` | `subscribe({ handlerId, module, component, type }, handler)`; `seal()`; `publisherFor(module, component)` |
+| `createBus({ manifests, outboxes })` | `subscribe({ handlerId, module, component, type }, handler)` where `handler(event)`; `seal()`; `publisherFor(module, component)` |
 | `createDispatcher({ bus, outboxes, receipts, transactions, clock, maxAttempts })` | `dispatchOnce(): number`, the number of handler runs it made |
 
 Rules the tests pin down:
@@ -238,13 +238,15 @@ Rules the tests pin down:
 - **Publisher identity.** `publisherFor(module, component)` returns `publish(event)`, which throws
   `PublisherError` unless the module's manifest lists `event.type` under that component's
   `publishes`; otherwise it appends to that module's outbox, inside the caller's transaction.
-- **Dispatch.** `dispatchOnce()` takes the due rows of every module in append order; for each row it
-  runs the subscribed handlers in `handlerId` order, each in its own module's transaction: a handler
+- **Dispatch.** `dispatchOnce()` visits the modules in name order and, for each, takes the rows due
+  when the pass starts, in that module's append order (one FIFO stream per module outbox; events a
+  handler publishes wait for the next pass). For each row it runs the subscribed handlers in `handlerId` order, each in its own module's transaction: a handler
   with a receipt is skipped; otherwise it runs and its receipt is recorded in the same transaction.
   When every handler has a receipt, the row is marked sent. A throwing handler's transaction is
   rolled back by the port, the failure is recorded with backoff (`2^attempt × 100 ms` from the
-  injected clock), and after `maxAttempts` (5) the event is dead-lettered and its publishing
-  aggregate held; later rows of that aggregate wait.
+  injected clock: 100, 200, 400, 800 ms), and when that handler reaches `maxAttempts` (5) the event
+  is dead-lettered for it and its publishing aggregate held; later rows of that aggregate wait. A row
+  with no handlers is marked sent at once.
 - In-memory adapters for these ports live in `test/support/`, not in `src/`.
 
 ## Concurrency: two different tests
