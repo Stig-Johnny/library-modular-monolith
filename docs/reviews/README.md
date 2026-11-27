@@ -15,3 +15,4 @@ issue). This is the evidence behind "review catches" in the [job ledger](../work
 | J02 | Contract-block parser | #11 | [J02](J02.md) |
 | J03 | Gates G1 and G2 | #14 | [J03](J03.md) |
 | J04 | Gates G3 and G4, static parts | #18 | [J04](J04.md) |
+| J05 | Commons: bus, outbox, dispatcher | #23 | [J05](J05.md) |

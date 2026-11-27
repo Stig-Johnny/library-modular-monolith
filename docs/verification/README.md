@@ -1,6 +1,6 @@
 ---
 title: Verification
-status: reviewed 2026-11-26 — G1, G2 and the static parts of G3 and G4 built; the rest designed
+status: updated by hand 2026-11-27 — G1, G2, the static parts of G3 and G4 and G3's start-up half (commons, J05) built; the rest designed
 ---
 
 # Verification
