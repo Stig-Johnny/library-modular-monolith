@@ -27,6 +27,9 @@ crashes and races, and runtime signals for what gates cannot catch.
 
 ## Phases
 
+Order (D18): the J06 pilot slice, then CI and going public, then P9 and P10 (the same diagrams
+over .NET and Java), then J07. The other phases follow.
+
 | # | Phase | Done when |
 |---|---|---|
 | P0 | Setup: worker profile for this repo, Node 24 in the worker VM, `typescript` review decided | **Done 2026-11-26**: VM verified (41/41 checks, hostile probe refused); `typescript` 6.0.3 approved |
