@@ -13,10 +13,14 @@ export type Clone = {
   first: { file: string; startLine: number; endLine: number }
   second: { file: string; startLine: number; endLine: number }
   tokens: number
+  /** FNV-1a of the clone's normalised shapes: names one clone, whatever lines it moves to. */
+  fingerprint: string
 }
 
 export type CloneException = {
   files: [string, string]
+  /** The one clone this exception waives (review S-15: a pair alone would waive every later copy). */
+  fingerprint: string
   owner: string
   rationale: string
   expires: string
@@ -93,8 +97,9 @@ function sourceFiles(root: string): string[] {
   const files: string[] = []
   for (const entry of readdirSync(root, { withFileTypes: true, recursive: true })) {
     const relative = path.relative(root, path.join(entry.parentPath, entry.name))
-    const parts = relative.split(path.sep)
-    if (parts.includes('fixtures') || parts.includes('types') || parts.includes('node_modules')) continue
+    // Review S-16: only the root's own fixtures/ and types/ are left out, never a folder deeper in src/.
+    const [top] = relative.split(path.sep)
+    if (top === 'fixtures' || top === 'types' || top === 'node_modules') continue
     // Tests are tables of cases by design; G6 checks the code they test.
     if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
       files.push(path.join(entry.parentPath, entry.name))
@@ -114,6 +119,15 @@ function sameRun(left: Normalised, leftStart: number, right: Normalised, rightSt
     length += 1
   }
   return length
+}
+
+function fingerprintOf(kinds: readonly string[]): string {
+  let hash = 0x811c9dc5
+  for (const character of kinds.join(' ')) {
+    hash ^= character.charCodeAt(0)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0')
 }
 
 function lineAt(source: Normalised, index: number): number {
@@ -162,6 +176,7 @@ export function findClones(roots: string[], displayBase: string): Clone[] {
           first: { file: leftSource.file, startLine: lineAt(leftSource, left.start), endLine: lineAt(leftSource, left.start + length - 1) },
           second: { file: rightSource.file, startLine: lineAt(rightSource, right.start), endLine: lineAt(rightSource, right.start + length - 1) },
           tokens: length,
+          fingerprint: fingerprintOf(leftSource.kinds.slice(left.start, left.start + length)),
         })
       }
     }
@@ -173,7 +188,7 @@ export function findClones(roots: string[], displayBase: string): Clone[] {
 
 function covers(exception: CloneException, clone: Clone): boolean {
   const pair = [clone.first.file, clone.second.file].sort().join('\n')
-  return [...exception.files].sort().join('\n') === pair
+  return [...exception.files].sort().join('\n') === pair && exception.fingerprint === clone.fingerprint
 }
 
 /** G6: clones not covered by a live exception, and every expired exception. `today` is YYYY-MM-DD. */
@@ -197,6 +212,12 @@ export function checkClones(
         line: 1,
         message: `clone exception expired on ${exception.expires} (owner ${exception.owner}): ${exception.files.join(' and ')}`,
       })
+    } else if (!clones.some((clone) => covers(exception, clone))) {
+      violations.push({
+        file: exception.files[0],
+        line: 1,
+        message: `clone exception ${exception.fingerprint} matches no clone any more; remove it: ${exception.files.join(' and ')}`,
+      })
     }
   }
   for (const clone of clones) {
@@ -206,7 +227,7 @@ export function checkClones(
       line: clone.first.startLine,
       message:
         `${clone.tokens} tokens (lines ${clone.first.startLine}-${clone.first.endLine}) repeat in ` +
-        `${clone.second.file}:${clone.second.startLine}-${clone.second.endLine}; give them one home`,
+        `${clone.second.file}:${clone.second.startLine}-${clone.second.endLine}; give them one home (clone ${clone.fingerprint})`,
     })
   }
   return violations
@@ -221,14 +242,15 @@ export function loadCloneExceptions(file: string): CloneException[] {
     // Parsed JSON: the shape is checked field by field below.
     const record = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {}
     const files = record['files']
-    const { owner, rationale, expires } = record
+    const { fingerprint, owner, rationale, expires } = record
     if (
       !Array.isArray(files) || files.length !== 2 || !files.every((name) => typeof name === 'string') ||
+      typeof fingerprint !== 'string' || !/^[0-9a-f]{8}$/.test(fingerprint) ||
       typeof owner !== 'string' || typeof rationale !== 'string' ||
       typeof expires !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(expires)
     ) {
-      throw new Error(`${file}: exception ${index} needs files (two paths), owner, rationale and expires (YYYY-MM-DD)`)
+      throw new Error(`${file}: exception ${index} needs files (two paths), fingerprint, owner, rationale and expires (YYYY-MM-DD)`)
     }
-    return { files: [String(files[0]), String(files[1])], owner, rationale, expires }
+    return { files: [String(files[0]), String(files[1])], fingerprint, owner, rationale, expires }
   })
 }

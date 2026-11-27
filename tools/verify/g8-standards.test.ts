@@ -13,13 +13,14 @@ function check(name: string): string[] {
   )
 }
 
-test('casts without a reason, unused exports and skippable assertions each fail', () => {
+test('casts without a reason, unused exports (a same-named local and a test-only use do not count) and skippable assertions each fail', () => {
   assert.deepEqual(check('bad'), [
-    'checks/price-checks.ts:5: an assertion inside an `if` can be skipped; assert the condition, then the value',
-    'checks/price-checks.ts:7: an assertion inside an `if` can be skipped; assert the condition, then the value',
+    'checks/price-checks.ts:6: an assertion inside an `if` can be skipped; assert the condition, then the value',
+    'checks/price-checks.ts:8: an assertion inside an `if` can be skipped; assert the condition, then the value',
     'src/shop/domain/price.ts:4: a cast (`as`) needs a one-line reason in a comment on the line above',
-    'src/shop/domain/price.ts:7: `unusedHelper` is exported but used by no other file',
-    'src/shop/index.ts:2: `Price` is exported by a face but used by nothing outside it',
+    'src/shop/domain/price.ts:7: `unusedHelper` is exported but no other src/ file imports it',
+    'src/shop/domain/price.ts:11: `testOnlyHelper` is exported but no other src/ file imports it',
+    'src/shop/index.ts:2: `Price` is exported by a face but imported by nothing outside it',
   ])
 })
 

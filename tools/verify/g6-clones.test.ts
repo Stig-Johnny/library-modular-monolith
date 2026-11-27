@@ -43,10 +43,13 @@ test('short functions of the same shape are below the threshold', () => {
   assert.deepEqual(findClones([root], base), [])
 })
 
-test('a live exception for the pair waives the clone; an expired one fails by itself', () => {
+test('an exception waives its one clone; an expired one fails by itself (D13)', () => {
   const { root, base } = fixture('renamed-copy')
+  const [clone] = findClones([root], base)
+  assert.ok(clone)
   const exception: CloneException = {
     files: ['orders.ts', 'invoices.ts'],
+    fingerprint: clone.fingerprint,
     owner: 'Owner',
     rationale: 'fixture',
     expires: '2026-12-31',
@@ -59,10 +62,43 @@ test('a live exception for the pair waives the clone; an expired one fails by it
   assert.ok(expired.some((violation) => violation.message.includes('give them one home')))
 })
 
+// Review S-15: an exception names one clone, so a later copy between the same files still fails.
+test('a second clone between two files with an exception still fails', () => {
+  const { root, base } = fixture('two-clones')
+  const clones = findClones([root], base)
+  assert.equal(clones.length, 2)
+  const [waived] = clones
+  assert.ok(waived)
+  const exception: CloneException = {
+    files: ['first.ts', 'second.ts'],
+    fingerprint: waived.fingerprint,
+    owner: 'Owner',
+    rationale: 'fixture',
+    expires: '2026-12-31',
+  }
+  const violations = checkClones([root], base, [exception], '2026-11-27')
+  assert.equal(violations.length, 1)
+  assert.ok(violations.every((violation) => violation.message.includes('give them one home')))
+})
+
+test('an exception that matches no clone fails, so the list cannot go stale', () => {
+  const { root, base } = fixture('below-threshold')
+  const exception: CloneException = {
+    files: ['a.ts', 'b.ts'],
+    fingerprint: '0badc0de',
+    owner: 'Owner',
+    rationale: 'fixture',
+    expires: '2026-12-31',
+  }
+  const [violation] = checkClones([root], base, [exception], '2026-11-27')
+  assert.ok(violation)
+  assert.match(violation.message, /^clone exception 0badc0de matches no clone any more/)
+})
+
 test('an exception without owner, rationale or a dated expiry is refused', () => {
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'g6-')), 'duplicates-baseline.json')
-  writeFileSync(file, JSON.stringify([{ files: ['a.ts', 'b.ts'], owner: 'Owner', rationale: 'x', expires: 'soon' }]))
-  assert.throws(() => loadCloneExceptions(file), /exception 0 needs files \(two paths\), owner, rationale and expires/)
+  writeFileSync(file, JSON.stringify([{ files: ['a.ts', 'b.ts'], owner: 'Owner', rationale: 'x', fingerprint: '0badc0de', expires: 'soon' }]))
+  assert.throws(() => loadCloneExceptions(file), /exception 0 needs files \(two paths\), fingerprint, owner, rationale and expires/)
 })
 
 test('a missing exceptions file means no exceptions', () => {

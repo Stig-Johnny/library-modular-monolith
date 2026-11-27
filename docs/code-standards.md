@@ -15,8 +15,9 @@ should-fix, not a matter of taste.
 |---|---|
 | Imports follow the module, component and layer diagrams | G1, G2 |
 | Events and SQL follow the event and data diagrams | G3, G4 |
-| Code type-checks under `tsc --strict` | G7 (type check built, runs in every `check all`) |
-| No copy-pasted code of 60 or more normalised tokens | G6 (brought forward into P2) |
+| Code type-checks under `tsc --strict` with `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noUnusedLocals` and `noUnusedParameters` | G7 (type check built, runs in every `check all`) |
+| No copy-pasted code of 60 or more normalised tokens; each exception names its one clone, with an owner, a reason and an expiry | G6 |
+| A cast (`as`) has a one-line reason above it; an export is imported by another `src/` file (a face's from outside its directory; tests do not count); no assertion other than `assert.fail` inside an `if` in a test | G8 |
 
 ## What every review checks
 

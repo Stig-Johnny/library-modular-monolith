@@ -43,6 +43,8 @@ function openSheet(): {
         ),
       )
       while (dispatcher.dispatchOnce() > 0);
+      // Review S-1: a handler that throws leaves its row unsent; "nothing changed" must not pass then.
+      assert.deepEqual(opened.ports.outbox.due(Number.MAX_SAFE_INTEGER), [])
     },
     lending,
   }

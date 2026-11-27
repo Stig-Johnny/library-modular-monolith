@@ -7,3 +7,7 @@ export function priceOf(input: number): Price {
 export function unusedHelper(): number {
   return 1
 }
+
+export function testOnlyHelper(): number {
+  return 2
+}

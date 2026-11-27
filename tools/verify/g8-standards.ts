@@ -3,8 +3,8 @@
 //    import or export renames are not casts).
 // 2. No assertion inside an `if` in a test: an assertion that can be skipped proves nothing
 //    (`assert.fail` is the exception: it is how a test narrows a result).
-// 3. No unused export in src/: an exported name is used in another file, and a name a face
-//    (`index.ts`) exports is used outside the face's own directory.
+// 3. No unused export in src/: another src/ file imports it (tests do not count), and a name a
+//    face (`index.ts`) exports is imported from outside the face's own directory.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
@@ -142,26 +142,118 @@ function exportedNames(tokens: Token[]): { name: string; line: number }[] {
   return names
 }
 
-function unusedExports(sources: Source[], users: Source[]): StandardsViolation[] {
-  const violations: StandardsViolation[] = []
-  for (const source of sources) {
-    const isFace = path.basename(source.file) === 'index.ts'
-    const directory = path.dirname(source.absolute)
-    for (const { name, line } of exportedNames(source.tokens)) {
-      const used = users.some((user) => {
-        if (user.absolute === source.absolute) return false
-        if (isFace && user.absolute.startsWith(directory + path.sep)) return false
-        return user.tokens.some((token) => token.type === 'identifier' && token.value === name)
-      })
-      if (!used) {
-        violations.push({
-          file: source.file,
-          line,
-          message: isFace
-            ? `\`${name}\` is exported by a face but used by nothing outside it`
-            : `\`${name}\` is exported but used by no other file`,
-        })
+type ModuleStatement =
+  | { kind: 'import'; target: string; names: string[] | 'all' }
+  | { kind: 'reexport'; target: string; names: { local: string; exported: string }[] | 'all' }
+
+/** Where an `export * from` or `export [type] { ... } from` statement ends (its specifier), or -1. */
+function reexportSpecifier(tokens: Token[], index: number): number {
+  let at = index + 1
+  if (isPunctuation(tokens[at], '*')) {
+    at += 1
+    if (isIdentifier(tokens[at], 'as')) at += 2
+  } else {
+    if (isIdentifier(tokens[at], 'type')) at += 1
+    if (!isPunctuation(tokens[at], '{')) return -1
+    at = closing(tokens, at, '{', '}') + 1
+    if (at === 0) return -1
+  }
+  return isIdentifier(tokens[at], 'from') && tokens[at + 1]?.type === 'string' ? at + 1 : -1
+}
+
+/** Where an import statement ends (its specifier string), or -1 for a dynamic import or import.meta. */
+function importSpecifier(tokens: Token[], index: number): number {
+  if (isPunctuation(tokens[index + 1], '(') || isPunctuation(tokens[index + 1], '.')) return -1
+  for (let at = index + 1; at < tokens.length; at += 1) {
+    if (tokens[at]?.type === 'string') return at
+  }
+  return -1
+}
+
+/** The relative `import ... from` and `export ... from` statements of a file, resolved to files. */
+function moduleStatements(source: Source): ModuleStatement[] {
+  const statements: ModuleStatement[] = []
+  const { tokens } = source
+  for (const [index, token] of tokens.entries()) {
+    const isImport = isIdentifier(token, 'import')
+    if (!isImport && !isIdentifier(token, 'export')) continue
+    const end = isImport ? importSpecifier(tokens, index) : reexportSpecifier(tokens, index)
+    const specifier = tokens[end]
+    if (end < 0 || specifier?.type !== 'string' || !specifier.value.startsWith('.')) continue
+    const target = path.resolve(path.dirname(source.absolute), specifier.value)
+    const body = tokens.slice(index + 1, end)
+    if (body.some((part) => isPunctuation(part, '*'))) {
+      statements.push(isImport ? { kind: 'import', target, names: 'all' } : { kind: 'reexport', target, names: 'all' })
+      continue
+    }
+    const pairs: { local: string; exported: string }[] = []
+    for (let at = 0; at < body.length; at += 1) {
+      const name = body[at]
+      if (name?.type !== 'identifier' || ['type', 'as', 'from'].includes(name.value)) continue
+      if (isIdentifier(body[at - 1], 'as')) continue
+      const renamed = isIdentifier(body[at + 1], 'as') ? body[at + 2] : undefined
+      pairs.push({ local: name.value, exported: renamed?.type === 'identifier' ? renamed.value : name.value })
+    }
+    statements.push(isImport ? { kind: 'import', target, names: pairs.map((pair) => pair.local) } : { kind: 'reexport', target, names: pairs })
+  }
+  return statements
+}
+
+/**
+ * Exports no other src/ file imports (review S-17). A use is an import of that binding, followed
+ * through re-exports; a face's export counts only when imported from outside the face's directory.
+ * Tests do not count: an export only a test uses is code nothing runs.
+ */
+function unusedExports(sources: Source[], exporters: Source[]): StandardsViolation[] {
+  const byFile = new Map(sources.map((source) => [source.absolute, source]))
+  const statements = new Map(sources.map((source) => [source.absolute, moduleStatements(source)]))
+  const used = new Set<string>()
+  const pending: { file: string; name: string }[] = []
+  const marked = new Set<string>()
+  const markAll = (file: string): void => {
+    const target = byFile.get(file)
+    if (target === undefined || marked.has(file)) return
+    marked.add(file)
+    for (const { name } of exportedNames(target.tokens)) pending.push({ file, name })
+    for (const statement of statements.get(file) ?? []) {
+      if (statement.kind === 'reexport' && statement.names === 'all') markAll(statement.target)
+    }
+  }
+  for (const importer of sources) {
+    for (const statement of statements.get(importer.absolute) ?? []) {
+      if (statement.kind !== 'import') continue
+      const isFace = path.basename(statement.target) === 'index.ts'
+      if (isFace && importer.absolute.startsWith(path.dirname(statement.target) + path.sep)) continue
+      if (statement.names === 'all') markAll(statement.target)
+      else for (const name of statement.names) pending.push({ file: statement.target, name })
+    }
+  }
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const key = `${next.file}\0${next.name}`
+    if (used.has(key)) continue
+    used.add(key)
+    for (const statement of statements.get(next.file) ?? []) {
+      if (statement.kind !== 'reexport') continue
+      if (statement.names === 'all') pending.push({ file: statement.target, name: next.name })
+      else {
+        for (const pair of statement.names) {
+          if (pair.exported === next.name) pending.push({ file: statement.target, name: pair.local })
+        }
       }
+    }
+  }
+  const violations: StandardsViolation[] = []
+  for (const source of exporters) {
+    const isFace = path.basename(source.file) === 'index.ts'
+    for (const { name, line } of exportedNames(source.tokens)) {
+      if (used.has(`${source.absolute}\0${name}`)) continue
+      violations.push({
+        file: source.file,
+        line,
+        message: isFace
+          ? `\`${name}\` is exported by a face but imported by nothing outside it`
+          : `\`${name}\` is exported but no other src/ file imports it`,
+      })
     }
   }
   return violations
@@ -181,7 +273,7 @@ export function checkStandards(srcDir: string, testDir: string, base: string): S
   const exporters = src.filter((source) => source.file !== path.join(path.relative(base, srcDir), 'main.ts'))
   return [
     ...src.flatMap(castsWithoutReason),
-    ...unusedExports(exporters, [...src, ...tests]),
+    ...unusedExports(src, exporters),
     ...tests.flatMap(assertionsInsideIf),
   ].sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1))
 }
