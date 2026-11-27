@@ -106,6 +106,9 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | J06-Q2 build | #24 | 32 (16 + 13 + 3) | 0.535 | three rounds; round 1 only read, round 3 repeated its report | Q3, Q5-Q8 right first time; lead removed three copies it left (parsers, "if not ok, throw" pairs) and a needless wrapper | - |
 | J06-C2 build | #24 | 51 (16 + 16 + 15 + 4) | 0.942 | four rounds; round 3 ended without running the checks, round 4 ran them green | Behaviour right first time (S4-S12, S19, F1, F10-F12); lead read found R1-R6 for a quality job, see [J06](reviews/J06.md) | - |
 | J06-Q3 build | #24 | 40 (15 + 15 + 10) | 0.764 | three rounds; round 2 had six failed edits it recovered from | R1-R6 fixed as briefed; no lead fixes needed | - |
+| J06-Q4 build | #24 | 91 (six rounds) | 1.293 | six rounds at the step limit, not finished | 103 findings in one brief did not fit 15 steps a round; it edited two forbidden files the lead's brief also listed errors in (read: equivalent) | G6, G8, tsc (new) |
+| J06-Q4b build | #24 | 77 (five rounds) | 1.302 | five rounds, not finished | Removed a clone by writing an unused overloaded generic validator and left an import to a function that did not exist | G8, tsc |
+| J06-Q4c build | #24 | 15 | 0.114 | one round | Exactly the briefed edit, nothing more | - |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 
@@ -126,6 +129,7 @@ fix commits.
 | J06-Q2 | 773 | 4 | 0.5 | 43 added, 67 removed | Copies it created itself (G6) |
 | J06-C2 | 1,424 | 7 (R1-R7) | 0.5 | 0 | Copied book's helpers an hour after Q2 tidied them (G6, inventory); unused ports (unused-export rule, `noUnusedLocals`) |
 | J06-Q3 | 520 | 0 | 0 | 0 | - |
+| J06-Q4, Q4b, Q4c | about 300 | 2 (a speculative generic validator; a dangling import) | about 0.7 | 0 | Big lists split by file; "the smallest change, no generic function" in the brief; G6 exceptions for shared shape without shared knowledge |
 
 So far the worker fixes everything a precise list names, and repeats the same patterns when the
 list is absent. J06-D is the first job built under the new gates and brief.
