@@ -1,6 +1,6 @@
 ---
 title: Verification
-status: updated by hand 2026-11-27 — G1, G2, G3 and G4 (static and runtime halves) and G7's type check built; G5, G6 and the rest of G7 designed
+status: updated by hand 2026-11-27 — G1, G2, G3, G4 (static and runtime halves), G6, G8 and G7's type check built; G5 and the rest of G7 designed
 ---
 
 # Verification
@@ -181,12 +181,11 @@ scanner keeps the raw text of templates tagged `.sql`) and:
   checked. G4 cannot see that only the capability calls it; review does.
 
 The static rules are a detector. Aliases the scanner cannot follow (`const { sql: q } = db`) are
-caught at runtime: each capability belongs to one owner and checks every statement itself (J06,
-not built yet).
+caught at runtime: each capability belongs to one owner and checks every statement itself
+(`src/commons/owner-sql.ts`, J06; four fresh security rounds in [J06](../reviews/J06.md)).
 
 The factory's own SQL (creating tables, the outbox, receipts and dead letters) is in `database.ts`
-and is owned by the module. The same rules run again at runtime inside the capability (J06, not
-built yet).
+and is owned by the module. The same rules run again at runtime inside the capability (J06).
 
 ## G5: how a flow is compared
 
@@ -219,9 +218,10 @@ assertFinalState(app, { book: 'onHold', heldBy: 'A' });
   `(eventId, handlerId)` in its own module's database, in the same transaction as its effects and any
   events it publishes. A repeat with an existing receipt is skipped.
 - An outbox row is marked sent when **all** its handlers have committed.
-- A failing handler is retried with backoff, up to 5 attempts, then the event is moved to
-  `*_dead_letters` and later events for the **same publishing aggregate** are held until it is
-  replayed or skipped by an operator command. Held streams and dead letters are metrics with alerts
+- A failing handler is retried with backoff, up to 5 attempts, then the event is dead-lettered:
+  today in the outbox row itself (its dead-letter column, J06); from P3 also in `*_dead_letters`,
+  where the operator's replay and skip commands work. Later events for the **same publishing
+  aggregate** are held until it is replayed or skipped. Held streams and dead letters are metrics with alerts
   (ADR 0006).
 - Crash tests stop the dispatcher between handlers, after a handler's commit and before marking
   sent, and before a handler's commit. Each asserts no lost and no double effect.
