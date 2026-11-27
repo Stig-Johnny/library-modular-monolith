@@ -184,7 +184,7 @@ export function checkClones(
     clones = findClones(roots, displayBase)
   } catch (error) {
     if (!(error instanceof ImportError)) throw error
-    return [{ file: path.relative(displayBase, error.file), line: error.line, message: error.message }]
+    return [{ file: path.relative(displayBase, error.file), line: error.line, message: error.message.slice(error.message.indexOf(': ', error.message.indexOf(`:${error.line}`)) + 2) }]
   }
   const violations: CloneViolation[] = []
   for (const exception of exceptions) {

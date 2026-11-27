@@ -22,9 +22,14 @@ function typeScriptFiles(root: string): string[] {
     .sort()
 }
 
-function load(root: string, base: string): Source[] {
+// Tests may hold non-ASCII on purpose (inputs the SQL capability must refuse); the test rule
+// does not look at them, so test files are read with each such character as '?'.
+const NOT_ASCII = /[^\t\n\x20-\x7e]/g
+
+function load(root: string, base: string, lenient: boolean): Source[] {
   return typeScriptFiles(root).map((absolute) => {
-    const text = readFileSync(absolute, 'utf8')
+    const raw = readFileSync(absolute, 'utf8')
+    const text = lenient ? raw.replace(NOT_ASCII, '?') : raw
     return { file: path.relative(base, absolute), absolute, text, tokens: tokenize(text, absolute).tokens }
   })
 }
@@ -166,11 +171,11 @@ export function checkStandards(srcDir: string, testDir: string, base: string): S
   let src: Source[]
   let tests: Source[]
   try {
-    src = load(srcDir, base)
-    tests = load(testDir, base)
+    src = load(srcDir, base, false)
+    tests = load(testDir, base, true)
   } catch (error) {
     if (!(error instanceof ImportError)) throw error
-    return [{ file: path.relative(base, error.file), line: error.line, message: error.message }]
+    return [{ file: path.relative(base, error.file), line: error.line, message: error.message.slice(error.message.indexOf(': ', error.message.indexOf(`:${error.line}`)) + 2) }]
   }
   // main.ts is the composition root: what it exports is the program's entry, used by nothing.
   const exporters = src.filter((source) => source.file !== path.join(path.relative(base, srcDir), 'main.ts'))

@@ -8,7 +8,7 @@ const fixtures = path.join(import.meta.dirname, 'fixtures/g8')
 
 function check(name: string): string[] {
   const base = path.join(fixtures, name)
-  return checkStandards(path.join(base, 'src'), path.join(base, 'test'), base).map(
+  return checkStandards(path.join(base, 'src'), path.join(base, 'checks'), base).map(
     (violation) => `${violation.file}:${violation.line}: ${violation.message}`,
   )
 }
@@ -18,8 +18,8 @@ test('casts without a reason, unused exports and skippable assertions each fail'
     'src/shop/domain/price.ts:4: a cast (`as`) needs a one-line reason in a comment on the line above',
     'src/shop/domain/price.ts:7: `unusedHelper` is exported but used by no other file',
     'src/shop/index.ts:2: `Price` is exported by a face but used by nothing outside it',
-    'test/price-checks.ts:5: an assertion inside an `if` can be skipped; assert the condition, then the value',
-    'test/price-checks.ts:7: an assertion inside an `if` can be skipped; assert the condition, then the value',
+    'checks/price-checks.ts:5: an assertion inside an `if` can be skipped; assert the condition, then the value',
+    'checks/price-checks.ts:7: an assertion inside an `if` can be skipped; assert the condition, then the value',
   ])
 })
 

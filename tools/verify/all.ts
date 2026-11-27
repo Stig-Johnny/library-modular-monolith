@@ -19,19 +19,29 @@ function designLines(srcDir: string, contractsDir: string): string[] {
   }
 }
 
-export type CloneOptions = {
-  /** Directories G6 scans; the default is the source directory alone. */
-  roots?: string[]
-  exceptions?: CloneException[]
+/** G6 and G8 run on the real repository, not on the G1-G4 fixture projects. */
+export type StandardsOptions = {
+  /** Directories G6 scans. */
+  cloneRoots: string[]
+  cloneExceptions: CloneException[]
   /** YYYY-MM-DD, for exception expiry. */
-  today?: string
+  today: string
+}
+
+/** The G6 and G8 settings for the real repository: src/ and tools/verify, with the exceptions file. */
+export function repositoryStandards(repo: string, today: string): StandardsOptions {
+  return {
+    cloneRoots: [path.join(repo, 'src'), path.join(repo, 'tools/verify')],
+    cloneExceptions: loadCloneExceptions(path.join(repo, 'tools/verify/duplicates-baseline.json')),
+    today,
+  }
 }
 
 /** Run every gate that exists and format one report line per result. */
 export function runAll(
   srcDir: string,
   contractsDir: string,
-  clones: CloneOptions = {},
+  standards: StandardsOptions | null = null,
 ): { lines: string[]; exitCode: number } {
   let contractCount: number
   try {
@@ -53,14 +63,11 @@ export function runAll(
   const g2 = checkLayers(srcDir, contractsDir)
   const g3 = checkEvents(srcDir, contractsDir)
   const g4 = checkData(srcDir, contractsDir)
-  const g6 = checkClones(
-    clones.roots ?? [srcDir],
-    path.dirname(srcDir),
-    clones.exceptions ?? [],
-    clones.today ?? '0000-00-00',
-  )
   const repoDir = path.dirname(srcDir)
-  const g8 = checkStandards(srcDir, path.join(repoDir, 'test'), repoDir)
+  const g6 = standards === null
+    ? []
+    : checkClones(standards.cloneRoots, repoDir, standards.cloneExceptions, standards.today)
+  const g8 = standards === null ? [] : checkStandards(srcDir, path.join(repoDir, 'test'), repoDir)
 
   for (const violation of [...g1, ...g2, ...g3, ...g4]) {
     lines.push(
@@ -73,8 +80,11 @@ export function runAll(
     }
   }
 
+  const summary = `G1: ${g1.length} violation(s); G2: ${g2.length} violation(s); G3: ${g3.length} violation(s); G4: ${g4.length} violation(s)`
   lines.push(
-    `G1: ${g1.length} violation(s); G2: ${g2.length} violation(s); G3: ${g3.length} violation(s); G4: ${g4.length} violation(s); G6: ${g6.length} violation(s); G8: ${g8.length} violation(s)`,
+    standards === null
+      ? summary
+      : `${summary}; G6: ${g6.length} violation(s); G8: ${g8.length} violation(s)`,
   )
   lines.push(...designLines(srcDir, contractsDir))
   const failures = g1.length + g2.length + g3.length + g4.length + g6.length + g8.length
@@ -83,11 +93,11 @@ export function runAll(
 
 if (import.meta.main) {
   const repo = path.resolve(import.meta.dirname, '../..')
-  const result = runAll(path.join(repo, 'src'), path.join(repo, 'docs/architecture'), {
-    roots: [path.join(repo, 'src'), path.join(repo, 'tools/verify')],
-    exceptions: loadCloneExceptions(path.join(repo, 'tools/verify/duplicates-baseline.json')),
-    today: new Date().toISOString().slice(0, 10),
-  })
+  const result = runAll(
+    path.join(repo, 'src'),
+    path.join(repo, 'docs/architecture'),
+    repositoryStandards(repo, new Date().toISOString().slice(0, 10)),
+  )
   for (const line of result.lines) {
     console.log(line)
   }

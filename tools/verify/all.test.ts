@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
 
-import { runAll } from './all.ts'
+import { repositoryStandards, runAll } from './all.ts'
 import { elementAt } from './checked.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
@@ -15,7 +15,7 @@ test('A: the good project passes every gate', () => {
   assert.equal(result.exitCode, 0)
   assert.ok(
     result.lines.includes(
-      'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s); G6: 0 violation(s); G8: 0 violation(s)',
+      'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s)',
     ),
   )
   assert.deepEqual(result.lines.slice(-3), [
@@ -71,7 +71,7 @@ test('D: broken contracts fail before any gate runs', () => {
 })
 
 test('E: the real repository parses its contracts and passes', () => {
-  const result = runAll(path.join(repo, 'src'), contractsDir)
+  const result = runAll(path.join(repo, 'src'), contractsDir, repositoryStandards(repo, '2026-11-27'))
   // J06: the real src/ grows job by job, so the built counts move. Every gate must still pass,
   // and each contract is reported with its full number of edges.
   assert.deepEqual(result.lines.slice(0, 2), [
