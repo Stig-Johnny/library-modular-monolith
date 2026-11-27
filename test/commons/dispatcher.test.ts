@@ -12,11 +12,15 @@ import {
   type OutboxEntry,
   type OutboxRow,
   type OutboxStore,
+  type ReceiptStore,
 } from '../../src/commons/index.ts'
 import {
   createMemoryModule,
+  createTransaction,
   FakeClock,
   MemoryOutbox,
+  MemoryReceiptStore,
+  type SnapshotStore,
 } from '../support/memory.ts'
 
 function makeEvent(type: string, eventId: string, aggregateId: string): DomainEvent {
@@ -38,6 +42,15 @@ function makeDispatcher(input: { bus: Bus; clock: Clock }) {
 
 function append(outbox: MemoryOutbox, event: DomainEvent, component = 'patron'): void {
   outbox.append({ event, publisher: { module: 'lending', component } })
+}
+
+function appendTo(
+  outbox: MemoryOutbox,
+  event: DomainEvent,
+  module: string,
+  component = 'publisher',
+): void {
+  outbox.append({ event, publisher: { module, component } })
 }
 
 class CrashOnceOutbox implements OutboxStore {
@@ -81,6 +94,99 @@ class CrashOnceOutbox implements OutboxStore {
     attempt: number,
   ): void {
     this.inner.deadLetter(eventId, handlerId, error, attempt)
+  }
+}
+
+class CrashOnFailedOutbox implements OutboxStore {
+  private inner: MemoryOutbox
+  private crashed = false
+
+  constructor(inner: MemoryOutbox) {
+    this.inner = inner
+  }
+
+  append(row: OutboxEntry): OutboxRow {
+    return this.inner.append(row)
+  }
+
+  due(now: number): OutboxRow[] {
+    return this.inner.due(now)
+  }
+
+  markSent(eventId: string): void {
+    this.inner.markSent(eventId)
+  }
+
+  failed(
+    eventId: string,
+    handlerId: string,
+    error: unknown,
+    attempt: number,
+    nextAttemptAt: number,
+  ): void {
+    if (!this.crashed) {
+      this.crashed = true
+      throw new Error('crash in failed')
+    }
+    this.inner.failed(eventId, handlerId, error, attempt, nextAttemptAt)
+  }
+
+  deadLetter(
+    eventId: string,
+    handlerId: string,
+    error: unknown,
+    attempt: number,
+  ): void {
+    this.inner.deadLetter(eventId, handlerId, error, attempt)
+  }
+}
+
+class CounterStore implements SnapshotStore {
+  private current = 0
+
+  increment(): void {
+    this.current += 1
+  }
+
+  value(): number {
+    return this.current
+  }
+
+  snapshot(): unknown {
+    return this.current
+  }
+
+  restore(state: unknown): void {
+    this.current = state as number
+  }
+}
+
+class ForgetOnceReceiptStore implements ReceiptStore {
+  private inner: ReceiptStore
+  private eventId: string
+  private handlerId: string
+  private forgotten = false
+
+  constructor(inner: ReceiptStore, eventId: string, handlerId: string) {
+    this.inner = inner
+    this.eventId = eventId
+    this.handlerId = handlerId
+  }
+
+  has(eventId: string, handlerId: string): boolean {
+    if (
+      !this.forgotten &&
+      eventId === this.eventId &&
+      handlerId === this.handlerId
+    ) {
+      this.forgotten = true
+      return false
+    }
+    return this.inner.has(eventId, handlerId)
+  }
+
+  record(eventId: string, handlerId: string): void {
+    this.inner.record(eventId, handlerId)
   }
 }
 
@@ -192,6 +298,140 @@ test('a repeat after a crash between commit and markSent runs no handler twice',
   assert.ok(lending.outbox.isSent('event-1'))
 })
 
+test('a crash in failed() between handlers reruns only the handler without a receipt', () => {
+  const m1 = createMemoryModule({
+    publishes: { publisher: ['BookPlacedOnHold'] },
+    handles: { h1: ['BookPlacedOnHold'] },
+  })
+  const m2 = createMemoryModule({
+    publishes: {},
+    handles: { h2: ['BookPlacedOnHold'] },
+  })
+  const crashing = new CrashOnFailedOutbox(m1.outbox)
+  const clock = new FakeClock()
+  const bus = createBus({ modules: { m1: { ...m1, outbox: crashing }, m2 } })
+  let h1Runs = 0
+  let h2Runs = 0
+  let h1Effects = 0
+  let h2Effects = 0
+  let h2Fails = true
+
+  bus.subscribe(
+    { handlerId: 'h1', module: 'm1', component: 'h1', type: 'BookPlacedOnHold' },
+    () => {
+      h1Runs += 1
+      h1Effects += 1
+    },
+  )
+  bus.subscribe(
+    { handlerId: 'h2', module: 'm2', component: 'h2', type: 'BookPlacedOnHold' },
+    () => {
+      h2Runs += 1
+      if (h2Fails) {
+        h2Fails = false
+        throw new Error('h2 failed before any effect')
+      }
+      h2Effects += 1
+    },
+  )
+  bus.seal()
+
+  const dispatcher = makeDispatcher({ bus, clock })
+  appendTo(
+    m1.outbox,
+    makeEvent('BookPlacedOnHold', 'event-1', 'aggregate-1'),
+    'm1',
+  )
+
+  assert.throws(
+    () => dispatcher.dispatchOnce(),
+    (error: unknown) => error instanceof Error && error.message.includes('crash'),
+  )
+  assert.equal(h1Runs, 1)
+  assert.equal(h2Runs, 1)
+  assert.equal(h1Effects, 1)
+  assert.equal(h2Effects, 0)
+  assert.ok(m1.receipts.has('event-1', 'h1'))
+  assert.equal(m2.receipts.has('event-1', 'h2'), false)
+  assert.equal(m1.outbox.isSent('event-1'), false)
+
+  assert.equal(dispatcher.dispatchOnce(), 1)
+  assert.equal(h1Runs, 1)
+  assert.equal(h2Runs, 2)
+  assert.equal(h1Effects, 1)
+  assert.equal(h2Effects, 1)
+  assert.ok(m2.receipts.has('event-1', 'h2'))
+  assert.ok(m1.outbox.isSent('event-1'))
+})
+
+test('a crash in failed() before a handler commit rolls its effect back', () => {
+  const counter = new CounterStore()
+  const m1 = createMemoryModule({
+    publishes: { publisher: ['BookPlacedOnHold'] },
+    handles: { h1: ['BookPlacedOnHold'] },
+  })
+  const m2 = createMemoryModule({
+    publishes: {},
+    handles: { h2: ['BookPlacedOnHold'] },
+  })
+  const m2Transaction = createTransaction(counter, m2.outbox, m2.receipts)
+  const crashing = new CrashOnFailedOutbox(m1.outbox)
+  const clock = new FakeClock()
+  const bus = createBus({
+    modules: {
+      m1: { ...m1, outbox: crashing },
+      m2: { ...m2, transaction: m2Transaction },
+    },
+  })
+  let h1Runs = 0
+  let h2Runs = 0
+  let h2Fails = true
+
+  bus.subscribe(
+    { handlerId: 'h1', module: 'm1', component: 'h1', type: 'BookPlacedOnHold' },
+    () => {
+      h1Runs += 1
+    },
+  )
+  bus.subscribe(
+    { handlerId: 'h2', module: 'm2', component: 'h2', type: 'BookPlacedOnHold' },
+    () => {
+      h2Runs += 1
+      counter.increment()
+      if (h2Fails) {
+        h2Fails = false
+        throw new Error('h2 failed before commit')
+      }
+    },
+  )
+  bus.seal()
+
+  const dispatcher = makeDispatcher({ bus, clock })
+  appendTo(
+    m1.outbox,
+    makeEvent('BookPlacedOnHold', 'event-1', 'aggregate-1'),
+    'm1',
+  )
+
+  assert.throws(
+    () => dispatcher.dispatchOnce(),
+    (error: unknown) => error instanceof Error && error.message.includes('crash'),
+  )
+  assert.equal(h1Runs, 1)
+  assert.equal(h2Runs, 1)
+  assert.equal(counter.value(), 0)
+  assert.ok(m1.receipts.has('event-1', 'h1'))
+  assert.equal(m2.receipts.has('event-1', 'h2'), false)
+  assert.equal(m1.outbox.isSent('event-1'), false)
+
+  assert.equal(dispatcher.dispatchOnce(), 1)
+  assert.equal(h1Runs, 1)
+  assert.equal(h2Runs, 2)
+  assert.equal(counter.value(), 1)
+  assert.ok(m2.receipts.has('event-1', 'h2'))
+  assert.ok(m1.outbox.isSent('event-1'))
+})
+
 test('a handler that throws twice succeeds on the third due attempt', () => {
   const manifests: Record<string, Manifest> = {
     lending: {
@@ -257,6 +497,128 @@ test('a handler that throws twice succeeds on the third due attempt', () => {
   assert.ok(lending.outbox.isSent('event-1'))
 })
 
+test('only the failing handler is retried while the successful handler keeps its receipt', () => {
+  const m1 = createMemoryModule({
+    publishes: { publisher: ['BookPlacedOnHold'] },
+    handles: { h1: ['BookPlacedOnHold'] },
+  })
+  const m2 = createMemoryModule({
+    publishes: {},
+    handles: { h2: ['BookPlacedOnHold'] },
+  })
+  const clock = new FakeClock()
+  const bus = createBus({ modules: { m1, m2 } })
+  let h1Runs = 0
+  let h2Runs = 0
+  let h2Effects = 0
+  let h2Fails = 2
+
+  bus.subscribe(
+    { handlerId: 'h1', module: 'm1', component: 'h1', type: 'BookPlacedOnHold' },
+    () => {
+      h1Runs += 1
+    },
+  )
+  bus.subscribe(
+    { handlerId: 'h2', module: 'm2', component: 'h2', type: 'BookPlacedOnHold' },
+    () => {
+      h2Runs += 1
+      if (h2Fails > 0) {
+        h2Fails -= 1
+        throw new Error('h2 temporary failure')
+      }
+      h2Effects += 1
+    },
+  )
+  bus.seal()
+
+  const dispatcher = makeDispatcher({ bus, clock })
+  appendTo(
+    m1.outbox,
+    makeEvent('BookPlacedOnHold', 'event-1', 'aggregate-1'),
+    'm1',
+  )
+
+  assert.equal(dispatcher.dispatchOnce(), 2)
+  assert.equal(h1Runs, 1)
+  assert.equal(h2Runs, 1)
+  assert.equal(m1.outbox.attempts('event-1', 'h2'), 1)
+  assert.deepEqual(m1.outbox.stored()[0].attempts, { h2: 1 })
+
+  clock.advance(100)
+  assert.equal(dispatcher.dispatchOnce(), 1)
+  assert.equal(h1Runs, 1)
+  assert.equal(h2Runs, 2)
+  assert.equal(m1.outbox.attempts('event-1', 'h2'), 2)
+  assert.deepEqual(m1.outbox.stored()[0].attempts, { h2: 2 })
+
+  clock.advance(200)
+  assert.equal(dispatcher.dispatchOnce(), 1)
+  assert.equal(h1Runs, 1)
+  assert.equal(h2Runs, 3)
+  assert.equal(h2Effects, 1)
+  assert.ok(m1.receipts.has('event-1', 'h1'))
+  assert.ok(m2.receipts.has('event-1', 'h2'))
+  assert.ok(m1.outbox.isSent('event-1'))
+})
+
+test('with maxAttempts 2 the failing handler is dead-lettered and the other receipt stays', () => {
+  const m1 = createMemoryModule({
+    publishes: { publisher: ['BookPlacedOnHold'] },
+    handles: { h1: ['BookPlacedOnHold'] },
+  })
+  const m2 = createMemoryModule({
+    publishes: {},
+    handles: { h2: ['BookPlacedOnHold'] },
+  })
+  const clock = new FakeClock()
+  const bus = createBus({ modules: { m1, m2 } })
+  let h1Runs = 0
+  let h2Runs = 0
+
+  bus.subscribe(
+    { handlerId: 'h1', module: 'm1', component: 'h1', type: 'BookPlacedOnHold' },
+    () => {
+      h1Runs += 1
+    },
+  )
+  bus.subscribe(
+    { handlerId: 'h2', module: 'm2', component: 'h2', type: 'BookPlacedOnHold' },
+    () => {
+      h2Runs += 1
+      throw new Error('h2 permanent failure')
+    },
+  )
+  bus.seal()
+
+  const dispatcher = createDispatcher({ bus, clock, maxAttempts: 2 })
+  appendTo(
+    m1.outbox,
+    makeEvent('BookPlacedOnHold', 'event-1', 'aggregate-1'),
+    'm1',
+  )
+
+  assert.equal(dispatcher.dispatchOnce(), 2)
+  assert.equal(h1Runs, 1)
+  assert.equal(h2Runs, 1)
+  assert.equal(m1.outbox.attempts('event-1', 'h2'), 1)
+  assert.ok(m1.receipts.has('event-1', 'h1'))
+
+  clock.advance(100)
+  assert.equal(dispatcher.dispatchOnce(), 1)
+  assert.equal(h1Runs, 1)
+  assert.equal(h2Runs, 2)
+  assert.ok(m1.outbox.isDeadLettered('event-1', 'h2'))
+  assert.equal(m1.outbox.attempts('event-1', 'h2'), 2)
+  assert.ok(m1.receipts.has('event-1', 'h1'))
+  assert.equal(m2.receipts.has('event-1', 'h2'), false)
+  assert.equal(m1.outbox.isSent('event-1'), false)
+  assert.ok(m1.outbox.isAggregateHeld('m1', 'aggregate-1'))
+
+  clock.advance(100000)
+  assert.equal(dispatcher.dispatchOnce(), 0)
+})
+
 test('dead letters after five attempts, holding the aggregate but not the module', () => {
   const manifests: Record<string, Manifest> = {
     lending: {
@@ -319,6 +681,13 @@ test('dead letters after five attempts, holding the aggregate but not the module
   assert.equal(dispatcher.dispatchOnce(), 0)
   assert.deepEqual(delivered, ['b-1'])
   assert.equal(lending.outbox.isSent('a-2'), false)
+
+  append(lending.outbox, makeEvent('BookPlacedOnHold', 'b-2', 'aggregate-b'))
+  assert.equal(dispatcher.dispatchOnce(), 1)
+  assert.deepEqual(delivered, ['b-1', 'b-2'])
+  assert.ok(lending.outbox.isSent('b-2'))
+  assert.equal(lending.outbox.isSent('a-2'), false)
+  assert.equal(lending.outbox.attempts('a-2', 'book-handler'), 0)
 })
 
 test('a handler-published event waits a pass and rolls back with the receipt', () => {
@@ -419,6 +788,89 @@ test('a handler-published event waits a pass and rolls back with the receipt', (
   assert.equal(rolledBack.outbox.attempts('placed-2', 'book-handler'), 1)
 })
 
+test('an event a handler publishes is not dispatched in the same pass', () => {
+  const a = createMemoryModule({
+    publishes: { source: ['PlacedOnHold'] },
+    handles: {},
+  })
+  const z = createMemoryModule({
+    publishes: { z: ['Followed'] },
+    handles: { za: ['PlacedOnHold'], zb: ['Followed'] },
+  })
+  const clock = new FakeClock()
+  const bus = createBus({ modules: { a, z } })
+  const publishFollowed = bus.publisherFor('z', 'z')
+  const seen: string[] = []
+
+  bus.subscribe(
+    { handlerId: 'za', module: 'z', component: 'za', type: 'PlacedOnHold' },
+    (event) => {
+      publishFollowed(makeEvent('Followed', 'followed', event.aggregateId))
+    },
+  )
+  bus.subscribe(
+    { handlerId: 'zb', module: 'z', component: 'zb', type: 'Followed' },
+    (event) => {
+      seen.push(event.eventId)
+    },
+  )
+  bus.seal()
+
+  const dispatcher = makeDispatcher({ bus, clock })
+  appendTo(
+    a.outbox,
+    makeEvent('PlacedOnHold', 'placed', 'aggregate-1'),
+    'a',
+    'source',
+  )
+
+  assert.equal(dispatcher.dispatchOnce(), 1)
+  assert.deepEqual(seen, [])
+  assert.ok(a.outbox.isSent('placed'))
+  assert.equal(z.outbox.isSent('followed'), false)
+
+  assert.equal(dispatcher.dispatchOnce(), 1)
+  assert.deepEqual(seen, ['followed'])
+  assert.ok(z.outbox.isSent('followed'))
+})
+
+test('modules run in name order with FIFO within each module', () => {
+  const m1 = createMemoryModule({
+    publishes: { publisher: ['Event'] },
+    handles: { recorder: ['Event'] },
+  })
+  const m2 = createMemoryModule({
+    publishes: { publisher: ['Event'] },
+    handles: {},
+  })
+  const clock = new FakeClock()
+  const bus = createBus({ modules: { m1, m2 } })
+  const seen: string[] = []
+
+  bus.subscribe(
+    { handlerId: 'recorder', module: 'm1', component: 'recorder', type: 'Event' },
+    (event) => {
+      seen.push(event.eventId)
+    },
+  )
+  bus.seal()
+
+  const dispatcher = makeDispatcher({ bus, clock })
+  appendTo(m2.outbox, makeEvent('Event', 'm2-row1', 'm2-a1'), 'm2')
+  appendTo(m2.outbox, makeEvent('Event', 'm2-row2', 'm2-a2'), 'm2')
+  appendTo(m1.outbox, makeEvent('Event', 'm1-row1', 'm1-a1'), 'm1')
+  appendTo(m1.outbox, makeEvent('Event', 'm1-row2', 'm1-a2'), 'm1')
+
+  assert.equal(dispatcher.dispatchOnce(), 4)
+  assert.deepEqual(seen, ['m1-row1', 'm1-row2', 'm2-row1', 'm2-row2'])
+  for (const eventId of ['m1-row1', 'm1-row2']) {
+    assert.ok(m1.outbox.isSent(eventId))
+  }
+  for (const eventId of ['m2-row1', 'm2-row2']) {
+    assert.ok(m2.outbox.isSent(eventId))
+  }
+})
+
 test('a row with no subscribed handlers is marked sent without a run', () => {
   const manifests: Record<string, Manifest> = {
     lending: {
@@ -507,4 +959,52 @@ test('a handler raising a DuplicateReceiptError for another pair is a failure', 
   assert.equal(lending.outbox.isSent('event-1'), false)
   assert.equal(lending.outbox.attempts('event-1', 'h1'), 1)
   assert.equal(lending.receipts.has('event-1', 'h1'), false)
+})
+
+test('a receipt whose has() missed once still delivers once and marks the row sent', () => {
+  const manifest: Manifest = {
+    publishes: { publisher: ['PatronCreated'] },
+    handles: { recorder: ['PatronCreated'] },
+  }
+  const outbox = new MemoryOutbox()
+  const receipts = new MemoryReceiptStore()
+  const counter = new CounterStore()
+  const transaction = createTransaction(counter, outbox, receipts)
+  const event = makeEvent('PatronCreated', 'event-1', 'aggregate-1')
+
+  outbox.append({ event, publisher: { module: 'm', component: 'publisher' } })
+  transaction(() => {
+    counter.increment()
+    receipts.record('event-1', 'recorder')
+  })
+
+  assert.equal(counter.value(), 1)
+  assert.ok(receipts.has('event-1', 'recorder'))
+  assert.equal(outbox.isSent('event-1'), false)
+
+  const forgetting = new ForgetOnceReceiptStore(receipts, 'event-1', 'recorder')
+  const clock = new FakeClock()
+  const bus = createBus({
+    modules: {
+      m: { manifest, outbox, receipts: forgetting, transaction },
+    },
+  })
+  let runs = 0
+
+  bus.subscribe(
+    { handlerId: 'recorder', module: 'm', component: 'recorder', type: 'PatronCreated' },
+    () => {
+      runs += 1
+      counter.increment()
+    },
+  )
+  bus.seal()
+
+  const dispatcher = makeDispatcher({ bus, clock })
+  assert.equal(dispatcher.dispatchOnce(), 1)
+  assert.equal(runs, 1)
+  assert.equal(counter.value(), 1)
+  assert.deepEqual(outbox.stored()[0].attempts, {})
+  assert.ok(outbox.isSent('event-1'))
+  assert.ok(receipts.has('event-1', 'recorder'))
 })
