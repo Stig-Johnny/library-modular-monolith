@@ -8,6 +8,7 @@ import { checkLayers } from './g2-layers.ts'
 import { checkEvents } from './g3-events.ts'
 import { checkData } from './g4-data.ts'
 import { checkClones, loadCloneExceptions, type CloneException } from './g6-clones.ts'
+import { checkStandards } from './g8-standards.ts'
 
 /** The design-vs-code lines, or nothing when the source cannot be extracted (the gates report it). */
 function designLines(srcDir: string, contractsDir: string): string[] {
@@ -58,21 +59,25 @@ export function runAll(
     clones.exceptions ?? [],
     clones.today ?? '0000-00-00',
   )
+  const repoDir = path.dirname(srcDir)
+  const g8 = checkStandards(srcDir, path.join(repoDir, 'test'), repoDir)
 
   for (const violation of [...g1, ...g2, ...g3, ...g4]) {
     lines.push(
       `${violation.gate} src/${violation.file}:${violation.line}: ${violation.message}`,
     )
   }
-  for (const violation of g6) {
-    lines.push(`G6 ${violation.file}:${violation.line}: ${violation.message}`)
+  for (const [gate, violations] of [['G6', g6], ['G8', g8]] as const) {
+    for (const violation of violations) {
+      lines.push(`${gate} ${violation.file}:${violation.line}: ${violation.message}`)
+    }
   }
 
   lines.push(
-    `G1: ${g1.length} violation(s); G2: ${g2.length} violation(s); G3: ${g3.length} violation(s); G4: ${g4.length} violation(s); G6: ${g6.length} violation(s)`,
+    `G1: ${g1.length} violation(s); G2: ${g2.length} violation(s); G3: ${g3.length} violation(s); G4: ${g4.length} violation(s); G6: ${g6.length} violation(s); G8: ${g8.length} violation(s)`,
   )
   lines.push(...designLines(srcDir, contractsDir))
-  const failures = g1.length + g2.length + g3.length + g4.length + g6.length
+  const failures = g1.length + g2.length + g3.length + g4.length + g6.length + g8.length
   return { lines, exitCode: failures > 0 ? 1 : 0 }
 }
 

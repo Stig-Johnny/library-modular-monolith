@@ -14,7 +14,7 @@ test('A: the good project passes every gate', () => {
   assert.equal(result.exitCode, 0)
   assert.ok(
     result.lines.includes(
-      'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s); G6: 0 violation(s)',
+      'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s); G6: 0 violation(s); G8: 0 violation(s)',
     ),
   )
   assert.deepEqual(result.lines.slice(-3), [
@@ -75,7 +75,7 @@ test('E: the real repository parses its contracts and passes', () => {
   // and each contract is reported with its full number of edges.
   assert.deepEqual(result.lines.slice(0, 2), [
     'contracts: 12 parsed',
-    'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s); G6: 0 violation(s)',
+    'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s); G6: 0 violation(s); G8: 0 violation(s)',
   ])
   const design = result.lines.slice(2)
   assert.equal(design.length, 3)
