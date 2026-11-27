@@ -94,7 +94,10 @@ function sourceFiles(root: string): string[] {
     const relative = path.relative(root, path.join(entry.parentPath, entry.name))
     const parts = relative.split(path.sep)
     if (parts.includes('fixtures') || parts.includes('types') || parts.includes('node_modules')) continue
-    if (entry.isFile() && entry.name.endsWith('.ts')) files.push(path.join(entry.parentPath, entry.name))
+    // Tests are tables of cases by design; G6 checks the code they test.
+    if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
+      files.push(path.join(entry.parentPath, entry.name))
+    }
   }
   return files.sort()
 }
