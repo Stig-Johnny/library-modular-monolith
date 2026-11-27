@@ -60,7 +60,15 @@ export function createDispatcher({
                 receiptStore.record(row.event.eventId, handler.handlerId)
               })
             } catch (error) {
-              if (error instanceof DuplicateReceiptError) continue
+              // Lead review: only this row's own receipt counts as delivered; a
+              // DuplicateReceiptError a handler raises for something else is a failure.
+              if (
+                error instanceof DuplicateReceiptError &&
+                error.eventId === row.event.eventId &&
+                error.handlerId === handler.handlerId
+              ) {
+                continue
+              }
               const attempt =
                 (Object.hasOwn(row.attempts, handler.handlerId)
                   ? row.attempts[handler.handlerId]

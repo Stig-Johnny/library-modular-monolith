@@ -132,7 +132,10 @@ function byHandlerId(left: RegisteredHandler, right: RegisteredHandler): number 
 
 const emptyHandlers: readonly RegisteredHandler[] = Object.freeze([])
 
-export function createBus({ modules }: BusOptions): Bus {
+export function createBus(options: BusOptions): Bus {
+  // Lead review: a copy, so a module added to the caller's map later cannot skip the wiring
+  // check that seal() made.
+  const modules: Readonly<Record<string, ModulePorts>> = Object.freeze({ ...options.modules })
   const handlers: RegisteredHandler[] = []
   let sealed = false
   let handlersByType: Readonly<Record<string, readonly RegisteredHandler[]>> = {}

@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   createBus,
   createDispatcher,
+  DuplicateReceiptError,
   type Bus,
   type Clock,
   type DomainEvent,
@@ -480,4 +481,30 @@ test('a row waiting for a retry holds later rows of its aggregate only', () => {
   clock.advance(50)
   dispatcher.dispatchOnce()
   assert.deepEqual(seen, ['b-1', 'a-1', 'a-2'])
+})
+
+// Lead review: a DuplicateReceiptError for another (event, handler) pair, raised by the handler
+// itself, is an ordinary failure, not a delivery.
+test('a handler raising a DuplicateReceiptError for another pair is a failure', () => {
+  const lending = createMemoryModule({
+    publishes: { patron: ['PatronCreated'] },
+    handles: { patron: ['PatronCreated'] },
+  })
+  const clock = new FakeClock()
+  const bus = createBus({ modules: { lending } })
+  bus.subscribe(
+    { handlerId: 'h1', module: 'lending', component: 'patron', type: 'PatronCreated' },
+    () => {
+      throw new DuplicateReceiptError('other-event', 'h1')
+    },
+  )
+  bus.seal()
+  const dispatcher = makeDispatcher({ bus, clock })
+
+  append(lending.outbox, makeEvent('PatronCreated', 'event-1', 'aggregate-1'))
+
+  assert.equal(dispatcher.dispatchOnce(), 1)
+  assert.equal(lending.outbox.isSent('event-1'), false)
+  assert.equal(lending.outbox.attempts('event-1', 'h1'), 1)
+  assert.equal(lending.receipts.has('event-1', 'h1'), false)
 })

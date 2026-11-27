@@ -321,3 +321,17 @@ test('publisherFor treats constructor as an ordinary unknown name', () => {
   )
   assert.equal(lending.outbox.stored().length, 0)
 })
+
+// Lead review: the bus copies the modules map, so a module added to the caller's map after
+// createBus is not seen, and seal() has checked every module the bus will ever use.
+test('a module added to the caller map after createBus is not seen', () => {
+  const modules: Record<string, ModulePorts> = {
+    lending: createMemoryModule({ publishes: {}, handles: {} }),
+  }
+  const bus = createBus({ modules })
+  modules.catalogue = createMemoryModule({ publishes: {}, handles: {} })
+  bus.seal()
+
+  assert.deepEqual(bus.moduleNames(), ['lending'])
+  assert.throws(() => bus.ports('catalogue'), /unknown module: catalogue/)
+})
