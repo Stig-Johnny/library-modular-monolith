@@ -1,15 +1,18 @@
 ---
 title: Verification
-status: updated by hand 2026-11-27 — G1, G2, the static parts of G3 and G4 and G3's start-up half (commons, J05) built; the rest designed
+status: updated by hand 2026-11-27 — G1, G2, G3, G4 (static and runtime halves), G6, G8 and G7's type check built; G5 and the rest of G7 designed
 ---
 
 # Verification
 
-`node tools/verify/all.ts` runs the gates; G7 is the type check and test run. Both run in the
-worker VM and, once G7 lands, in CI. **Built so far:** the contract parser, G1 and G2 (each broken
-fixture fails with its expected message; `node --test` checks that), and the static parts of G3
-and G4, and G3's start-up half (the bus's `seal()`, J05). G4's runtime half, G5, G6 and G7 are
-designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
+`node tools/verify/all.ts` runs the gates; G7 is the type check and test run. All of it runs in
+the worker VM (`repo-tool check all`: tests, gates, then types) and, once a workflow exists, in
+CI. **Built so far:** the contract parser, G1 and G2 (each broken fixture fails with its expected
+message; `node --test` checks that), the static parts of G3 and G4, G3's start-up half (the bus's
+`seal()`, J05), G4's runtime half (the per-owner SQL capability, J06), and G7's type check
+(`tsc --noEmit --strict` with TypeScript 6.0.3 in the worker VM; a deliberate type error fails it).
+G6 (clones) and G8 (code standards) run on the real repository (D19). G5 and G7's coverage
+and mutation parts are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
 
 ## Gates
 
@@ -20,8 +23,9 @@ designed below and not built. A gate counts as working only once its broken fixt
 | **G3 Events** | [events.md](../architecture/events.md) | A manifest or a registered handler differs from the diagram, in either direction; a publish the manifest does not allow for the publisher it names |
 | **G4 Data** | [data.md](../architecture/data.md) | `node:sqlite`, `.exec(` or `.prepare(` outside a module's factory; SQL naming another owner's table; `ATTACH`; SQL the gate cannot analyse |
 | **G5 Flows** | [flows/](../architecture/flows/) | A recorded flow differs from its diagram (rules below); a flow has no test; a final-state assertion fails |
-| **G6 Clones** | — | A clone of 60 or more normalised tokens (identifiers and literals replaced) in `src/` or `tools/`, unless listed in `tools/verify/duplicates-baseline.json` |
-| **G7 Types and tests** | — | `tsc --noEmit --strict` fails (once `typescript` is approved); a test fails; a domain file under 90 % line coverage, counting files no test loads as 0 %; a policy mutant survives |
+| **G6 Clones** | — | A clone of 60 or more normalised tokens (names and literals replaced; import and re-export statements left out) in `src/` or `tools/verify` (not tests or fixtures), unless `tools/verify/duplicates-baseline.json` waives that one clone by its fingerprint, with an owner, a rationale and an expiry. An expired exception fails, and so does one that matches no clone any more. Built (D19) |
+| **G7 Types and tests** | — | `tsc --noEmit --strict` fails (built); a test fails; a domain file under 90 % line coverage, counting files no test loads as 0 %; a policy mutant survives |
+| **G8 Code standards** | [code standards](../code-standards.md) | In `src/`: a cast (`as`) without a one-line reason on the line above; an export no other `src/` file imports (followed through re-exports; a face's export must be imported from outside its directory; a use by tests alone does not count; an exported error class counts once anything names it). In tests: an assertion other than `assert.fail` inside an `if`. Built (D19) |
 
 Each gate has a broken project under `tools/verify/fixtures/<gate>/`: an illegal import, a cycle, a
 layer violation, an undeclared handler, a cross-owner query, an `ATTACH`, a flow out of order, a
@@ -172,14 +176,16 @@ scanner keeps the raw text of templates tagged `.sql`) and:
 - fails on `.exec` and `.prepare` (also `.exec?.(` and `['exec']`) anywhere except the module's
   `database.ts` (a value import of `node:sqlite` outside it is already G2's). Inside the factory,
   their argument must be a string literal, and G4 analyses it like a template, owned by the module.
+  One exception (J06): the factory may hand the runtime capability a function in exactly the shape
+  `(checkedSql: string) => db.prepare(checkedSql)`, which prepares text the capability has already
+  checked. G4 cannot see that only the capability calls it; review does.
 
 The static rules are a detector. Aliases the scanner cannot follow (`const { sql: q } = db`) are
-caught at runtime: each capability belongs to one owner and checks every statement itself (J06,
-not built yet).
+caught at runtime: each capability belongs to one owner and checks every statement itself
+(`src/commons/owner-sql.ts`, J06; four fresh security rounds in [J06](../reviews/J06.md)).
 
 The factory's own SQL (creating tables, the outbox, receipts and dead letters) is in `database.ts`
-and is owned by the module. The same rules run again at runtime inside the capability (J06, not
-built yet).
+and is owned by the module. The same rules run again at runtime inside the capability (J06).
 
 ## G5: how a flow is compared
 
@@ -212,9 +218,10 @@ assertFinalState(app, { book: 'onHold', heldBy: 'A' });
   `(eventId, handlerId)` in its own module's database, in the same transaction as its effects and any
   events it publishes. A repeat with an existing receipt is skipped.
 - An outbox row is marked sent when **all** its handlers have committed.
-- A failing handler is retried with backoff, up to 5 attempts, then the event is moved to
-  `*_dead_letters` and later events for the **same publishing aggregate** are held until it is
-  replayed or skipped by an operator command. Held streams and dead letters are metrics with alerts
+- A failing handler is retried with backoff, up to 5 attempts, then the event is dead-lettered:
+  today in the outbox row itself (its dead-letter column, J06); from P3 also in `*_dead_letters`,
+  where the operator's replay and skip commands work. Later events for the **same publishing
+  aggregate** are held until it is replayed or skipped. Held streams and dead letters are metrics with alerts
   (ADR 0006).
 - Crash tests stop the dispatcher between handlers, after a handler's commit and before marking
   sent, and before a handler's commit. Each asserts no lost and no double effect.
@@ -294,6 +301,50 @@ Rules the tests pin down:
   runs once more.
 - Two components that publish the same `aggregateId` string in one module share a hold, which
   holds more than needed, never less.
+
+## SQLite and the pilot slice (J06)
+
+J06 puts the commons ports on SQLite and builds the pilot slice. Rulings (owner, 2026-11-27):
+
+- **One copy of the delivery logic.** Each module's `database.ts` opens its database, creates its
+  tables and prepares its statements as string literals naming its own tables (G4 reads them as
+  owned by the module). It hands the prepared statements, as a small `Statement` port
+  (`run`, `get`, `all`), to commons adapters that implement `OutboxStore`, `ReceiptStore` and
+  `Transaction`. Commons holds no SQL text and imports no built-in. The SQLite adapters pass
+  `test/support/port-contracts.ts` unchanged.
+- **Outbox rows carry their delivery state.** `<module>_outbox` has the event, its publisher, a
+  sent flag, the attempts per handler, the next attempt time and the dead letters per handler
+  (JSON text columns). `due(now)` reads the unsent rows in `seq` order and applies the ordering
+  rules (held aggregates, rows not yet due and the later rows of their aggregate) in commons
+  code, so the rules are written once for every adapter. `lending_dead_letters` stays for the
+  operator's replay and skip commands (P3).
+- **Receipts.** `lending_receipts` serves every lending handler, keyed by `(eventId, handlerId)`
+  as its primary key; the adapter maps the key violation to `DuplicateReceiptError`. `catalogue`
+  handles no events, so its `ReceiptStore` is commons' refusing store: any call throws
+  (`seal()` already guarantees no catalogue handler exists).
+- **Transactions.** `BEGIN IMMEDIATE`, `COMMIT`, `ROLLBACK` come from the factory; the commons
+  adapter refuses nesting with `NestedTransactionError`. Use cases never open a transaction: the
+  dispatcher opens one per handler, and a module's facade opens one per command.
+- **Runtime SQL capability.** Each owner (component, or the module for its own tables) gets
+  `{ sql }`, a tagged template built by a commons function from the owner's table list. It checks
+  every statement at run time with the same rules as G4 (owner's tables only, no `ATTACH`,
+  `PRAGMA` or quoted identifiers, one statement, values only in `${}`), then runs it through the
+  factory's statement port.
+- **Manifests are complete.** G3 compares each module's `module.ts` with that module's whole part
+  of the `events` contract, and `seal()` requires a handler for every `handles` entry. So J06
+  lists every event, and `book` and `dailysheet` get real handlers for every event they handle
+  (small state changes). The publishers of events outside the slice (checkout, return, expiry,
+  overdue) come in P4 and P5; until then nothing publishes them.
+- **Not in J06:** the `patronprofile` HTTP endpoint and the G5 recorder (J07; J06's flow tests
+  drive `patron`'s application API and assert final state only), the version-conflict test with
+  two dispatchers (J07), and replay or skip of dead letters (P3).
+
+| Job | Builds | Done when |
+|---|---|---|
+| J06-A | Commons SQLite adapters over the `Statement` port, the refusing receipt store, the runtime SQL capability | The port contract suite passes on SQLite unchanged; the capability refuses `ATTACH` and another owner's table |
+| J06-B | `catalogue`: database factory, `AddBookInstance`, `module.ts` | Adding a copy persists it and appends one outbox row in one transaction |
+| J06-C | `lending`: database factory, `patron` (`PlaceOnHold`, policies, `CancelDuplicateHold`), `book` (state, `BookDuplicateHoldFound`), `module.ts` | Policy and duplicate tests pass through the ports |
+| J06-D | `dailysheet`, `main.ts` wiring, flow tests for the three pilot flows (final state) | Each flow's final state holds; the stale-view duplicate ends with A holding the book |
 
 ## Concurrency: two different tests
 

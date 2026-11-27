@@ -159,10 +159,12 @@ test('publisherFor appends allowed events and refuses the rest', () => {
 
   const stored = lending.outbox.stored()
   assert.equal(stored.length, 1)
-  assert.equal(stored[0].seq, 1)
-  assert.deepEqual(stored[0].event, event)
-  assert.deepEqual(stored[0].attempts, {})
-  assert.deepEqual(stored[0].publisher, { module: 'lending', component: 'patron' })
+  const row = stored[0]
+  assert.ok(row !== undefined)
+  assert.equal(row.seq, 1)
+  assert.deepEqual(row.event, event)
+  assert.deepEqual(row.attempts, {})
+  assert.deepEqual(row.publisher, { module: 'lending', component: 'patron' })
 
   assert.throws(
     () => publish(makeEvent('BookHoldCanceled')),
@@ -320,6 +322,28 @@ test('publisherFor treats constructor as an ordinary unknown name', () => {
     (error: unknown) => error instanceof PublisherError,
   )
   assert.equal(lending.outbox.stored().length, 0)
+})
+
+test('ports and handlersFor treat constructor as an ordinary unknown name', () => {
+  const lending = createMemoryModule(lendingManifest())
+  const bus = createBus({ modules: { lending } })
+  bus.subscribe(
+    {
+      handlerId: 'hold-handler',
+      module: 'lending',
+      component: 'book',
+      type: 'BookPlacedOnHold',
+    },
+    () => {},
+  )
+  bus.seal()
+
+  assert.throws(
+    () => bus.ports('constructor'),
+    (error: unknown) =>
+      error instanceof Error && error.message === 'unknown module: constructor',
+  )
+  assert.deepEqual(bus.handlersFor('constructor'), [])
 })
 
 // Lead review: the bus copies the modules map, so a module added to the caller's map after

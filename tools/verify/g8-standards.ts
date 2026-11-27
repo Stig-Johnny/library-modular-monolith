@@ -1,0 +1,296 @@
+// G8: the parts of docs/code-standards.md a scanner can check (D19).
+// 1. Every `as` in src/ has a one-line reason in a comment on the line above (`as const` and
+//    import or export renames are not casts).
+// 2. No assertion inside an `if` in a test: an assertion that can be skipped proves nothing
+//    (`assert.fail` is the exception: it is how a test narrows a result).
+// 3. No unused export in src/: another src/ file imports it (tests do not count), and a name a
+//    face (`index.ts`) exports is imported from outside the face's own directory.
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import path from 'node:path'
+
+import { scanFailure } from './gate.ts'
+import { tokenize, type Token } from './imports.ts'
+
+export type StandardsViolation = { file: string; line: number; message: string }
+
+type Source = { file: string; absolute: string; text: string; tokens: Token[] }
+
+function typeScriptFiles(root: string): string[] {
+  if (!existsSync(root)) return []
+  return readdirSync(root, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .sort()
+}
+
+// Tests may hold non-ASCII on purpose (inputs the SQL capability must refuse); the test rule
+// does not look at them, so test files are read with each such character as '?'.
+const NOT_ASCII = /[^\t\n\x20-\x7e]/g
+
+function load(root: string, base: string, lenient: boolean): Source[] {
+  return typeScriptFiles(root).map((absolute) => {
+    const raw = readFileSync(absolute, 'utf8')
+    const text = lenient ? raw.replace(NOT_ASCII, '?') : raw
+    return { file: path.relative(base, absolute), absolute, text, tokens: tokenize(text, absolute).tokens }
+  })
+}
+
+function isPunctuation(token: Token | undefined, value: string): boolean {
+  return token?.type === 'punctuation' && token.value === value
+}
+
+function isIdentifier(token: Token | undefined, value: string): boolean {
+  return token?.type === 'identifier' && token.value === value
+}
+
+/** Indexes of tokens inside the braces of `import {...}` and `export {...}` statements. */
+function moduleBraceIndexes(tokens: Token[]): Set<number> {
+  const inside = new Set<number>()
+  for (const [index, token] of tokens.entries()) {
+    if (!isIdentifier(token, 'import') && !isIdentifier(token, 'export')) continue
+    let at = index + 1
+    if (isIdentifier(tokens[at], 'type')) at += 1
+    if (!isPunctuation(tokens[at], '{')) continue
+    for (at += 1; at < tokens.length && !isPunctuation(tokens[at], '}'); at += 1) inside.add(at)
+  }
+  return inside
+}
+
+function castsWithoutReason(source: Source): StandardsViolation[] {
+  const lines = source.text.split('\n')
+  const renames = moduleBraceIndexes(source.tokens)
+  const violations: StandardsViolation[] = []
+  for (const [index, token] of source.tokens.entries()) {
+    if (!isIdentifier(token, 'as') || renames.has(index)) continue
+    if (isPunctuation(source.tokens[index - 1], '*')) continue
+    if (isIdentifier(source.tokens[index + 1], 'const')) continue
+    const above = lines[token.line - 2]?.trim() ?? ''
+    if (!above.startsWith('//')) {
+      violations.push({
+        file: source.file,
+        line: token.line,
+        message: 'a cast (`as`) needs a one-line reason in a comment on the line above',
+      })
+    }
+  }
+  return violations
+}
+
+/** The index of the token that closes the bracket opened at `open`, or -1. */
+function closing(tokens: Token[], open: number, left: string, right: string): number {
+  let depth = 0
+  for (let at = open; at < tokens.length; at += 1) {
+    if (isPunctuation(tokens[at], left)) depth += 1
+    if (isPunctuation(tokens[at], right)) {
+      depth -= 1
+      if (depth === 0) return at
+    }
+  }
+  return -1
+}
+
+function assertionsInsideIf(source: Source): StandardsViolation[] {
+  const violations: StandardsViolation[] = []
+  const { tokens } = source
+  for (const [index, token] of tokens.entries()) {
+    if (!isIdentifier(token, 'if') || !isPunctuation(tokens[index + 1], '(')) continue
+    const conditionEnd = closing(tokens, index + 1, '(', ')')
+    if (conditionEnd < 0) continue
+    const bodyStart = conditionEnd + 1
+    const bodyEnd = isPunctuation(tokens[bodyStart], '{')
+      ? closing(tokens, bodyStart, '{', '}')
+      : tokens.findIndex((later, at) => at > bodyStart && (isPunctuation(later, ';') || later.line > (tokens[bodyStart]?.line ?? 0)))
+    const end = bodyEnd < 0 ? tokens.length : bodyEnd
+    for (let at = bodyStart; at < end; at += 1) {
+      const candidate = tokens[at]
+      if (!isIdentifier(candidate, 'assert') || isPunctuation(tokens[at - 1], '.')) continue
+      if (isPunctuation(tokens[at + 1], '.') && isIdentifier(tokens[at + 2], 'fail')) continue
+      violations.push({
+        file: source.file,
+        line: candidate?.line ?? token.line,
+        message: 'an assertion inside an `if` can be skipped; assert the condition, then the value',
+      })
+    }
+  }
+  return violations
+}
+
+/** Names a file exports: declarations, `export { a, b as c }` and re-exports by name. */
+function exportedNames(tokens: Token[]): { name: string; line: number }[] {
+  const names: { name: string; line: number }[] = []
+  for (const [index, token] of tokens.entries()) {
+    if (!isIdentifier(token, 'export')) continue
+    let at = index + 1
+    if (isIdentifier(tokens[at], 'type') && isPunctuation(tokens[at + 1], '{')) at += 1
+    if (isPunctuation(tokens[at], '{')) {
+      for (at += 1; at < tokens.length && !isPunctuation(tokens[at], '}'); at += 1) {
+        const name = tokens[at]
+        const next = tokens[at + 1]
+        if (name?.type !== 'identifier' || isIdentifier(name, 'type') || isIdentifier(name, 'as')) continue
+        if (isIdentifier(next, 'as')) continue
+        names.push({ name: name.value, line: name.line })
+      }
+      continue
+    }
+    while (['async', 'declare', 'abstract'].some((word) => isIdentifier(tokens[at], word))) at += 1
+    const kind = tokens[at]
+    const name = tokens[at + 1]
+    if (kind?.type === 'identifier' && ['function', 'const', 'let', 'class', 'type', 'interface'].includes(kind.value) && name?.type === 'identifier') {
+      names.push({ name: name.value, line: name.line })
+    }
+  }
+  return names
+}
+
+type ModuleStatement =
+  | { kind: 'import'; target: string; names: string[] | 'all' }
+  | { kind: 'reexport'; target: string; names: { local: string; exported: string }[] | 'all' }
+
+/** Where an `export * from` or `export [type] { ... } from` statement ends (its specifier), or -1. */
+function reexportSpecifier(tokens: Token[], index: number): number {
+  let at = index + 1
+  if (isPunctuation(tokens[at], '*')) {
+    at += 1
+    if (isIdentifier(tokens[at], 'as')) at += 2
+  } else {
+    if (isIdentifier(tokens[at], 'type')) at += 1
+    if (!isPunctuation(tokens[at], '{')) return -1
+    at = closing(tokens, at, '{', '}') + 1
+    if (at === 0) return -1
+  }
+  return isIdentifier(tokens[at], 'from') && tokens[at + 1]?.type === 'string' ? at + 1 : -1
+}
+
+/** Where an import statement ends (its specifier string), or -1 for a dynamic import or import.meta. */
+function importSpecifier(tokens: Token[], index: number): number {
+  if (isPunctuation(tokens[index + 1], '(') || isPunctuation(tokens[index + 1], '.')) return -1
+  for (let at = index + 1; at < tokens.length; at += 1) {
+    if (tokens[at]?.type === 'string') return at
+  }
+  return -1
+}
+
+/** Names of `class X extends ...Error` declarations in a file. */
+function errorClasses(tokens: Token[]): Set<string> {
+  const names = new Set<string>()
+  for (const [index, token] of tokens.entries()) {
+    const name = tokens[index + 1]
+    const parent = tokens[index + 3]
+    if (isIdentifier(token, 'class') && name?.type === 'identifier' && isIdentifier(tokens[index + 2], 'extends') && parent?.type === 'identifier' && parent.value.endsWith('Error')) {
+      names.add(name.value)
+    }
+  }
+  return names
+}
+
+/** The relative `import ... from` and `export ... from` statements of a file, resolved to files. */
+function moduleStatements(source: Source): ModuleStatement[] {
+  const statements: ModuleStatement[] = []
+  const { tokens } = source
+  for (const [index, token] of tokens.entries()) {
+    const isImport = isIdentifier(token, 'import')
+    if (!isImport && !isIdentifier(token, 'export')) continue
+    const end = isImport ? importSpecifier(tokens, index) : reexportSpecifier(tokens, index)
+    const specifier = tokens[end]
+    if (end < 0 || specifier?.type !== 'string' || !specifier.value.startsWith('.')) continue
+    const target = path.resolve(path.dirname(source.absolute), specifier.value)
+    const body = tokens.slice(index + 1, end)
+    if (body.some((part) => isPunctuation(part, '*'))) {
+      statements.push(isImport ? { kind: 'import', target, names: 'all' } : { kind: 'reexport', target, names: 'all' })
+      continue
+    }
+    const pairs: { local: string; exported: string }[] = []
+    for (let at = 0; at < body.length; at += 1) {
+      const name = body[at]
+      if (name?.type !== 'identifier' || ['type', 'as', 'from'].includes(name.value)) continue
+      if (isIdentifier(body[at - 1], 'as')) continue
+      const renamed = isIdentifier(body[at + 1], 'as') ? body[at + 2] : undefined
+      pairs.push({ local: name.value, exported: renamed?.type === 'identifier' ? renamed.value : name.value })
+    }
+    statements.push(isImport ? { kind: 'import', target, names: pairs.map((pair) => pair.local) } : { kind: 'reexport', target, names: pairs })
+  }
+  return statements
+}
+
+/**
+ * Exports no other src/ file imports (review S-17). A use is an import of that binding, followed
+ * through re-exports; a face's export counts only when imported from outside the face's directory.
+ * Tests do not count: an export only a test uses is code nothing runs.
+ */
+function unusedExports(sources: Source[], exporters: Source[], everyone: Source[]): StandardsViolation[] {
+  const byFile = new Map(sources.map((source) => [source.absolute, source]))
+  const statements = new Map(sources.map((source) => [source.absolute, moduleStatements(source)]))
+  const used = new Set<string>()
+  const pending: { file: string; name: string }[] = []
+  const marked = new Set<string>()
+  const markAll = (file: string): void => {
+    const target = byFile.get(file)
+    if (target === undefined || marked.has(file)) return
+    marked.add(file)
+    for (const { name } of exportedNames(target.tokens)) pending.push({ file, name })
+    for (const statement of statements.get(file) ?? []) {
+      if (statement.kind === 'reexport' && statement.names === 'all') markAll(statement.target)
+    }
+  }
+  for (const importer of sources) {
+    for (const statement of statements.get(importer.absolute) ?? []) {
+      if (statement.kind !== 'import') continue
+      const isFace = path.basename(statement.target) === 'index.ts'
+      if (isFace && importer.absolute.startsWith(path.dirname(statement.target) + path.sep)) continue
+      if (statement.names === 'all') markAll(statement.target)
+      else for (const name of statement.names) pending.push({ file: statement.target, name })
+    }
+  }
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const key = `${next.file}\0${next.name}`
+    if (used.has(key)) continue
+    used.add(key)
+    for (const statement of statements.get(next.file) ?? []) {
+      if (statement.kind !== 'reexport') continue
+      if (statement.names === 'all') pending.push({ file: statement.target, name: next.name })
+      else {
+        for (const pair of statement.names) {
+          if (pair.exported === next.name) pending.push({ file: statement.target, name: pair.local })
+        }
+      }
+    }
+  }
+  const violations: StandardsViolation[] = []
+  for (const source of exporters) {
+    const isFace = path.basename(source.file) === 'index.ts'
+    for (const { name, line } of exportedNames(source.tokens)) {
+      if (used.has(`${source.absolute}\0${name}`)) continue
+      // A thrown error's class is how callers and tests recognise the failure: it is API even when
+      // only a test names it.
+      // Review N-d: the exemption needs at least one reference somewhere (src/ or tests).
+      if (errorClasses(source.tokens).has(name) && everyone.some((other) => other !== source && other.tokens.some((token) => token.type === 'identifier' && token.value === name))) continue
+      violations.push({
+        file: source.file,
+        line,
+        message: isFace
+          ? `\`${name}\` is exported by a face but imported by nothing outside it`
+          : `\`${name}\` is exported but no other src/ file imports it`,
+      })
+    }
+  }
+  return violations
+}
+
+/** G8 over src/ (casts, unused exports) and test/ (assertions inside `if`). */
+export function checkStandards(srcDir: string, testDir: string, base: string): StandardsViolation[] {
+  let src: Source[]
+  let tests: Source[]
+  try {
+    src = load(srcDir, base, false)
+    tests = load(testDir, base, true)
+  } catch (error) {
+    return [scanFailure(error, base)]
+  }
+  // main.ts is the composition root: what it exports is the program's entry, used by nothing.
+  const exporters = src.filter((source) => source.file !== path.join(path.relative(base, srcDir), 'main.ts'))
+  return [
+    ...src.flatMap(castsWithoutReason),
+    ...unusedExports(src, exporters, [...src, ...tests]),
+    ...tests.flatMap(assertionsInsideIf),
+  ].sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1))
+}

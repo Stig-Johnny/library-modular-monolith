@@ -28,6 +28,7 @@ Storming, contracts kept as diagrams, gates that hold the code to them, and even
 | [Event Storming](docs/domain/event-storming.md) | What happens in a library; where the boundary is |
 | [Architecture](docs/architecture/README.md) | C4 views and the five contracts |
 | [Verification](docs/verification/README.md) | Gates G1–G7, how each can fail, the test layers |
+| [Code standards](docs/code-standards.md) | What every change is held to, by the gates and by review |
 | [Java reference](docs/java-reference/README.md) | Scenarios to reproduce, and findings in the original |
 | [Worker](docs/worker.md) | How the AI worker is bounded, and what each job records |
 | [Decisions](docs/adr/) and [log](docs/decisions-log.md) | ADRs 0001–0006, and who decided what |

@@ -1,6 +1,8 @@
 import { lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 
+import { elementAt } from './checked.ts'
+
 export class ImportError extends Error {
   file: string
   line: number
@@ -26,7 +28,13 @@ export type SqlTemplate = { line: number; text: string }
 
 export type SqlMisuse = { line: number; otherTag?: boolean }
 
-export type Call = { line: number; name: 'exec' | 'prepare'; arg: string | null }
+export type Call = {
+  line: number
+  name: 'exec' | 'prepare'
+  arg: string | null
+  /** J06: the one exact shape `(checkedSql: string) => <db>.prepare(checkedSql)`. */
+  checked: boolean
+}
 
 export type Token =
   | { type: 'identifier'; value: string; line: number }
@@ -115,8 +123,8 @@ export function tokenize(
   }
 
   function decodeEscape(): string {
-    const c = source[index]
-    if (c === undefined) fail(line)
+    if (index >= source.length) fail(line)
+    const c = source.charAt(index)
     switch (c) {
       case 'b':
         index += 1
@@ -179,7 +187,7 @@ export function tokenize(
     index += 1
     let value = ''
     while (index < source.length) {
-      const c = source[index]
+      const c = source.charAt(index)
       if (c === quote) {
         index += 1
         return { type: 'string', value, line: startLine }
@@ -230,7 +238,7 @@ export function tokenize(
   function readNumber(): void {
     const startLine = line
     let value = ''
-    while (index < source.length && NUMBER_PART.test(source[index])) {
+    while (index < source.length && NUMBER_PART.test(source.charAt(index))) {
       value += source[index]
       index += 1
     }
@@ -241,7 +249,7 @@ export function tokenize(
   function readIdentifier(): void {
     const startLine = line
     let value = ''
-    while (index < source.length && IDENTIFIER_PART.test(source[index])) {
+    while (index < source.length && IDENTIFIER_PART.test(source.charAt(index))) {
       value += source[index]
       index += 1
     }
@@ -257,7 +265,7 @@ export function tokenize(
   function scanTemplateExpression(templateStartLine: number): void {
     let depth = 1
     while (index < source.length) {
-      const c = source[index]
+      const c = source.charAt(index)
       if (c === '\n') {
         line += 1
         index += 1
@@ -330,7 +338,7 @@ export function tokenize(
     index += 1
     let inClass = false
     while (index < source.length) {
-      const c = source[index]
+      const c = source.charAt(index)
       if (c === '\\') {
         index += 2
         continue
@@ -340,7 +348,7 @@ export function tokenize(
       else if (c === ']') inClass = false
       else if (c === '/' && !inClass) {
         index += 1
-        while (index < source.length && IDENTIFIER_PART.test(source[index])) index += 1
+        while (index < source.length && IDENTIFIER_PART.test(source.charAt(index))) index += 1
         return
       }
       index += 1
@@ -376,28 +384,28 @@ export function tokenize(
     const text: string[] = []
     index += 1
     while (index < source.length) {
-      const c = source[index]
+      const c = source.charAt(index)
       if (c === '\\') {
         text.push(c)
         index += 1
         if (index >= source.length) fail(startLine)
         if (source[index] === '\n') {
           line += 1
-          text.push(source[index])
+          text.push(source.charAt(index))
           index += 1
           continue
         }
         if (source[index] === '\r') {
-          text.push(source[index])
+          text.push(source.charAt(index))
           index += 1
           if (source[index] === '\n') {
-            text.push(source[index])
+            text.push(source.charAt(index))
             index += 1
           }
           line += 1
           continue
         }
-        text.push(source[index])
+        text.push(source.charAt(index))
         index += 1
         continue
       }
@@ -419,7 +427,7 @@ export function tokenize(
   }
 
   while (index < source.length) {
-    const c = source[index]
+    const c = source.charAt(index)
     if (c === '\n') {
       line += 1
       index += 1
@@ -560,7 +568,7 @@ function matchStaticImport(
     return null
   }
   return {
-    specifier: tokens[index + 1].value,
+    specifier: elementAt(tokens, index + 1).value,
     typeOnly,
     end: index + 2,
   }
@@ -599,7 +607,7 @@ function matchExport(
     return null
   }
   return {
-    specifier: tokens[index + 1].value,
+    specifier: elementAt(tokens, index + 1).value,
     typeOnly,
     end: index + 2,
   }
@@ -610,7 +618,7 @@ function scanRefs(tokens: Token[], file: string): ImportRef[] {
   const refs: ImportRef[] = []
 
   for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index]
+    const token = elementAt(tokens, index)
     if (token.type !== 'identifier') continue
     const previous = tokens[index - 1]
 
@@ -698,7 +706,7 @@ function scanRefs(tokens: Token[], file: string): ImportRef[] {
 function findHazards(tokens: Token[], regexLines: number[]): Hazard[] {
   const hazards: Hazard[] = []
   for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index]
+    const token = elementAt(tokens, index)
     // Second review addition: the Function constructor reached by a key ({ constructor: F }) or a
     // computed name (x['constructor']).
     if (token.type === 'string' && token.value === 'constructor') {
@@ -744,11 +752,11 @@ function findHazards(tokens: Token[], regexLines: number[]): Hazard[] {
 function findCalls(tokens: Token[]): Call[] {
   const calls: Call[] = []
   for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index]
+    const token = elementAt(tokens, index)
     // A bracket string reaches the same member as a dot access, so 'exec' and 'prepare' count.
     if (token.type === 'string') {
       if (token.value === 'exec' || token.value === 'prepare') {
-        calls.push({ line: token.line, name: token.value, arg: null })
+        calls.push({ line: token.line, name: token.value, arg: null, checked: false })
       }
       continue
     }
@@ -761,11 +769,36 @@ function findCalls(tokens: Token[]): Call[] {
     // Re-review fix: only a single string literal counts ("'SELECT ' + table" is not one).
     const arg = isPunctuation(tokens[index + 2], '(') && isString(tokens[index + 3]) &&
       isPunctuation(tokens[index + 4], ')')
-      ? tokens[index + 3].value
+      ? elementAt(tokens, index + 3).value
       : null
-    calls.push({ line: name.line, name: name.value, arg })
+    calls.push({ line: name.line, name: name.value, arg, checked: isCheckedPrepare(tokens, index) })
   }
   return calls
+}
+
+/**
+ * J06 ruling: the factory may prepare text the runtime SQL capability has checked, in exactly one
+ * shape, an arrow whose only parameter is `checkedSql: string` and whose body is
+ * `<db>.prepare(checkedSql)`. `index` is the position of the dot before `prepare`.
+ */
+function isCheckedPrepare(tokens: Token[], index: number): boolean {
+  const at = (offset: number): Token | undefined => tokens[index + offset]
+  const isIdentifier = (token: Token | undefined, value?: string): boolean =>
+    token !== undefined && token.type === 'identifier' && (value === undefined || token.value === value)
+  return (
+    isIdentifier(at(1), 'prepare') &&
+    isPunctuation(at(2), '(') &&
+    isIdentifier(at(3), 'checkedSql') &&
+    isPunctuation(at(4), ')') &&
+    isIdentifier(at(-1)) &&
+    isPunctuation(at(-2), '>') &&
+    isPunctuation(at(-3), '=') &&
+    isPunctuation(at(-4), ')') &&
+    isIdentifier(at(-5), 'string') &&
+    isPunctuation(at(-6), ':') &&
+    isIdentifier(at(-7), 'checkedSql') &&
+    isPunctuation(at(-8), '(')
+  )
 }
 
 /** Scan one source file for imports, re-exports, dynamic-loading hazards, SQL and calls. */
@@ -881,6 +914,7 @@ export type ImportCall = {
   line: number
   name: 'exec' | 'prepare'
   arg: string | null
+  checked: boolean
 }
 
 export type ImportGraph = {
@@ -901,7 +935,7 @@ export function buildImportGraph(srcDir: string): ImportGraph {
   const others: string[] = []
 
   for (const entry of dirents) {
-    const parent = entry.parentPath ?? (entry as { path?: string }).path ?? root
+    const parent = entry.parentPath
     const absolute = path.resolve(parent, entry.name)
     if (entry.isDirectory()) {
       if (entry.name.endsWith('.ts')) others.push(absolute)
@@ -934,7 +968,7 @@ export function buildImportGraph(srcDir: string): ImportGraph {
       sqlMisuses.push({ file, line: misuse.line, otherTag: misuse.otherTag === true })
     }
     for (const call of scanned.calls) {
-      calls.push({ file, line: call.line, name: call.name, arg: call.arg })
+      calls.push({ file, line: call.line, name: call.name, arg: call.arg, checked: call.checked })
     }
     for (const ref of scanned.refs) {
       let resolved: Resolved
@@ -1009,7 +1043,7 @@ export function findCycles(graph: ImportGraph): string[][] {
       } while (current !== node)
       const selfLoop =
         component.length === 1 &&
-        (adjacency.get(component[0]) ?? []).includes(component[0])
+        (adjacency.get(elementAt(component, 0)) ?? []).includes(elementAt(component, 0))
       if (component.length > 1 || selfLoop) {
         components.push([...component].sort())
       }
@@ -1020,6 +1054,6 @@ export function findCycles(graph: ImportGraph): string[][] {
     if (!indices.has(node)) strongConnect(node)
   }
 
-  components.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+  components.sort((a, b) => (elementAt(a, 0) < elementAt(b, 0) ? -1 : elementAt(a, 0) > elementAt(b, 0) ? 1 : 0))
   return components
 }

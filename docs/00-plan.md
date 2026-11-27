@@ -11,6 +11,11 @@ Show, on a small but complete domain, how a modular monolith stays honest when A
 the code: contracts as diagrams, gates that are proven able to fail, event plumbing that survives
 crashes and races, and runtime signals for what gates cannot catch.
 
+It is also an experiment (D19): can the instructions, rules and gates be made good enough that a
+low-cost model writes code we are proud of? So a finding in a worker patch is not quietly fixed by
+the lead: it is traced to the rule, brief or gate that should have prevented it, that is
+improved, and first-pass quality is measured per job ([worker](worker.md#first-pass-quality)).
+
 ## Honesty rules
 
 - The domain, rules and test scenarios are the original authors'. The README credits them; the MIT
@@ -27,6 +32,9 @@ crashes and races, and runtime signals for what gates cannot catch.
 
 ## Phases
 
+Order (D18): the J06 pilot slice, then CI and going public, then P9 and P10 (the same diagrams
+over .NET and Java), then J07. The other phases follow.
+
 | # | Phase | Done when |
 |---|---|---|
 | P0 | Setup: worker profile for this repo, Node 24 in the worker VM, `typescript` review decided | **Done 2026-11-26**: VM verified (41/41 checks, hostile probe refused); `typescript` 6.0.3 approved |
@@ -37,7 +45,7 @@ crashes and races, and runtime signals for what gates cannot catch.
 | P5 | Cancel, checkout, return (behind the `lending.returnBook` flag), expiry and overdue (daily scheduler) | Flows green |
 | P6 | Read models: daily sheet, patron profile HTTP API | Endpoint tests green |
 | P7 | PostgreSQL adapter: one schema and one role per module, two app instances in the race test (if the `pg` review is approved) | Same tests green on PostgreSQL |
-| P8 | Walkthrough script, "break the architecture" demo, provenance and review-effort table | Owner dry run |
+| P8 | Walkthrough script, "break the architecture" demo, provenance and review-effort table; a live view (D21): each backend streams the G5 event log over Server-Sent Events in one shared JSON format, and one static viewer shows it live or replays a recorded run | Owner dry run; the same viewer shows a TypeScript and a C# run |
 | P9 | Same diagrams, second language (D14): C#/.NET port of the pilot slice; a C# extractor feeding the same comparer; .NET SDK reviewed and pinned in the worker VM | "design vs code" reported for TypeScript and C# from one set of contracts; the .NET pilot tests green |
 | P10 | Same diagrams over the original Java (D14): a Java extractor run on `ddd-by-examples/library`, read only | "design vs code" for the original next to both ports |
 

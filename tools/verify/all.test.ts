@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
 
-import { runAll } from './all.ts'
+import { repositoryStandards, runAll } from './all.ts'
+import { elementAt } from './checked.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const contractsDir = path.join(repo, 'docs/architecture')
@@ -66,18 +67,25 @@ test('F: a broken G3 fixture fails with its message', () => {
 test('D: broken contracts fail before any gate runs', () => {
   const result = runAll(goodSrc, path.join(fixturesDir, 'duplicate-across'))
   assert.equal(result.exitCode, 1)
-  assert.ok(result.lines[0].startsWith('contracts: '))
+  assert.ok(elementAt(result.lines, 0).startsWith('contracts: '))
 })
 
 test('E: the real repository parses its contracts and passes', () => {
-  const result = runAll(path.join(repo, 'src'), contractsDir)
-  assert.deepEqual(result.lines, [
+  const result = runAll(path.join(repo, 'src'), contractsDir, repositoryStandards(repo, '2026-11-27'))
+  // J06: the real src/ grows job by job, so the built counts move. Every gate must still pass,
+  // and each contract is reported with its full number of edges.
+  assert.deepEqual(result.lines.slice(0, 2), [
     'contracts: 12 parsed',
-    // src/ exists since J05 (commons only): every gate passes on it.
-    'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s)',
-    'design vs code: modules 0/6 edges built',
-    'design vs code: lending-components 0/16 edges built',
-    'design vs code: events 0/26 edges built',
+    'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s); G6: 0 violation(s); G8: 0 violation(s)',
   ])
+  const design = result.lines.slice(2)
+  assert.equal(design.length, 3)
+  const totals = ['modules', 'lending-components', 'events'].map((name, index) => {
+    const match = new RegExp('^design vs code: ' + name + ' (\\d+)/(\\d+) edges built$').exec(elementAt(design, index))
+    assert.ok(match, design[index])
+    assert.ok(Number(match[1]) <= Number(match[2]))
+    return Number(match[2])
+  })
+  assert.deepEqual(totals, [6, 16, 26])
   assert.equal(result.exitCode, 0)
 })

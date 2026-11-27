@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { elementAt, group } from './checked.ts'
 
 export type Edge = { from: string; to: string; line: number }
 export type DatabaseNode = { id: string; label: string }
@@ -66,27 +67,27 @@ export function extractContracts(markdown: string, file: string): Contract[] {
   let index = 0
 
   while (index < lines.length) {
-    const fence = FENCE.exec(lines[index].trimEnd())
+    const fence = FENCE.exec(elementAt(lines, index).trimEnd())
     if (fence === null) {
       index += 1
       continue
     }
 
-    const fenceChar = fence[1][0]
-    const fenceLength = fence[1].length
-    const info = fence[2].trim()
+    const fenceChar = group(fence, 1).charAt(0)
+    const fenceLength = group(fence, 1).length
+    const info = group(fence, 2).trim()
     const isMermaid =
       fenceChar === '`' && fenceLength === 3 && info === 'mermaid'
     const fenceLine = index + 1
 
     let closing = index + 1
     while (closing < lines.length) {
-      const candidate = FENCE.exec(lines[closing].trim())
+      const candidate = FENCE.exec(elementAt(lines, closing).trim())
       if (
         candidate !== null &&
-        candidate[1][0] === fenceChar &&
-        candidate[1].length >= fenceLength &&
-        candidate[2].trim() === ''
+        group(candidate, 1).charAt(0) === fenceChar &&
+        group(candidate, 1).length >= fenceLength &&
+        group(candidate, 2).trim() === ''
       ) {
         break
       }
@@ -129,7 +130,7 @@ export function extractContracts(markdown: string, file: string): Contract[] {
       throw new ContractError(file, markerLine, 'malformed contract marker')
     }
 
-    const name = marker[1]
+    const name = group(marker, 1)
     if (first !== 'sequenceDiagram' && name === 'flow') {
       throw new ContractError(
         file,
@@ -208,7 +209,7 @@ export function requireContract(
     const suffix = file === undefined ? '' : ` in ${file}`
     throw new Error(`missing contract ${name}${suffix}`)
   }
-  return matches[0]
+  return elementAt(matches, 0)
 }
 
 function parseFlowchart(
@@ -224,7 +225,7 @@ function parseFlowchart(
   const seenDatabases = new Set<string>()
 
   for (let index = 2; index < content.length; index += 1) {
-    const text = content[index].trim()
+    const text = elementAt(content, index).trim()
     const line = fenceLine + 1 + index
     if (text === '' || text.startsWith('%%')) {
       continue
@@ -232,9 +233,9 @@ function parseFlowchart(
 
     const event = EVENT_LINE.exec(text)
     if (event !== null) {
-      const from = event[1]
-      const id = event[2]
-      const label = event[3]
+      const from = group(event, 1)
+      const id = group(event, 2)
+      const label = group(event, 3)
       if (id !== label) {
         throw new ContractError(
           file,
@@ -252,9 +253,9 @@ function parseFlowchart(
 
     const database = DATABASE_LINE.exec(text)
     if (database !== null) {
-      const from = database[1]
-      const id = database[2]
-      const label = database[3]
+      const from = group(database, 1)
+      const id = group(database, 2)
+      const label = group(database, 3)
       edges.push({ from, to: id, line })
       if (!seenDatabases.has(id)) {
         seenDatabases.add(id)
@@ -265,7 +266,7 @@ function parseFlowchart(
 
     const edge = EDGE_LINE.exec(text)
     if (edge !== null) {
-      edges.push({ from: edge[1], to: edge[2], line })
+      edges.push({ from: group(edge, 1), to: group(edge, 2), line })
       continue
     }
 
@@ -295,8 +296,8 @@ function parseSequence(
   const testMatch = /^%% test: (\S+)$/.exec(testText)
   if (
     testMatch === null ||
-    !testMatch[1].endsWith('.test.ts') ||
-    testMatch[1].startsWith('/')
+    !group(testMatch, 1).endsWith('.test.ts') ||
+    group(testMatch, 1).startsWith('/')
   ) {
     throw new ContractError(
       file,
@@ -304,7 +305,7 @@ function parseSequence(
       'third line must be "%% test: <relative path ending in .test.ts>"',
     )
   }
-  const test = testMatch[1]
+  const test = group(testMatch, 1)
 
   const actors: string[] = []
   const participants: string[] = []
@@ -312,7 +313,7 @@ function parseSequence(
   const pending: SequenceMessage[] = []
 
   for (let index = testIndex + 1; index < content.length; index += 1) {
-    const text = content[index].trim()
+    const text = elementAt(content, index).trim()
     const line = fenceLine + 1 + index
     if (text === '' || text.startsWith('%%')) {
       continue
@@ -320,8 +321,8 @@ function parseSequence(
 
     const declaration = DECLARATION_LINE.exec(text)
     if (declaration !== null) {
-      const declarationKind = declaration[1]
-      const declaredName = declaration[2]
+      const declarationKind = group(declaration, 1)
+      const declaredName = group(declaration, 2)
       if (declared.has(declaredName)) {
         throw new ContractError(
           file,
@@ -345,9 +346,9 @@ function parseSequence(
         throw new ContractError(file, line, 'message text must not be empty')
       }
       pending.push({
-        from: message[1],
-        to: message[3],
-        kind: message[2] === '->>' ? 'command' : 'event',
+        from: group(message, 1),
+        to: group(message, 3),
+        kind: group(message, 2) === '->>' ? 'command' : 'event',
         text: textPart,
         line,
       })

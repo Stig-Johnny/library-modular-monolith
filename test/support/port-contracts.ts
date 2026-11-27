@@ -45,7 +45,10 @@ export function outboxContract(name: string, make: () => OutboxStore): void {
     const rows = outbox.due(0)
     assert.deepEqual(ids(rows), ['first', 'second', 'third'])
     for (let index = 1; index < rows.length; index += 1) {
-      assert.ok(rows[index].seq > rows[index - 1].seq)
+      const current = rows[index]
+      const previous = rows[index - 1]
+      assert.ok(current !== undefined && previous !== undefined)
+      assert.ok(current.seq > previous.seq)
     }
   })
 
@@ -114,6 +117,7 @@ export function outboxContract(name: string, make: () => OutboxStore): void {
     outbox.failed('retry', 'handler-2', new Error('temporary'), 3, 0)
 
     const row = outbox.due(0)[0]
+    assert.ok(row !== undefined)
     assert.equal(row.attempts['handler-1'], 1)
     assert.equal(row.attempts['handler-2'], 3)
   })
@@ -155,11 +159,13 @@ export function outboxContract(name: string, make: () => OutboxStore): void {
     entry.publisher.module = 'mutated-module'
 
     const firstRow = outbox.due(0)[0]
+    assert.ok(firstRow !== undefined)
     firstRow.event.eventId = 'mutated-after-due'
     firstRow.event.aggregateId = 'mutated-after-due'
     firstRow.publisher.module = 'mutated-after-due'
 
     const secondRow = outbox.due(0)[0]
+    assert.ok(secondRow !== undefined)
     assert.equal(secondRow.event.eventId, 'original')
     assert.equal(secondRow.event.aggregateId, 'aggregate-original')
     assert.equal(secondRow.publisher.module, 'contract')

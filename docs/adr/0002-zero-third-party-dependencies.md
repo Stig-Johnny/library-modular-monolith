@@ -36,3 +36,15 @@ so the gate does not rely on regular expressions.
 - A second candidate, the PostgreSQL driver `pg`, follows the same path: security review, then the
   owner's approval (P7).
 - We write the gates ourselves. They stay small and readable, and each has a broken fixture.
+
+## Amendment, 2026-11-27: a linter (D20)
+
+The owner approved a second dev dependency, **`@biomejs/biome` 2.6.9** (linter and formatter),
+after security reviews of it and of ESLint with typescript-eslint
+([Biome](../security/biome-review.md), [ESLint](../security/eslint-review.md)). It is adopted on
+or after **2026-12-01**, when the release is a week old and its advisories have been checked
+again, under the review's conditions: exact pin and integrity, `npm ci --ignore-scripts`, the
+platform binary run by path (never `npx`), only `biome lint`, `biome format` or `biome ci` with
+`--config-path`, no plugins and no package `extends`, a protected `biome.json`, the worker VM and
+CI only. Until then the strict `tsc` flags and gates G6 and G8 hold the standards.
+

@@ -406,19 +406,19 @@ test('A: an unterminated regex literal cannot be analysed', () => {
 })
 
 // Review addition: the scanner reads the verify tools themselves (they contain regexes with backticks and quotes).
-test('A: the verify tools scan to exactly their built-in imports', () => {
+test('A: the verify tools scan to exactly their imports', () => {
   const specifiers = (name: string): string[] =>
     scanImports(readFileSync(path.join(import.meta.dirname, name), 'utf8'), name).map((ref) => ref.specifier)
-  assert.deepEqual(specifiers('contracts.ts'), ['node:fs', 'node:path'])
-  assert.deepEqual(specifiers('imports.ts'), ['node:fs', 'node:path'])
+  assert.deepEqual(specifiers('contracts.ts'), ['node:fs', 'node:path', './checked.ts'])
+  assert.deepEqual(specifiers('imports.ts'), ['node:fs', 'node:path', './checked.ts'])
 })
 
 // Second review additions: each hole the re-review found has a test that fails on the old scanner.
 test('A: characters a "//" comment ends on, and non-ASCII, cannot be analysed', () => {
   for (const [label, source] of [
     ['lone CR', "// note\rimport { b } from '../b.ts'"],
-    ['U+2028', "// note import { b } from '../b.ts'"],
-    ['no-break space', "export * from './x.ts'"],
+    ['U+2028', "// note\u2028import { b } from '../b.ts'"],
+    ['no-break space', "export\u00a0* from './x.ts'"],
   ]) {
     assert.throws(() => scanSource(source as string, 'f.ts'), /character not allowed \(ASCII and LF only\)/, label as string)
   }
@@ -477,14 +477,21 @@ test('A: .exec, .prepare and their bracket strings are recorded', () => {
     'f(x.exec(1))',
     "d.exec?.('SELECT 3')",
     "d['prepare']('SELECT 4')",
+    '(checkedSql: string) => d.prepare(checkedSql)',
+    '(checkedSql: string) => d.exec(checkedSql)',
+    '(text: string) => d.prepare(text)',
   ].join('\n')
   assert.deepEqual(scanSource(source, 'f.ts').calls, [
-    { line: 1, name: 'exec', arg: 'SELECT 1' },
-    { line: 2, name: 'prepare', arg: 'SELECT 2' },
-    { line: 3, name: 'exec', arg: null },
-    { line: 4, name: 'exec', arg: null },
-    { line: 5, name: 'exec', arg: null },
-    { line: 6, name: 'prepare', arg: null },
+    { line: 1, name: 'exec', arg: 'SELECT 1', checked: false },
+    { line: 2, name: 'prepare', arg: 'SELECT 2', checked: false },
+    { line: 3, name: 'exec', arg: null, checked: false },
+    { line: 4, name: 'exec', arg: null, checked: false },
+    { line: 5, name: 'exec', arg: null, checked: false },
+    { line: 6, name: 'prepare', arg: null, checked: false },
+    // J06: only this exact shape is a checked prepare.
+    { line: 7, name: 'prepare', arg: null, checked: true },
+    { line: 8, name: 'exec', arg: null, checked: false },
+    { line: 9, name: 'prepare', arg: null, checked: false },
   ])
 })
 
@@ -502,4 +509,10 @@ test('A: a non-tagged sql access or sql string is recorded as a misuse', () => {
     { line: 3 },
     { line: 4 },
   ])
+})
+
+// Review of the strict-flags change: a backslash as the last character used to read past the end
+// as undefined and fail; `charAt` reads '' there, so the end of input is checked explicitly.
+test('a backslash at the very end of a file fails closed', () => {
+  assert.throws(() => scanImports("const x = 'a\\", 'end.ts'), ImportError)
 })

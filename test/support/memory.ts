@@ -237,8 +237,8 @@ export function createTransaction(...stores: SnapshotStore[]): Transaction {
       try {
         return work()
       } catch (error) {
-        for (let index = 0; index < stores.length; index += 1) {
-          stores[index].restore(snapshots[index])
+        for (const [index, store] of stores.entries()) {
+          store.restore(snapshots[index])
         }
         throw error
       }

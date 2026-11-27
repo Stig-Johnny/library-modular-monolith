@@ -1,3 +1,6 @@
+import { MalformedEvent } from './errors.ts'
+import type { Result, ValidationError } from './result.ts'
+
 export type DomainEvent = {
   eventId: string
   type: string
@@ -61,4 +64,72 @@ export type ModulePorts = {
 
 export type Clock = {
   now(): number
+}
+
+export type IdGenerator = {
+  next(): string
+}
+
+export type Publisher = (event: DomainEvent) => void
+
+export function newEvent(input: {
+  type: string
+  aggregateId: string
+  payload: Readonly<Record<string, unknown>>
+  eventId: string
+  occurredAt: number
+  correlationId: string
+  causationId: string | null
+}): DomainEvent {
+  return {
+    eventId: input.eventId,
+    type: input.type,
+    schemaVersion: 1,
+    occurredAt: input.occurredAt,
+    aggregateId: input.aggregateId,
+    causationId: input.causationId,
+    correlationId: input.correlationId,
+    payload: input.payload,
+  }
+}
+
+export function nullableIntegerField(
+  event: DomainEvent,
+  field: string,
+): number | null {
+  const value = event.payload[field]
+  if (value === null) return null
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return value
+  throw new MalformedEvent(
+    event.type,
+    event.eventId,
+    field,
+    `${field} must be a number or null`,
+  )
+}
+
+export function eventField<T>(
+  event: DomainEvent,
+  field: string,
+  parse: (text: string) => Result<T, ValidationError>,
+): T {
+  const value = event.payload[field]
+  if (typeof value !== 'string') {
+    throw new MalformedEvent(
+      event.type,
+      event.eventId,
+      field,
+      `${field} must be a string`,
+    )
+  }
+  const parsed = parse(value)
+  if (!parsed.ok) {
+    throw new MalformedEvent(
+      event.type,
+      event.eventId,
+      field,
+      parsed.error.message,
+    )
+  }
+  return parsed.value
 }

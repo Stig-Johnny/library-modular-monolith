@@ -16,3 +16,4 @@ issue). This is the evidence behind "review catches" in the [job ledger](../work
 | J03 | Gates G1 and G2 | #14 | [J03](J03.md) |
 | J04 | Gates G3 and G4, static parts | #18 | [J04](J04.md) |
 | J05 | Commons: bus, outbox, dispatcher | #23 | [J05](J05.md) |
+| J06 | Pilot slice on SQLite (in progress) | — | [J06](J06.md) |

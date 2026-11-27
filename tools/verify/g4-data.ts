@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 
+import { elementAt } from './checked.ts'
 import { loadContracts, requireContract } from './contracts.ts'
 import { graphOrViolation, sortViolations, type Violation } from './gate.ts'
 import { locate, relativeName } from './layout.ts'
@@ -30,7 +31,7 @@ function tokenizeSql(text: string): { tokens: SqlToken[] } | { reason: string } 
   let index = 0
 
   while (index < text.length) {
-    const c = text[index]
+    const c = text.charAt(index)
     if (c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f' || c === '\v') {
       index += 1
       continue
@@ -53,7 +54,7 @@ function tokenizeSql(text: string): { tokens: SqlToken[] } | { reason: string } 
           closed = true
           break
         }
-        value += text[index]
+        value += text.charAt(index)
         index += 1
       }
       if (!closed) return { reason: 'statement' }
@@ -68,8 +69,8 @@ function tokenizeSql(text: string): { tokens: SqlToken[] } | { reason: string } 
     }
     if (SQL_WORD_START.test(c)) {
       let value = ''
-      while (index < text.length && SQL_WORD_PART.test(text[index])) {
-        value += text[index]
+      while (index < text.length && SQL_WORD_PART.test(text.charAt(index))) {
+        value += text.charAt(index)
         index += 1
       }
       tokens.push({ kind: 'word', value })
@@ -77,8 +78,8 @@ function tokenizeSql(text: string): { tokens: SqlToken[] } | { reason: string } 
     }
     if (SQL_DIGIT.test(c)) {
       let value = ''
-      while (index < text.length && SQL_NUMBER_PART.test(text[index])) {
-        value += text[index]
+      while (index < text.length && SQL_NUMBER_PART.test(text.charAt(index))) {
+        value += text.charAt(index)
         index += 1
       }
       tokens.push({ kind: 'number', value })
@@ -124,7 +125,7 @@ function readCteNames(tokens: SqlToken[]): Set<string> {
   if (isWord(tokens[index], 'recursive')) index += 1
 
   while (index < tokens.length) {
-    const name = tokens[index]
+    const name = elementAt(tokens, index)
     if (!isWord(name)) break
     let next = index + 1
     if (isPunct(tokens[next], '(')) {
@@ -210,7 +211,7 @@ function analyseSql(text: string): Analysis {
   const readFromList = (start: number): number => {
     let index = start
     while (index < tokens.length) {
-      const token = tokens[index]
+      const token = elementAt(tokens, index)
       if (isPunct(token, '(')) return index - 1
       if (token.kind !== 'word' && token.kind !== 'placeholder') return index - 1
       const name = takeName(token)
@@ -218,10 +219,10 @@ function analyseSql(text: string): Analysis {
       index += 1
 
       if (index < tokens.length) {
-        const next = tokens[index]
+        const next = elementAt(tokens, index)
         if (isWord(next, 'as')) {
           index += 1
-          if (index < tokens.length && tokens[index].kind === 'word') index += 1
+          if (index < tokens.length && elementAt(tokens, index).kind === 'word') index += 1
         } else if (isWord(next) && !FROM_TERMINATORS.has(next.value.toLowerCase())) {
           index += 1
         }
@@ -237,7 +238,7 @@ function analyseSql(text: string): Analysis {
   }
 
   for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index]
+    const token = elementAt(tokens, index)
     if (token.kind !== 'word') continue
     const word = token.value.toLowerCase()
 
@@ -393,6 +394,8 @@ function checkStatement(
 }
 
 /** Check tagged SQL templates and database calls against the data contract. */
+const TRANSACTION_CONTROLS: ReadonlySet<string> = new Set(['BEGIN IMMEDIATE', 'COMMIT', 'ROLLBACK'])
+
 export function checkData(srcDir: string, contractsDir: string): Violation[] {
   if (!existsSync(srcDir)) return []
 
@@ -437,6 +440,11 @@ export function checkData(srcDir: string, contractsDir: string): Violation[] {
     const file = relativeName(call.file, srcDir)
     const where = locate(call.file, srcDir)
     if (where !== null && where.role === 'factory') {
+      // J06 ruling: text the runtime SQL capability checked is prepared in one exact shape,
+      // `(checkedSql: string) => db.prepare(checkedSql)`; the capability enforces the rules.
+      if (call.arg === null && call.checked) continue
+      // J06 ruling: the factory's transaction controls are these exact literals, run with .exec.
+      if (call.name === 'exec' && call.arg !== null && TRANSACTION_CONTROLS.has(call.arg)) continue
       if (call.arg === null) {
         violations.push({
           gate: 'G4',

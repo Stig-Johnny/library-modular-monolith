@@ -1,6 +1,6 @@
 ---
 title: Engineering approach
-status: updated by hand, 2026-11-27 (states what is on main; the pilot slice is in progress in #24)
+status: updated by hand, 2026-11-27 (as of the J06 branch; the pilot slice is still being built in #24)
 ---
 
 # Engineering approach
@@ -14,7 +14,7 @@ says which is which. Words such as *outbox* and *receipt* are explained in
 | Principle | What it means here | Held by | Check it |
 |---|---|---|---|
 | **Design first** | Module, layer, event, data and flow diagrams are approved before the code. They are the contract the code is checked against | Gates G1–G4 parse the diagrams in `docs/architecture/` | [Gates](verification/README.md#gates): each fails on its broken fixture |
-| **Explicit ownership** | Each table, event and module has one owner. Code may name only its own component's tables. A module publishes only the events its diagram lists | G4 for tables (the static check; the runtime check is in progress). G3 for events: manifests must match the diagram, and the bus refuses an unlisted event when it is published. Which code may call which publisher is not checked yet | [data](architecture/data.md), [events](architecture/events.md) |
+| **Explicit ownership** | Each table, event and module has one owner. Code may name only its own component's tables. A module publishes only the events its diagram lists | G4 for tables: a static check, and at runtime each owner's SQL capability refuses any other table. G3 for events: manifests must match the diagram, and the bus refuses an unlisted event when it is published. Which code may call which publisher is not checked yet | [data](architecture/data.md), [events](architecture/events.md) |
 | **Modular by default** | One deployable. Each module has one public entry file (`index.ts`) and its own database. No cycles of value imports | G1 (imports follow the diagram and go through the entry file), G2 (layers), G4 and [ADR 0003](adr/0003-database-per-module.md) (own database) | [ADR 0001](adr/0001-modular-monolith.md) |
 | **Discover before creating** | From J05 on, every worker job lists what it reuses before it writes. Shared plumbing goes in `commons` | Review checks the reuse plan against the diff. Nothing checks for copies until the clone gate (G6) is built | [Plan](00-plan.md#evidence-features-d13), [job ledger](worker.md#job-ledger) |
 | **Independent verification** | The model that writes the code cannot change the checks it runs. A patch that touches the gates, the contracts or a ported test's expected values needs the owner's approval. A second model reviews every patch; only the owner merges | The worker VM's boundary and the protected paths in [ADR 0005](adr/0005-ai-worker-under-review.md) | [Worker boundary](worker.md#boundary), [review findings](reviews/README.md) |
@@ -44,8 +44,8 @@ belongs to no single language.
 - A failing handler is retried with backoff, then moved to a dead-letter table. Later events from
   the same source record wait until an operator replays or skips it.
 
-These rules are built and tested in memory in `commons`. The SQLite adapter is in progress (#24);
-the replay and skip commands are planned for P3. Details:
+These rules are built and tested in `commons`, in memory and over SQLite. The replay and skip
+commands are planned for P3. Details:
 [Event delivery](verification/README.md#event-delivery).
 
 ## Failure paths are part of the design
@@ -67,8 +67,8 @@ decision D8). Failure events the original never publishes are a finding to fix, 
 
 | Topic | State |
 |---|---|
-| The pilot slice (catalogue, lending) and the runtime SQL check | In progress, [#24](https://github.com/Stig-Johnny/library-modular-monolith/issues/24) |
-| G5 flows, G6 clones, G7 types | Designed in [Verification](verification/README.md#gates); G7 in [#9](https://github.com/Stig-Johnny/library-modular-monolith/issues/9) |
+| The pilot slice: catalogue and the book component are built; patron, the daily sheet and the flow tests are next | In progress, [#24](https://github.com/Stig-Johnny/library-modular-monolith/issues/24) |
+| G5 flows, G6 clones, G7's coverage and mutation checks | Designed in [Verification](verification/README.md#gates). G7's type check (`tsc --strict`) is built and runs in the worker VM; the rest of G7 is in [#9](https://github.com/Stig-Johnny/library-modular-monolith/issues/9) |
 | A CI workflow | Not yet: the gates run in the worker VM |
 | Metrics, health checks, feature flags | Designed in [ADR 0006](adr/0006-runtime-safety.md), planned for P3 and later |
 | HTTP API, PostgreSQL | [Plan](00-plan.md#phases) phases P6 and P7 |
