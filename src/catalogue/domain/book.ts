@@ -1,7 +1,13 @@
 import type { Isbn } from './isbn.ts'
-import { err, ok, ValidationError, type Result } from '../../commons/index.ts'
+import {
+  err,
+  ok,
+  ValidationError,
+  type LibraryBranchId,
+  type Result,
+} from '../../commons/index.ts'
 
-export type BookId = string
+export type BookId = string & { readonly __brand: 'BookId' }
 export type BookType = 'Restricted' | 'Circulating'
 export type BookTitle = string
 export type Author = string
@@ -17,7 +23,7 @@ export type BookInstance = {
   readonly id: BookId
   readonly isbn: Isbn
   readonly bookType: BookType
-  readonly libraryBranchId: string
+  readonly libraryBranchId: LibraryBranchId
 }
 
 function trimmedNonEmpty(
@@ -29,6 +35,13 @@ function trimmedNonEmpty(
     return err(new ValidationError(field, `${field} must not be empty`))
   }
   return ok(trimmed)
+}
+
+export function bookIdOf(input: string): Result<BookId, ValidationError> {
+  const trimmed = trimmedNonEmpty('bookId', input)
+  if (!trimmed.ok) return trimmed
+  // The brand is applied only after the input has been validated.
+  return ok(trimmed.value as BookId)
 }
 
 export function bookTitleOf(input: string): Result<BookTitle, ValidationError> {

@@ -1,5 +1,12 @@
 import { readText, type OwnerSql } from '../../commons/index.ts'
-import type { Book, BookInstance } from '../domain/index.ts'
+import {
+  authorOf,
+  bookIdOf,
+  bookTitleOf,
+  isbnOf,
+  type Book,
+  type BookInstance,
+} from '../domain/index.ts'
 import type { Books } from '../application/ports.ts'
 
 export function createBooks(db: OwnerSql): Books {
@@ -12,11 +19,19 @@ export function createBooks(db: OwnerSql): Books {
       `.rows
       const row = rows[0]
       if (row === undefined) return undefined
+      const id = bookIdOf(readText(row, 'id'))
+      if (!id.ok) throw id.error
+      const storedIsbn = isbnOf(readText(row, 'isbn'))
+      if (!storedIsbn.ok) throw storedIsbn.error
+      const title = bookTitleOf(readText(row, 'title'))
+      if (!title.ok) throw title.error
+      const author = authorOf(readText(row, 'author'))
+      if (!author.ok) throw author.error
       const book: Book = {
-        id: readText(row, 'id'),
-        isbn: readText(row, 'isbn'),
-        title: readText(row, 'title'),
-        author: readText(row, 'author'),
+        id: id.value,
+        isbn: storedIsbn.value,
+        title: title.value,
+        author: author.value,
       }
       return book
     },

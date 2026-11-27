@@ -1,23 +1,23 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import test from 'node:test'
 
-import { AggregateRootIsStale, createBus, newEvent, type Bus } from '../../src/commons/index.ts'
-import { createLending, openLending } from '../../src/lending/index.ts'
+import { bookIdOf, type BookId } from '../../src/catalogue/index.ts'
 import {
-  createBookQueries,
-  createBooks,
-  placeOnHold,
-} from '../../src/lending/book/index.ts'
+  AggregateRootIsStale,
+  createBus,
+  createDispatcher,
+  libraryBranchIdOf,
+  MalformedEvent,
+  newEvent,
+  type Bus,
+} from '../../src/commons/index.ts'
+import { createLending, openLending } from '../../src/lending/index.ts'
+import { createBookQueries } from '../../src/lending/book/index.ts'
+import { placeOnHold } from '../../src/lending/book/domain/book.ts'
+import { createBooks } from '../../src/lending/book/infrastructure/books.ts'
 import { FakeClock } from '../support/memory.ts'
 
 type LendingDatabase = ReturnType<typeof openLending>
-
-function databasePath(): string {
-  return join(mkdtempSync(join(tmpdir(), 'lending-')), 'lending.db')
-}
 
 // Test scaffolding until J06-C2 (patron) and J06-D (dailysheet) add their handlers.
 const PENDING_HANDLES = [
@@ -47,8 +47,9 @@ function registerPendingHandlers(bus: Bus): void {
 function createApp(): {
   opened: LendingDatabase
   bus: Bus
+  clock: FakeClock
 } {
-  const opened = openLending(databasePath())
+  const opened = openLending(':memory:')
   const clock = new FakeClock(1000)
   let next = 0
   const ids = {
@@ -61,7 +62,13 @@ function createApp(): {
   createLending({ lending: opened, bus, clock, ids })
   registerPendingHandlers(bus)
   bus.seal()
-  return { opened, bus }
+  return { opened, bus, clock }
+}
+
+function bookId(input: string): BookId {
+  const parsed = bookIdOf(input)
+  assert.ok(parsed.ok)
+  return parsed.value
 }
 
 function deliverBook(
@@ -75,7 +82,6 @@ function deliverBook(
     .filter((handler) => handler.module === 'lending' && handler.component === 'book')
   const handler = handlers[0]
   assert.ok(handler)
-  if (handler === undefined) return
   handler.handler(
     newEvent({
       type,
@@ -91,15 +97,15 @@ function deliverBook(
 
 function addBook(
   bus: Bus,
-  bookId = 'book-1',
+  id = 'book-1',
   bookType = 'Circulating',
   libraryBranchId = 'branch-1',
 ): void {
   deliverBook(
     bus,
     'BookInstanceAddedToCatalogue',
-    { bookId, bookType, libraryBranchId },
-    'added-' + bookId,
+    { bookId: id, bookType, libraryBranchId },
+    'added-' + id,
   )
 }
 
@@ -107,13 +113,13 @@ function placeHold(
   bus: Bus,
   patronId: string,
   till: number | null = 5000,
-  bookId = 'book-1',
+  id = 'book-1',
 ): void {
   deliverBook(
     bus,
     'BookPlacedOnHold',
-    { bookId, patronId, till },
-    'hold-' + patronId + '-' + bookId,
+    { bookId: id, patronId, till },
+    'hold-' + patronId + '-' + id,
   )
 }
 
@@ -121,18 +127,20 @@ test('S3: BookInstanceAddedToCatalogue stores an available copy at the event bra
   const { opened, bus } = createApp()
   addBook(bus, 'book-1', 'Restricted', 'branch-2')
 
-  const book = createBooks(opened.book).find('book-1')
+  const book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)
-  if (book === undefined) return
   assert.equal(book.state, 'Available')
   assert.equal(book.bookType, 'Restricted')
   assert.equal(book.libraryBranchId, 'branch-2')
   assert.equal(book.version, 0)
-  assert.deepEqual(createBookQueries(opened.book).findAvailableBook('book-1'), {
-    bookId: 'book-1',
-    bookType: 'Restricted',
-    libraryBranchId: 'branch-2',
-  })
+  assert.deepEqual(
+    createBookQueries(opened.book).findAvailableBook(bookId('book-1')),
+    {
+      bookId: 'book-1',
+      bookType: 'Restricted',
+      libraryBranchId: 'branch-2',
+    },
+  )
   opened.close()
 })
 
@@ -141,20 +149,20 @@ test('S16: BookPlacedOnHold puts an available copy on hold until the event till'
   addBook(bus)
   placeHold(bus, 'patron-A', 5000)
 
-  const book = createBooks(opened.book).find('book-1')
+  const book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)
-  if (book === undefined) return
-  assert.equal(book.state, 'OnHold')
+  assert.ok(book.state === 'OnHold')
   assert.equal(book.version, 1)
-  if (book.state === 'OnHold') {
-    assert.equal(book.byPatron, 'patron-A')
-    assert.equal(book.till, 5000)
-  }
-  assert.deepEqual(createBookQueries(opened.book).findBookOnHold('book-1', 'patron-A'), {
-    bookId: 'book-1',
-    bookType: 'Circulating',
-    libraryBranchId: 'branch-1',
-  })
+  assert.equal(book.byPatron, 'patron-A')
+  assert.equal(book.till, 5000)
+  assert.deepEqual(
+    createBookQueries(opened.book).findBookOnHold(bookId('book-1'), 'patron-A'),
+    {
+      bookId: 'book-1',
+      bookType: 'Circulating',
+      libraryBranchId: 'branch-1',
+    },
+  )
   opened.close()
 })
 
@@ -163,18 +171,26 @@ test('S17/F2: BookHoldCanceled releases the book only when the holder cancels', 
   addBook(bus)
   placeHold(bus, 'patron-A')
 
-  deliverBook(bus, 'BookHoldCanceled', { bookId: 'book-1', patronId: 'patron-B' }, 'cancel-B')
-  let book = createBooks(opened.book).find('book-1')
+  deliverBook(
+    bus,
+    'BookHoldCanceled',
+    { bookId: 'book-1', patronId: 'patron-B' },
+    'cancel-B',
+  )
+  let book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)
-  if (book === undefined) return
-  assert.equal(book.state, 'OnHold')
+  assert.ok(book.state === 'OnHold')
   assert.equal(book.version, 1)
-  if (book.state === 'OnHold') assert.equal(book.byPatron, 'patron-A')
+  assert.equal(book.byPatron, 'patron-A')
 
-  deliverBook(bus, 'BookHoldCanceled', { bookId: 'book-1', patronId: 'patron-A' }, 'cancel-A')
-  book = createBooks(opened.book).find('book-1')
+  deliverBook(
+    bus,
+    'BookHoldCanceled',
+    { bookId: 'book-1', patronId: 'patron-A' },
+    'cancel-A',
+  )
+  book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)
-  if (book === undefined) return
   assert.equal(book.state, 'Available')
   assert.equal(book.version, 2)
   opened.close()
@@ -185,17 +201,26 @@ test('S17/F2: BookHoldExpired releases the book only when the holder expires', (
   addBook(bus)
   placeHold(bus, 'patron-A')
 
-  deliverBook(bus, 'BookHoldExpired', { bookId: 'book-1', patronId: 'patron-B' }, 'expire-B')
-  let book = createBooks(opened.book).find('book-1')
+  deliverBook(
+    bus,
+    'BookHoldExpired',
+    { bookId: 'book-1', patronId: 'patron-B' },
+    'expire-B',
+  )
+  let book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)
-  if (book === undefined) return
-  assert.equal(book.state, 'OnHold')
+  assert.ok(book.state === 'OnHold')
   assert.equal(book.version, 1)
+  assert.equal(book.byPatron, 'patron-A')
 
-  deliverBook(bus, 'BookHoldExpired', { bookId: 'book-1', patronId: 'patron-A' }, 'expire-A')
-  book = createBooks(opened.book).find('book-1')
+  deliverBook(
+    bus,
+    'BookHoldExpired',
+    { bookId: 'book-1', patronId: 'patron-A' },
+    'expire-A',
+  )
+  book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)
-  if (book === undefined) return
   assert.equal(book.state, 'Available')
   assert.equal(book.version, 2)
   opened.close()
@@ -206,64 +231,106 @@ test('S17/F2: BookCheckedOut and BookReturned follow only the holding patron', (
   addBook(bus)
   placeHold(bus, 'patron-A')
 
-  deliverBook(bus, 'BookCheckedOut', { bookId: 'book-1', patronId: 'patron-B' }, 'checkout-B')
-  let book = createBooks(opened.book).find('book-1')
+  deliverBook(
+    bus,
+    'BookCheckedOut',
+    { bookId: 'book-1', patronId: 'patron-B' },
+    'checkout-B',
+  )
+  let book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)
-  if (book === undefined) return
-  assert.equal(book.state, 'OnHold')
+  assert.ok(book.state === 'OnHold')
+  assert.equal(book.version, 1)
+  assert.equal(book.byPatron, 'patron-A')
+
+  deliverBook(
+    bus,
+    'BookReturned',
+    { bookId: 'book-1', patronId: 'patron-A' },
+    'return-OnHold',
+  )
+  book = createBooks(opened.book).find(bookId('book-1'))
+  assert.ok(book)
+  assert.ok(book.state === 'OnHold')
   assert.equal(book.version, 1)
 
-  deliverBook(bus, 'BookReturned', { bookId: 'book-1', patronId: 'patron-A' }, 'return-OnHold')
-  book = createBooks(opened.book).find('book-1')
+  deliverBook(
+    bus,
+    'BookCheckedOut',
+    { bookId: 'book-1', patronId: 'patron-A' },
+    'checkout-A',
+  )
+  book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)
-  if (book === undefined) return
-  assert.equal(book.state, 'OnHold')
-  assert.equal(book.version, 1)
-
-  deliverBook(bus, 'BookCheckedOut', { bookId: 'book-1', patronId: 'patron-A' }, 'checkout-A')
-  book = createBooks(opened.book).find('book-1')
-  assert.ok(book)
-  if (book === undefined) return
-  assert.equal(book.state, 'CheckedOut')
+  assert.ok(book.state === 'CheckedOut')
   assert.equal(book.version, 2)
-  if (book.state === 'CheckedOut') assert.equal(book.byPatron, 'patron-A')
+  assert.equal(book.byPatron, 'patron-A')
 
-  deliverBook(bus, 'BookReturned', { bookId: 'book-1', patronId: 'patron-A' }, 'return-A')
-  book = createBooks(opened.book).find('book-1')
+  deliverBook(
+    bus,
+    'BookReturned',
+    { bookId: 'book-1', patronId: 'patron-A' },
+    'return-A',
+  )
+  book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)
-  if (book === undefined) return
   assert.equal(book.state, 'Available')
   assert.equal(book.version, 3)
   opened.close()
 })
 
-test('S18: a hold by a second patron publishes BookDuplicateHoldFound exactly once', () => {
-  const { opened, bus } = createApp()
+test('S18: a redelivered BookPlacedOnHold publishes BookDuplicateHoldFound exactly once', () => {
+  const { opened, bus, clock } = createApp()
   addBook(bus)
   placeHold(bus, 'patron-A')
 
-  deliverBook(bus, 'BookPlacedOnHold', { bookId: 'book-1', patronId: 'patron-B', till: 9000 }, 'hold-B')
-  const book = createBooks(opened.book).find('book-1')
-  assert.ok(book)
-  if (book === undefined) return
-  assert.equal(book.state, 'OnHold')
-  assert.equal(book.version, 1)
-  if (book.state === 'OnHold') assert.equal(book.byPatron, 'patron-A')
+  const publisher = bus.publisherFor('lending', 'patron')
+  opened.ports.transaction(() => {
+    publisher(
+      newEvent({
+        type: 'BookPlacedOnHold',
+        aggregateId: 'book-1',
+        payload: { bookId: 'book-1', patronId: 'patron-B', till: 9000 },
+        eventId: 'hold-B',
+        occurredAt: clock.now(),
+        correlationId: 'correlation-hold-B',
+        causationId: null,
+      }),
+    )
+  })
 
-  const rows = opened.ports.outbox.due(0)
-  assert.equal(rows.length, 1)
-  const row = rows[0]
-  assert.ok(row)
-  if (row === undefined) return
-  assert.deepEqual(row.publisher, { module: 'lending', component: 'book' })
-  assert.equal(row.event.type, 'BookDuplicateHoldFound')
-  assert.equal(row.event.aggregateId, 'book-1')
-  assert.deepEqual(row.event.payload, {
+  const outbox = opened.ports.outbox
+  const markSent = outbox.markSent.bind(outbox)
+  let crashed = false
+  outbox.markSent = (eventId: string): void => {
+    if (!crashed) {
+      crashed = true
+      throw new Error('crash before markSent')
+    }
+    markSent(eventId)
+  }
+
+  const dispatcher = createDispatcher({ bus, clock, maxAttempts: 5 })
+  assert.throws(() => dispatcher.dispatchOnce(), /crash before markSent/)
+
+  const published = outbox
+    .due(0)
+    .filter((row) => row.event.type === 'BookDuplicateHoldFound')
+  assert.equal(published.length, 1)
+  const duplicate = published[0]
+  assert.ok(duplicate)
+  assert.deepEqual(duplicate.event.payload, {
     bookId: 'book-1',
     firstPatronId: 'patron-A',
     secondPatronId: 'patron-B',
     libraryBranchId: 'branch-1',
   })
+
+  assert.equal(dispatcher.dispatchOnce(), 1)
+  const newDuplicates = outbox
+    .due(0)
+    .filter((row) => row.event.type === 'BookDuplicateHoldFound')
+  assert.equal(newDuplicates.length, 0)
   opened.close()
 })
 
@@ -273,10 +340,9 @@ test('S18: a repeat hold by the same patron publishes nothing', () => {
   placeHold(bus, 'patron-A')
   placeHold(bus, 'patron-A')
 
-  const book = createBooks(opened.book).find('book-1')
+  const book = createBooks(opened.book).find(bookId('book-1'))
   assert.ok(book)
-  if (book === undefined) return
-  assert.equal(book.state, 'OnHold')
+  assert.ok(book.state === 'OnHold')
   assert.equal(book.version, 1)
   assert.equal(opened.ports.outbox.due(0).length, 0)
   opened.close()
@@ -286,13 +352,12 @@ test('S20/F10: saving from a stale version throws AggregateRootIsStale and keeps
   const { opened, bus } = createApp()
   addBook(bus)
   const books = createBooks(opened.book)
-  const first = books.find('book-1')
+  const first = books.find(bookId('book-1'))
   assert.ok(first)
-  if (first === undefined) return
 
   const current = placeOnHold(first, 'patron-A', null)
   books.save(current, first.version)
-  assert.equal(books.find('book-1')?.version, 1)
+  assert.equal(books.find(bookId('book-1'))?.version, 1)
 
   const stale = placeOnHold(first, 'patron-B', null)
   assert.throws(
@@ -300,24 +365,86 @@ test('S20/F10: saving from a stale version throws AggregateRootIsStale and keeps
     (error: unknown) => error instanceof AggregateRootIsStale,
   )
 
-  const stored = books.find('book-1')
+  const stored = books.find(bookId('book-1'))
   assert.ok(stored)
-  if (stored === undefined) return
   assert.equal(stored.version, 1)
-  assert.equal(stored.state, 'OnHold')
-  if (stored.state === 'OnHold') assert.equal(stored.byPatron, 'patron-A')
+  assert.ok(stored.state === 'OnHold')
+  assert.equal(stored.byPatron, 'patron-A')
   opened.close()
 })
 
 test('events about an unknown book id are ignored', () => {
   const { opened, bus } = createApp()
-  deliverBook(bus, 'BookPlacedOnHold', { bookId: 'missing', patronId: 'patron-A', till: null }, 'unknown-hold')
-  deliverBook(bus, 'BookHoldCanceled', { bookId: 'missing', patronId: 'patron-A' }, 'unknown-cancel')
-  deliverBook(bus, 'BookHoldExpired', { bookId: 'missing', patronId: 'patron-A' }, 'unknown-expire')
-  deliverBook(bus, 'BookCheckedOut', { bookId: 'missing', patronId: 'patron-A' }, 'unknown-checkout')
-  deliverBook(bus, 'BookReturned', { bookId: 'missing', patronId: 'patron-A' }, 'unknown-return')
+  deliverBook(
+    bus,
+    'BookPlacedOnHold',
+    { bookId: 'missing', patronId: 'patron-A', till: null },
+    'unknown-hold',
+  )
+  deliverBook(
+    bus,
+    'BookHoldCanceled',
+    { bookId: 'missing', patronId: 'patron-A' },
+    'unknown-cancel',
+  )
+  deliverBook(
+    bus,
+    'BookHoldExpired',
+    { bookId: 'missing', patronId: 'patron-A' },
+    'unknown-expire',
+  )
+  deliverBook(
+    bus,
+    'BookCheckedOut',
+    { bookId: 'missing', patronId: 'patron-A' },
+    'unknown-checkout',
+  )
+  deliverBook(
+    bus,
+    'BookReturned',
+    { bookId: 'missing', patronId: 'patron-A' },
+    'unknown-return',
+  )
 
-  assert.equal(createBooks(opened.book).find('missing'), undefined)
+  assert.equal(createBooks(opened.book).find(bookId('missing')), undefined)
   assert.equal(opened.ports.outbox.due(0).length, 0)
   opened.close()
+})
+
+test('a BookPlacedOnHold without a till is malformed, not an open-ended hold', () => {
+  const { opened, bus } = createApp()
+  addBook(bus)
+
+  assert.throws(
+    () =>
+      deliverBook(
+        bus,
+        'BookPlacedOnHold',
+        { bookId: 'book-1', patronId: 'patron-A' },
+        'malformed-hold',
+      ),
+    (error: unknown) =>
+      error instanceof MalformedEvent &&
+      error.eventType === 'BookPlacedOnHold' &&
+      error.eventId === 'malformed-hold' &&
+      error.field === 'till' &&
+      error.message.includes('till'),
+  )
+
+  const book = createBooks(opened.book).find(bookId('book-1'))
+  assert.ok(book)
+  assert.equal(book.state, 'Available')
+  opened.close()
+})
+
+test('libraryBranchIdOf and bookIdOf trim and reject whitespace-only input', () => {
+  const branch = libraryBranchIdOf(' branch-1 ')
+  assert.ok(branch.ok)
+  assert.equal(branch.value, 'branch-1')
+  assert.equal(libraryBranchIdOf('   ').ok, false)
+
+  const book = bookIdOf(' book-1 ')
+  assert.ok(book.ok)
+  assert.equal(book.value, 'book-1')
+  assert.equal(bookIdOf('   ').ok, false)
 })

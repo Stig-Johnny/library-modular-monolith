@@ -19,7 +19,7 @@ import type {
 } from '../commons/index.ts'
 
 export type { BookId, BookType } from './domain/index.ts'
-export { bookTypeOf } from './domain/index.ts'
+export { bookIdOf, bookTypeOf } from './domain/index.ts'
 export type { BookInstanceAddedToCatalogue } from './domain/index.ts'
 
 export type Catalogue = {

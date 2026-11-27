@@ -1,9 +1,11 @@
-import { bookTypeOf, type BookId, type BookType } from '../../../catalogue/index.ts'
+import { bookIdOf, bookTypeOf, type BookId, type BookType } from '../../../catalogue/index.ts'
 import {
   AggregateRootIsStale,
+  libraryBranchIdOf,
   readInteger,
   readNullableInteger,
   readText,
+  type LibraryBranchId,
   type OwnerSql,
   type Row,
 } from '../../../commons/index.ts'
@@ -13,22 +15,26 @@ import type { Books } from '../application/ports.ts'
 export type BookView = {
   bookId: BookId
   bookType: BookType
-  libraryBranchId: string
+  libraryBranchId: LibraryBranchId
 }
 
 export type BookQueries = {
-  findAvailableBook(bookId: string): BookView | null
-  findBookOnHold(bookId: string, patronId: string): BookView | null
-  findCheckedOutBook(bookId: string, patronId: string): BookView | null
+  findAvailableBook(bookId: BookId): BookView | null
+  findBookOnHold(bookId: BookId, patronId: string): BookView | null
+  findCheckedOutBook(bookId: BookId, patronId: string): BookView | null
 }
 
 function bookFromRow(row: Row): Book {
   const bookType = bookTypeOf(readText(row, 'book_type'))
   if (!bookType.ok) throw bookType.error
+  const bookId = bookIdOf(readText(row, 'book_id'))
+  if (!bookId.ok) throw bookId.error
+  const libraryBranchId = libraryBranchIdOf(readText(row, 'library_branch_id'))
+  if (!libraryBranchId.ok) throw libraryBranchId.error
   const base = {
-    bookId: readText(row, 'book_id'),
+    bookId: bookId.value,
     bookType: bookType.value,
-    libraryBranchId: readText(row, 'library_branch_id'),
+    libraryBranchId: libraryBranchId.value,
     version: readInteger(row, 'version'),
   }
   const state = readText(row, 'state')
@@ -69,7 +75,7 @@ function viewOf(book: Book): BookView {
 
 export function createBooks(db: OwnerSql): Books {
   return {
-    find(bookId: string): Book | undefined {
+    find(bookId: BookId): Book | undefined {
       const row = db.sql`
         SELECT book_id, book_type, library_branch_id, state, by_patron, till, version
         FROM books

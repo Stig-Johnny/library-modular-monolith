@@ -13,10 +13,12 @@ import {
   onBookPlacedOnHold,
   onBookReturned,
 } from './application/handlers.ts'
-import { createBooks } from './infrastructure/books.ts'
+import {
+  createBookQueries as queriesFor,
+  createBooks,
+  type BookQueries,
+} from './infrastructure/books.ts'
 
-export * from './domain/index.ts'
-export { createBooks, createBookQueries } from './infrastructure/books.ts'
 export type {
   BookQueries,
   BookView,
@@ -27,6 +29,10 @@ export type BookHandlerDependencies = {
   bus: Bus
   clock: Clock
   ids: IdGenerator
+}
+
+export function createBookQueries(capability: OwnerSql): BookQueries {
+  return queriesFor(capability)
 }
 
 export function registerBookHandlers(

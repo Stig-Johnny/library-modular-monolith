@@ -1,6 +1,6 @@
 import { err, ok, ValidationError, type Result } from '../../commons/index.ts'
 
-export type Isbn = string
+export type Isbn = string & { readonly __brand: 'Isbn' }
 
 function isDigit(character: string): boolean {
   return character >= '0' && character <= '9'
@@ -24,5 +24,6 @@ export function isbnOf(input: string): Result<Isbn, ValidationError> {
       ),
     )
   }
-  return ok(input)
+  // The brand is applied only after the input has been validated.
+  return ok(input as Isbn)
 }

@@ -1,9 +1,10 @@
 import type { BookId, BookType } from '../../../catalogue/index.ts'
+import type { LibraryBranchId } from '../../../commons/index.ts'
 
 type BookBase = {
   readonly bookId: BookId
   readonly bookType: BookType
-  readonly libraryBranchId: string
+  readonly libraryBranchId: LibraryBranchId
   readonly version: number
 }
 
@@ -27,7 +28,7 @@ export type Book = Available | OnHold | CheckedOut
 export function newAvailableBook(input: {
   bookId: BookId
   bookType: BookType
-  libraryBranchId: string
+  libraryBranchId: LibraryBranchId
 }): Available {
   return {
     bookId: input.bookId,
@@ -66,12 +67,7 @@ export function placeOnHold(
 }
 
 // F2: cancel and expiry release a hold only for the patron who actually holds the book.
-export function cancelHold(book: Book, patronId: string): Book {
-  if (book.state !== 'OnHold' || book.byPatron !== patronId) return book
-  return availableAtNextVersion(book)
-}
-
-export function expireHold(book: Book, patronId: string): Book {
+export function releaseHold(book: Book, patronId: string): Book {
   if (book.state !== 'OnHold' || book.byPatron !== patronId) return book
   return availableAtNextVersion(book)
 }
@@ -94,6 +90,9 @@ export function returnBook(book: Book): Book {
   return availableAtNextVersion(book)
 }
 
-export function isOnHoldByAnotherPatron(book: Book, patronId: string): boolean {
+export function isOnHoldByAnotherPatron(
+  book: Book,
+  patronId: string,
+): book is OnHold {
   return book.state === 'OnHold' && book.byPatron !== patronId
 }

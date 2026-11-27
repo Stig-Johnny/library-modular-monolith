@@ -28,3 +28,17 @@ export class AggregateRootIsStale extends Error {
     this.aggregateId = aggregateId
   }
 }
+
+export class MalformedEvent extends Error {
+  readonly eventType: string
+  readonly eventId: string
+  readonly field: string
+
+  constructor(eventType: string, eventId: string, field: string, reason: string) {
+    super(`malformed ${eventType} ${eventId}: ${reason}`)
+    this.name = 'MalformedEvent'
+    this.eventType = eventType
+    this.eventId = eventId
+    this.field = field
+  }
+}
