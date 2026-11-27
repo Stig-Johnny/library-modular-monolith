@@ -170,6 +170,19 @@ function importSpecifier(tokens: Token[], index: number): number {
   return -1
 }
 
+/** Names of `class X extends ...Error` declarations in a file. */
+function errorClasses(tokens: Token[]): Set<string> {
+  const names = new Set<string>()
+  for (const [index, token] of tokens.entries()) {
+    const name = tokens[index + 1]
+    const parent = tokens[index + 3]
+    if (isIdentifier(token, 'class') && name?.type === 'identifier' && isIdentifier(tokens[index + 2], 'extends') && parent?.type === 'identifier' && parent.value.endsWith('Error')) {
+      names.add(name.value)
+    }
+  }
+  return names
+}
+
 /** The relative `import ... from` and `export ... from` statements of a file, resolved to files. */
 function moduleStatements(source: Source): ModuleStatement[] {
   const statements: ModuleStatement[] = []
@@ -247,6 +260,9 @@ function unusedExports(sources: Source[], exporters: Source[]): StandardsViolati
     const isFace = path.basename(source.file) === 'index.ts'
     for (const { name, line } of exportedNames(source.tokens)) {
       if (used.has(`${source.absolute}\0${name}`)) continue
+      // A thrown error's class is how callers and tests recognise the failure: it is API even when
+      // only a test names it.
+      if (errorClasses(source.tokens).has(name)) continue
       violations.push({
         file: source.file,
         line,

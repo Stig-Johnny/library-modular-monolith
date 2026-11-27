@@ -6,3 +6,10 @@ export function priceOf(input: number): Price {
 }
 
 export const SIZES = ['small', 'large'] as const
+
+export class PriceError extends Error {}
+
+export function checkedPrice(input: number): number {
+  if (input < 0) throw new PriceError('negative')
+  return input
+}

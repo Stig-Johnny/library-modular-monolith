@@ -1,6 +1,6 @@
 import type { Row, SqlValue, Statement } from './statement.ts'
 
-export type SqlResult = {
+type SqlResult = {
   rows: Row[]
   changes: number
 }

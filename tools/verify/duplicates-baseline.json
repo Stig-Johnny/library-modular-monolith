@@ -1,9 +1,70 @@
 [
   {
     "files": [
+      "src/catalogue/application/add-book-instance.ts",
+      "src/catalogue/application/add-book.ts"
+    ],
+    "fingerprint": "0b1a74b2",
+    "owner": "Claude (lead)",
+    "rationale": "Two commands validating their own fields one at a time, as the code standards ask: the shape repeats, the knowledge does not. Forcing one home produced an unused overloaded validator (J06-Q4b), which is worse than the repetition.",
+    "expires": "2027-05-27"
+  },
+  {
+    "files": [
+      "src/catalogue/database.ts",
+      "src/lending/database.ts"
+    ],
+    "fingerprint": "dee4fdfe",
+    "owner": "Claude (lead)",
+    "rationale": "Forced by G4: each module's SQL (outbox statements) and its transaction literals (BEGIN IMMEDIATE, COMMIT, ROLLBACK) must be string literals in its own factory, and commons may hold no SQL. Re-review with P7 (PostgreSQL).",
+    "expires": "2027-05-27"
+  },
+  {
+    "files": [
+      "src/catalogue/database.ts",
+      "src/lending/database.ts"
+    ],
+    "fingerprint": "6eafbfe4",
+    "owner": "Claude (lead)",
+    "rationale": "Forced by G4: each module's SQL (outbox statements) and its transaction literals (BEGIN IMMEDIATE, COMMIT, ROLLBACK) must be string literals in its own factory, and commons may hold no SQL. Re-review with P7 (PostgreSQL).",
+    "expires": "2027-05-27"
+  },
+  {
+    "files": [
+      "src/catalogue/database.ts",
+      "src/lending/database.ts"
+    ],
+    "fingerprint": "450d6a64",
+    "owner": "Claude (lead)",
+    "rationale": "Forced by G4: each module's SQL (outbox statements) and its transaction literals (BEGIN IMMEDIATE, COMMIT, ROLLBACK) must be string literals in its own factory, and commons may hold no SQL. Re-review with P7 (PostgreSQL).",
+    "expires": "2027-05-27"
+  },
+  {
+    "files": [
       "src/commons/owner-sql.ts",
       "tools/verify/g4-data.ts"
     ],
+    "fingerprint": "491295e4",
+    "owner": "Claude (lead)",
+    "rationale": "Deliberate: the runtime SQL check and the static gate G4 are independent implementations, so one bug cannot blind both (#27).",
+    "expires": "2027-05-27"
+  },
+  {
+    "files": [
+      "src/commons/owner-sql.ts",
+      "tools/verify/g4-data.ts"
+    ],
+    "fingerprint": "0e3da318",
+    "owner": "Claude (lead)",
+    "rationale": "Deliberate: the runtime SQL check and the static gate G4 are independent implementations, so one bug cannot blind both (#27).",
+    "expires": "2027-05-27"
+  },
+  {
+    "files": [
+      "src/commons/owner-sql.ts",
+      "tools/verify/g4-data.ts"
+    ],
+    "fingerprint": "3fcb6972",
     "owner": "Claude (lead)",
     "rationale": "Deliberate: the runtime SQL check and the static gate G4 are independent implementations, so one bug cannot blind both (#27).",
     "expires": "2027-05-27"
@@ -13,6 +74,7 @@
       "tools/verify/contracts.ts",
       "tools/verify/contracts.ts"
     ],
+    "fingerprint": "60abc8d2",
     "owner": "Claude (lead)",
     "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
     "expires": "2026-12-31"
@@ -22,6 +84,7 @@
       "tools/verify/g3-events.ts",
       "tools/verify/g4-data.ts"
     ],
+    "fingerprint": "5b5be5b3",
     "owner": "Claude (lead)",
     "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
     "expires": "2026-12-31"
@@ -31,6 +94,7 @@
       "tools/verify/g4-data.ts",
       "tools/verify/imports.ts"
     ],
+    "fingerprint": "48779932",
     "owner": "Claude (lead)",
     "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
     "expires": "2026-12-31"
@@ -40,6 +104,7 @@
       "tools/verify/g4-data.ts",
       "tools/verify/g4-data.ts"
     ],
+    "fingerprint": "c8bd1ebe",
     "owner": "Claude (lead)",
     "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
     "expires": "2026-12-31"
@@ -49,6 +114,67 @@
       "tools/verify/imports.ts",
       "tools/verify/imports.ts"
     ],
+    "fingerprint": "a7c5d6ce",
+    "owner": "Claude (lead)",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "expires": "2026-12-31"
+  },
+  {
+    "files": [
+      "tools/verify/imports.ts",
+      "tools/verify/imports.ts"
+    ],
+    "fingerprint": "9f2b6630",
+    "owner": "Claude (lead)",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "expires": "2026-12-31"
+  },
+  {
+    "files": [
+      "tools/verify/imports.ts",
+      "tools/verify/imports.ts"
+    ],
+    "fingerprint": "2ed840b4",
+    "owner": "Claude (lead)",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "expires": "2026-12-31"
+  },
+  {
+    "files": [
+      "tools/verify/imports.ts",
+      "tools/verify/imports.ts"
+    ],
+    "fingerprint": "7107d805",
+    "owner": "Claude (lead)",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "expires": "2026-12-31"
+  },
+  {
+    "files": [
+      "tools/verify/imports.ts",
+      "tools/verify/imports.ts"
+    ],
+    "fingerprint": "8e06c88e",
+    "owner": "Claude (lead)",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "expires": "2026-12-31"
+  },
+  {
+    "files": [
+      "tools/verify/imports.ts",
+      "tools/verify/imports.ts"
+    ],
+    "fingerprint": "3f642dcf",
+    "owner": "Claude (lead)",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "expires": "2026-12-31"
+  },
+  {
+    "files": [
+      "tools/verify/imports.ts",
+      "tools/verify/imports.ts"
+    ],
+    "fingerprint": "2627d33c",
     "owner": "Claude (lead)",
     "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
     "expires": "2026-12-31"
@@ -58,26 +184,9 @@
       "tools/verify/layout.ts",
       "tools/verify/layout.ts"
     ],
+    "fingerprint": "6bbac105",
     "owner": "Claude (lead)",
     "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
     "expires": "2026-12-31"
-  },
-  {
-    "files": [
-      "src/catalogue/database.ts",
-      "src/lending/database.ts"
-    ],
-    "owner": "Claude (lead)",
-    "rationale": "Forced by G4: each module's SQL (outbox statements) and its transaction literals (BEGIN IMMEDIATE, COMMIT, ROLLBACK) must be string literals in its own factory, and commons may hold no SQL. Re-review with P7 (PostgreSQL).",
-    "expires": "2027-05-27"
-  },
-  {
-    "files": [
-      "src/catalogue/application/add-book.ts",
-      "src/catalogue/application/add-book-instance.ts"
-    ],
-    "owner": "Claude (lead)",
-    "rationale": "Two commands validating their own fields one at a time, as the code standards ask: the shape repeats, the knowledge does not. Forcing one home produced an unused overloaded validator (J06-Q4b), which is worse than the repetition.",
-    "expires": "2027-05-27"
   }
 ]
