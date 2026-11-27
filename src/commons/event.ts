@@ -62,3 +62,24 @@ export type ModulePorts = {
 export type Clock = {
   now(): number
 }
+
+export function newEvent(input: {
+  type: string
+  aggregateId: string
+  payload: Readonly<Record<string, unknown>>
+  eventId: string
+  occurredAt: number
+  correlationId: string
+  causationId: string | null
+}): DomainEvent {
+  return {
+    eventId: input.eventId,
+    type: input.type,
+    schemaVersion: 1,
+    occurredAt: input.occurredAt,
+    aggregateId: input.aggregateId,
+    causationId: input.causationId,
+    correlationId: input.correlationId,
+    payload: input.payload,
+  }
+}
