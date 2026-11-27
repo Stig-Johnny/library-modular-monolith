@@ -23,12 +23,8 @@ type BookPlacedOnHold = {
   till: number | null
 }
 
-type BookHoldReleased = {
-  bookId: BookId
-  patronId: string
-}
-
-type BookCheckedOut = {
+// BookHoldCanceled, BookHoldExpired and BookCheckedOut carry the same two fields for the book.
+type BookAndPatron = {
   bookId: BookId
   patronId: string
 }
@@ -101,21 +97,7 @@ export function parseBookPlacedOnHold(event: DomainEvent): BookPlacedOnHold {
   }
 }
 
-export function parseBookHoldCanceled(event: DomainEvent): BookHoldReleased {
-  return {
-    bookId: bookIdOfEvent(event),
-    patronId: textOf(event, 'patronId'),
-  }
-}
-
-export function parseBookHoldExpired(event: DomainEvent): BookHoldReleased {
-  return {
-    bookId: bookIdOfEvent(event),
-    patronId: textOf(event, 'patronId'),
-  }
-}
-
-export function parseBookCheckedOut(event: DomainEvent): BookCheckedOut {
+export function parseBookAndPatron(event: DomainEvent): BookAndPatron {
   return {
     bookId: bookIdOfEvent(event),
     patronId: textOf(event, 'patronId'),

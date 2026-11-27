@@ -4,7 +4,6 @@ import {
   newEvent,
   ok,
   type Result,
-  type ValidationError,
 } from '../../commons/index.ts'
 import { bookIdOf, bookTypeOf, isbnOf, type BookInstance } from '../domain/index.ts'
 import type {
@@ -18,13 +17,13 @@ export function addBookInstance(
   ports: ApplicationPorts,
 ): Result<BookInstance, AddBookInstanceRejection> {
   const isbn = isbnOf(input.isbn)
-  if (!isbn.ok) return err<ValidationError>(isbn.error)
+  if (!isbn.ok) return err(isbn.error)
 
   const bookType = bookTypeOf(input.bookType)
-  if (!bookType.ok) return err<ValidationError>(bookType.error)
+  if (!bookType.ok) return err(bookType.error)
 
   const libraryBranchId = libraryBranchIdOf(input.libraryBranchId)
-  if (!libraryBranchId.ok) return err<ValidationError>(libraryBranchId.error)
+  if (!libraryBranchId.ok) return err(libraryBranchId.error)
 
   const book = ports.books.findByIsbn(isbn.value)
   if (book === undefined) {
@@ -32,7 +31,7 @@ export function addBookInstance(
   }
 
   const id = bookIdOf(ports.ids.next())
-  if (!id.ok) return err<ValidationError>(id.error)
+  if (!id.ok) return err(id.error)
 
   const instance: BookInstance = {
     id: id.value,

@@ -10,9 +10,7 @@ import {
   type Book,
 } from '../domain/index.ts'
 import {
-  parseBookCheckedOut,
-  parseBookHoldCanceled,
-  parseBookHoldExpired,
+  parseBookAndPatron,
   parseBookInstanceAdded,
   parseBookPlacedOnHold,
   parseBookReturned,
@@ -71,7 +69,7 @@ export function onBookHoldCanceled(
   event: DomainEvent,
   ports: ApplicationPorts,
 ): void {
-  const { bookId, patronId } = parseBookHoldCanceled(event)
+  const { bookId, patronId } = parseBookAndPatron(event)
   applyToBook(ports, bookId, (book) => releaseHold(book, patronId))
 }
 
@@ -79,7 +77,7 @@ export function onBookHoldExpired(
   event: DomainEvent,
   ports: ApplicationPorts,
 ): void {
-  const { bookId, patronId } = parseBookHoldExpired(event)
+  const { bookId, patronId } = parseBookAndPatron(event)
   applyToBook(ports, bookId, (book) => releaseHold(book, patronId))
 }
 
@@ -87,7 +85,7 @@ export function onBookCheckedOut(
   event: DomainEvent,
   ports: ApplicationPorts,
 ): void {
-  const { bookId, patronId } = parseBookCheckedOut(event)
+  const { bookId, patronId } = parseBookAndPatron(event)
   applyToBook(ports, bookId, (book) => checkOut(book, patronId))
 }
 

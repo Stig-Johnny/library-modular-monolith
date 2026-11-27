@@ -5,6 +5,7 @@ import {
   readInteger,
   readNullableInteger,
   readText,
+  valueOrThrow,
   type LibraryBranchId,
   type OwnerSql,
   type Row,
@@ -25,16 +26,10 @@ export type BookQueries = {
 }
 
 function bookFromRow(row: Row): Book {
-  const bookType = bookTypeOf(readText(row, 'book_type'))
-  if (!bookType.ok) throw bookType.error
-  const bookId = bookIdOf(readText(row, 'book_id'))
-  if (!bookId.ok) throw bookId.error
-  const libraryBranchId = libraryBranchIdOf(readText(row, 'library_branch_id'))
-  if (!libraryBranchId.ok) throw libraryBranchId.error
   const base = {
-    bookId: bookId.value,
-    bookType: bookType.value,
-    libraryBranchId: libraryBranchId.value,
+    bookId: valueOrThrow(bookIdOf(readText(row, 'book_id'))),
+    bookType: valueOrThrow(bookTypeOf(readText(row, 'book_type'))),
+    libraryBranchId: valueOrThrow(libraryBranchIdOf(readText(row, 'library_branch_id'))),
     version: readInteger(row, 'version'),
   }
   const state = readText(row, 'state')
