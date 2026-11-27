@@ -82,3 +82,24 @@ test('SQLite outbox: a later dead letter holds an earlier row of its aggregate',
     ['other'],
   )
 })
+
+// Second security review: a transaction ended inside its work is not committed as if it held.
+test('a transaction refuses to commit when its work ended the transaction', () => {
+  const runtime = createSqliteTestDatabase()
+  assert.throws(
+    () => runtime.transaction(() => {
+      runtime.db.exec('ROLLBACK')
+    }),
+    /transaction ended inside its work/,
+  )
+  assert.equal(runtime.db.isTransaction, false)
+})
+
+test('a transaction refuses asynchronous work and rolls it back', () => {
+  const runtime = createSqliteTestDatabase()
+  assert.throws(
+    () => runtime.transaction(() => Promise.resolve(1)),
+    /transaction work must be synchronous/,
+  )
+  assert.equal(runtime.db.isTransaction, false)
+})

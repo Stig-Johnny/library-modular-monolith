@@ -12,4 +12,6 @@ export type TransactionControls = {
   begin(): void
   commit(): void
   rollback(): void
+  /** Whether the database still has a transaction open (node:sqlite: db.isTransaction). */
+  isActive(): boolean
 }

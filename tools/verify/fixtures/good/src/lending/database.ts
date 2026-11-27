@@ -12,3 +12,9 @@ export const ensure = (
 // J06 ruling: the one shape in which the factory prepares text the runtime capability checked.
 export const prepareChecked = (d: { prepare(s: string): unknown }) =>
   (checkedSql: string) => d.prepare(checkedSql)
+// J06 ruling: transaction controls are exactly these three literals, run with .exec.
+export const controls = (d: { exec(s: string): void }) => ({
+  begin: () => d.exec('BEGIN IMMEDIATE'),
+  commit: () => d.exec('COMMIT'),
+  rollback: () => d.exec('ROLLBACK'),
+})

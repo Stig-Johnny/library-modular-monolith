@@ -253,10 +253,22 @@ export function createControlledTransaction(controls: TransactionControls): Tran
       controls.begin()
       try {
         const value = work()
+        // Second security review: work must be synchronous (a promise would commit before its
+        // effects), and must not have ended the transaction itself (INSERT OR ROLLBACK).
+        if (
+          value !== null &&
+          (typeof value === 'object' || typeof value === 'function') &&
+          typeof (value as { then?: unknown }).then === 'function'
+        ) {
+          throw new Error('transaction work must be synchronous')
+        }
+        if (!controls.isActive()) throw new Error('transaction ended inside its work')
         controls.commit()
         return value
       } catch (error) {
-        controls.rollback()
+        // A rollback is attempted only while a transaction is open, so its own failure cannot
+        // hide the original error.
+        if (controls.isActive()) controls.rollback()
         throw error
       }
     } finally {

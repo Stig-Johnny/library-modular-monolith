@@ -172,3 +172,47 @@ test('the capability refuses a call that is not a tagged template', () => {
   const built = ['SELECT id FROM owner_books'] as unknown as TemplateStringsArray
   rejects(() => capability.sql(built), /tagged template/)
 })
+
+// Second security review: every table position must name the owner's table or a WITH name.
+test('the capability refuses unknown names and functions in table positions', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT name FROM dbstat`, /table not owned by book: dbstat/)
+  rejects(() => capability.sql`SELECT id FROM owner_books, dbstat`, /table not owned by book: dbstat/)
+  rejects(() => capability.sql`SELECT id FROM owner_books JOIN dbstat ON 1 = 1`, /table not owned by book: dbstat/)
+  rejects(
+    () => capability.sql`SELECT b.id FROM owner_books b JOIN owner_books c ON b.id = c.id, dbstat`,
+    /table not owned by book: dbstat/,
+  )
+  rejects(() => capability.sql`SELECT id FROM owner_books WHERE id IN other_table`, /table not owned by book: other_table/)
+  rejects(() => capability.sql`SELECT id FROM (SELECT name AS id FROM dbstat)`, /table not owned by book: dbstat/)
+  rejects(() => capability.sql`SELECT value FROM json_each(${'[1]'})`, /table-valued function not allowed: json_each/)
+  rejects(() => capability.sql`SELECT id FROM main.owner_books`, /schema-qualified name not allowed: main/)
+  rejects(() => capability.sql`INSERT INTO dbstat (name) VALUES (${'x'})`, /table not owned by book: dbstat/)
+})
+
+test('the capability still runs the owner table in every table position', () => {
+  const capability = makeCapability()
+  capability.sql`INSERT INTO owner_books (id, title) VALUES (${'b1'}, ${'Dune'})`
+  const joined = capability.sql`SELECT b.id FROM owner_books b JOIN owner_books c ON b.id = c.id`
+  assert.equal(joined.rows.length, 1)
+  const nested = capability.sql`SELECT id FROM (SELECT id FROM owner_books) WHERE id IN (SELECT id FROM owner_books)`
+  assert.equal(nested.rows.length, 1)
+  const updated = capability.sql`UPDATE owner_books SET title = ${'Dune II'} WHERE id = ${'b1'}`
+  assert.equal(updated.changes, 1)
+})
+
+// Second security review: INSERT OR ROLLBACK would end the caller's transaction.
+test('the capability refuses ROLLBACK in a statement', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`INSERT OR ROLLBACK INTO owner_books (id, title) VALUES (${'b'}, ${'t'})`, /ROLLBACK/)
+  rejects(() => capability.sql`UPDATE OR ROLLBACK owner_books SET title = ${'t'}`, /ROLLBACK/)
+})
+
+// Second security review: other parameter forms and a digit right after a value.
+test('the capability refuses other parameter forms', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT id FROM owner_books WHERE id = #x`, /values only through/)
+  rejects(() => capability.sql`SELECT id FROM owner_books WHERE id = ${'a'}1`, /digit right after a value/)
+  rejects(() => capability.sql`SELECT id FROM owner_books WHERE id = :é`, /values only through/)
+  rejects(() => capability.sql`SELECT é FROM owner_books`, /outside ASCII/)
+})

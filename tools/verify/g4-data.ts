@@ -393,6 +393,8 @@ function checkStatement(
 }
 
 /** Check tagged SQL templates and database calls against the data contract. */
+const TRANSACTION_CONTROLS: ReadonlySet<string> = new Set(['BEGIN IMMEDIATE', 'COMMIT', 'ROLLBACK'])
+
 export function checkData(srcDir: string, contractsDir: string): Violation[] {
   if (!existsSync(srcDir)) return []
 
@@ -440,6 +442,8 @@ export function checkData(srcDir: string, contractsDir: string): Violation[] {
       // J06 ruling: text the runtime SQL capability checked is prepared in one exact shape,
       // `(checkedSql: string) => db.prepare(checkedSql)`; the capability enforces the rules.
       if (call.arg === null && call.checked) continue
+      // J06 ruling: the factory's transaction controls are these exact literals, run with .exec.
+      if (call.name === 'exec' && call.arg !== null && TRANSACTION_CONTROLS.has(call.arg)) continue
       if (call.arg === null) {
         violations.push({
           gate: 'G4',

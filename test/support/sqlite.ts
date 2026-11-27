@@ -90,6 +90,9 @@ export function createSqliteTestDatabase(): SqliteTestDatabase {
     commit(): void {
       db.exec('COMMIT')
     },
+    isActive(): boolean {
+      return db.isTransaction
+    },
     rollback(): void {
       db.exec('ROLLBACK')
     },

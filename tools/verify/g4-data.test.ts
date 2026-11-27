@@ -251,6 +251,15 @@ test('B: each broken fixture reports exactly one violation', () => {
       name: 'factory-checked-renamed',
       expected: { gate: 'G4', file: 'lending/database.ts', line: 1, message: '.prepare argument must be a string literal' },
     },
+    // J06: only .exec of exactly 'BEGIN IMMEDIATE', 'COMMIT' or 'ROLLBACK' is a transaction control.
+    {
+      name: 'factory-begin-deferred',
+      expected: { gate: 'G4', file: 'lending/database.ts', line: 1, message: 'SQL G4 cannot analyse (statement)' },
+    },
+    {
+      name: 'factory-prepare-commit',
+      expected: { gate: 'G4', file: 'lending/database.ts', line: 1, message: 'SQL G4 cannot analyse (statement)' },
+    },
     {
       name: 'factory-dynamic-exec',
       expected: {

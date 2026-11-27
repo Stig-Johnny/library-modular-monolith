@@ -124,6 +124,15 @@ function tokenize(text: string): SqlToken[] {
       tokens.push({ kind: 'number', value })
       continue
     }
+    // Second security review: SQLite reads :x, @x, $x and #x (also with non-ASCII names) as
+    // parameters, so these characters are refused outside string literals; values enter only
+    // through ${}. Non-ASCII is refused there too.
+    if (character === ':' || character === '@' || character === '$' || character === '#') {
+      throw new SqlCapabilityError('values only through ${}: parameter in the text')
+    }
+    if (character.charCodeAt(0) > 126) {
+      throw new SqlCapabilityError('cannot analyse: character outside ASCII')
+    }
     tokens.push({ kind: 'punct', value: character })
     index += 1
   }
@@ -152,6 +161,8 @@ function wordsIn(text: string): string[] {
 function checkBannedWord(word: string): void {
   const lower = word.toLowerCase()
   if (lower === 'attach') throw new SqlCapabilityError('statement may not use ATTACH')
+  // Second security review: INSERT OR ROLLBACK ends the caller's transaction.
+  if (lower === 'rollback') throw new SqlCapabilityError('statement may not use ROLLBACK')
   if (lower === 'detach') throw new SqlCapabilityError('statement may not use DETACH')
   // Lead review: table-valued pragma functions (pragma_table_list, ...) read the schema too.
   if (lower === 'pragma' || lower.startsWith('pragma_')) {
@@ -221,6 +232,74 @@ function lowerSet(names: readonly string[]): Set<string> {
   return result
 }
 
+const FROM_LIST_ENDS = new Set([
+  'where', 'group', 'order', 'limit', 'having', 'window', 'union', 'except', 'intersect',
+  'returning', 'set', 'values', 'select',
+])
+
+/**
+ * Second security review: G4 checks the name in every table position, and so must the run time.
+ * A name after FROM, JOIN, INTO, UPDATE or IN, or after a comma in a FROM list, must be one of the
+ * owner's tables or a WITH name. Unknown names (dbstat, a table-valued function), schema-qualified
+ * names and a function call in a table position are refused.
+ */
+function checkTablePositions(
+  tokens: readonly SqlToken[],
+  owner: string,
+  ownTables: ReadonlySet<string>,
+  cteNames: ReadonlySet<string>,
+): void {
+  let depth = 0
+  const fromList = new Set<number>()
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]
+    if (isPunctuation(token, '(')) {
+      depth += 1
+      continue
+    }
+    if (isPunctuation(token, ')')) {
+      fromList.delete(depth)
+      depth -= 1
+      continue
+    }
+    let position = false
+    if (token.kind === 'word') {
+      const word = token.value.toLowerCase()
+      if (FROM_LIST_ENDS.has(word)) fromList.delete(depth)
+      if (word === 'from') fromList.add(depth)
+      if (word === 'from' || word === 'join' || word === 'into' || word === 'update') {
+        position = true
+      }
+      if (word === 'in' && tokens[index + 1] !== undefined && !isPunctuation(tokens[index + 1], '(')) {
+        position = true
+      }
+    } else if (isPunctuation(token, ',') && fromList.has(depth)) {
+      position = true
+    }
+    if (!position) continue
+
+    let next = index + 1
+    // UPDATE OR <conflict> name
+    if (isWord(token, 'update') && isWord(tokens[next], 'or')) next += 2
+    const name = tokens[next]
+    if (name === undefined) throw new SqlCapabilityError('cannot analyse: table position')
+    if (isPunctuation(name, '(')) continue
+    if (name.kind !== 'word' && name.kind !== 'string') {
+      throw new SqlCapabilityError('cannot analyse: table position')
+    }
+    if (isPunctuation(tokens[next + 1], '.')) {
+      throw new SqlCapabilityError(`schema-qualified name not allowed: ${name.value}`)
+    }
+    if (isPunctuation(tokens[next + 1], '(')) {
+      throw new SqlCapabilityError(`table-valued function not allowed: ${name.value}`)
+    }
+    const lower = name.value.toLowerCase()
+    if (!ownTables.has(lower) && !cteNames.has(lower)) {
+      throw new SqlCapabilityError(`table not owned by ${owner}: ${lower}`)
+    }
+  }
+}
+
 function checkSql(
   text: string,
   owner: string,
@@ -262,19 +341,7 @@ function checkSql(
     }
   }
 
-  // Lead review: values enter only through ${}. A ?, :name, @name or $name written in the text
-  // would bind against the wrong values.
-  for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index]
-    if (
-      token.kind === 'punct' &&
-      (token.value === ':' || token.value === '@' || token.value === '$') &&
-      tokens[index + 1] !== undefined &&
-      (tokens[index + 1].kind === 'word' || tokens[index + 1].kind === 'number')
-    ) {
-      throw new SqlCapabilityError('values only through ${}: parameter in the text')
-    }
-  }
+  checkTablePositions(tokens, owner, ownTables, cteNames)
 
   for (const token of tokens) {
     // Lead review: SQLite reads a single-quoted string in a table position as the table
@@ -300,12 +367,26 @@ function checkSql(
 function joinText(strings: TemplateStringsArray): string {
   // Lead review: only a real template object (frozen, with raw strings) is accepted, so sql()
   // cannot be called with an array built at run time.
-  if (!Array.isArray(strings) || !Array.isArray(strings.raw) || !Object.isFrozen(strings)) {
+  if (
+    !Array.isArray(strings) ||
+    !Array.isArray(strings.raw) ||
+    !Object.isFrozen(strings) ||
+    !Object.isFrozen(strings.raw)
+  ) {
     throw new SqlCapabilityError('sql must be used as a tagged template')
   }
-  for (const part of strings) {
+  // Second security review: index the parts (a custom iterator could hide one), require strings,
+  // and refuse a digit right after a value, which would turn ? into a numbered ?1.
+  for (let index = 0; index < strings.length; index += 1) {
+    const part: unknown = strings[index]
+    if (typeof part !== 'string') {
+      throw new SqlCapabilityError('sql must be used as a tagged template')
+    }
     if (part.includes('?')) {
       throw new SqlCapabilityError('values only through ${}: ? in the text')
+    }
+    if (index > 0 && part.length > 0 && isDigit(part[0])) {
+      throw new SqlCapabilityError('values only through ${}: digit right after a value')
     }
   }
   let text = strings[0]
@@ -327,6 +408,9 @@ export function createOwnerSql(options: {
   return {
     sql(strings: TemplateStringsArray, ...values: SqlValue[]): SqlResult {
       const text = joinText(strings)
+      if (values.length !== strings.length - 1) {
+        throw new SqlCapabilityError('sql must be used as a tagged template')
+      }
       const firstWord = checkSql(text, options.owner, ownTables, allTables)
       const statement = options.prepareChecked(text)
       if (firstWord === 'select' || firstWord === 'with') {
