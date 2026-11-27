@@ -1,15 +1,17 @@
 ---
 title: Verification
-status: updated by hand 2026-11-27 — G1, G2, the static parts of G3 and G4 and G3's start-up half (commons, J05) built; the rest designed
+status: updated by hand 2026-11-27 — G1, G2, G3 and G4 (static and runtime halves) and G7's type check built; G5, G6 and the rest of G7 designed
 ---
 
 # Verification
 
-`node tools/verify/all.ts` runs the gates; G7 is the type check and test run. Both run in the
-worker VM and, once G7 lands, in CI. **Built so far:** the contract parser, G1 and G2 (each broken
-fixture fails with its expected message; `node --test` checks that), and the static parts of G3
-and G4, and G3's start-up half (the bus's `seal()`, J05). G4's runtime half, G5, G6 and G7 are
-designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
+`node tools/verify/all.ts` runs the gates; G7 is the type check and test run. All of it runs in
+the worker VM (`repo-tool check all`: tests, gates, then types) and, once a workflow exists, in
+CI. **Built so far:** the contract parser, G1 and G2 (each broken fixture fails with its expected
+message; `node --test` checks that), the static parts of G3 and G4, G3's start-up half (the bus's
+`seal()`, J05), G4's runtime half (the per-owner SQL capability, J06), and G7's type check
+(`tsc --noEmit --strict` with TypeScript 6.0.3 in the worker VM; a deliberate type error fails it).
+G5, G6 and G7's coverage and mutation parts are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
 
 ## Gates
 
@@ -21,7 +23,7 @@ designed below and not built. A gate counts as working only once its broken fixt
 | **G4 Data** | [data.md](../architecture/data.md) | `node:sqlite`, `.exec(` or `.prepare(` outside a module's factory; SQL naming another owner's table; `ATTACH`; SQL the gate cannot analyse |
 | **G5 Flows** | [flows/](../architecture/flows/) | A recorded flow differs from its diagram (rules below); a flow has no test; a final-state assertion fails |
 | **G6 Clones** | — | A clone of 60 or more normalised tokens (identifiers and literals replaced) in `src/` or `tools/`, unless listed in `tools/verify/duplicates-baseline.json` |
-| **G7 Types and tests** | — | `tsc --noEmit --strict` fails (once `typescript` is approved); a test fails; a domain file under 90 % line coverage, counting files no test loads as 0 %; a policy mutant survives |
+| **G7 Types and tests** | — | `tsc --noEmit --strict` fails (built); a test fails; a domain file under 90 % line coverage, counting files no test loads as 0 %; a policy mutant survives |
 
 Each gate has a broken project under `tools/verify/fixtures/<gate>/`: an illegal import, a cycle, a
 layer violation, an undeclared handler, a cross-owner query, an `ATTACH`, a flow out of order, a

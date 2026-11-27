@@ -15,7 +15,7 @@ should-fix, not a matter of taste.
 |---|---|
 | Imports follow the module, component and layer diagrams | G1, G2 |
 | Events and SQL follow the event and data diagrams | G3, G4 |
-| Code type-checks under `tsc --strict` | G7 (being wired in) |
+| Code type-checks under `tsc --strict` | G7 (type check built, runs in every `check all`) |
 | No copy-pasted code of 60 or more normalised tokens | G6 (brought forward into P2) |
 
 ## What every review checks

@@ -12,8 +12,8 @@ As built and verified on 2026-11-26:
 - **DeepSeek** (`deepseek-flash`) runs as an OpenCode 2.2.6 agent in its own Linux VM: no shared folders, no
   internet, no credentials, no push rights. Its only way out is a capped, metered gateway on the host, which
   holds the key. The VM holds only the gateway's worker token, never the API key.
-- **Two accounts.** OpenCode runs as `worker`; its only shell is a fixed `repo-tool` (git inspection and three
-  checks). **Repository code runs as a second account, `checker`**: each check goes through a root-owned socket
+- **Two accounts.** OpenCode runs as `worker`; its only shell is a fixed `repo-tool` (git inspection and the
+  checks: tests, gates, types, or all three). **Repository code runs as a second account, `checker`**: each check goes through a root-owned socket
   to a fresh systemd unit that cannot read either credential or the worker's home, cannot reach the OpenCode
   API, the gateway or SSH, cannot write the checkout, and is killed with all its children when it ends.
 - **Config cannot be changed from inside.** Project and user OpenCode config are disabled, formatters are off,
@@ -34,6 +34,11 @@ failed), check output is streamed and capped, scratch space is a 256 MB tmpfs, a
 client start in places the worker cannot write. A third review (Fable) of those fixes found them sound, had
 `/dev/shm` and shared memory made private to each check, and judged the boundary fit for bounded jobs on this
 repo. Open by decision: the OpenCode client inside the VM still runs as root.
+
+**Type checker (2026-11-27, D16):** TypeScript 6.0.3 (the approved tarball, sha256-checked on the host and
+in the guest) is unpacked root-owned and read-only at `/opt/library-worker/typescript`; the check
+runner refuses to start it unless `lib/tsc.js` and `lib/_tsc.js` match their pinned hashes. Nothing
+from it runs on the host. The verifier passes 44 of 44 checks with it installed.
 
 ## Data boundary
 
