@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 
-import { loadContracts, requireContract, type Contract } from './contracts.ts'
+import { loadContracts, type Contract } from './contracts.ts'
+import { edgeSet } from './gate.ts'
 import { MODULES, readManifest } from './g3-events.ts'
 import { buildImportGraph } from './imports.ts'
 import { locate } from './layout.ts'
@@ -20,23 +21,20 @@ export type ExtractResult = {
   actual: { modules: string[]; components: string[]; events: string[] }
 }
 
-/** The edges of a flowchart contract as "from --> to" strings. */
+/** The edges of a flowchart contract as "from --> to" strings (gate.ts's edgeSet, in diagram arrows). */
 function contractEdges(contracts: Contract[], name: string): Set<string> {
-  const contract = requireContract(contracts, 'flowchart', name)
-  if (contract.kind !== 'flowchart') {
-    throw new Error(`contract ${name} is not a flowchart`)
-  }
-  return new Set(contract.edges.map((edge) => `${edge.from} --> ${edge.to}`))
+  return new Set([...edgeSet(contracts, name)].map((edge) => edge.replace(' -> ', ' --> ')))
 }
 
 /** Compare the designed edge set with the edges the code actually has. */
 function compare(designed: Set<string>, built: Set<string>): Comparison {
-  const builtEdges = [...built].sort()
+  const actual = [...built].sort()
   return {
     designed: designed.size,
-    built: builtEdges,
+    // Review fix: "built" counts only designed edges, so it can never exceed the design.
+    built: actual.filter((edge) => designed.has(edge)),
     notBuilt: [...designed].filter((edge) => !built.has(edge)).sort(),
-    notDesigned: builtEdges.filter((edge) => !designed.has(edge)),
+    notDesigned: actual.filter((edge) => !designed.has(edge)),
   }
 }
 

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -85,4 +87,20 @@ test('F: summaryLines reports each diagram', () => {
     'design vs code: lending-components 5/16 edges built',
     'design vs code: events 26/26 edges built',
   ])
+})
+
+// Review addition: an undesigned edge is "not designed", never counted as built.
+test('extract: an undesigned edge does not count as built', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'extract-'))
+  try {
+    mkdirSync(path.join(dir, 'catalogue'))
+    mkdirSync(path.join(dir, 'lending'))
+    writeFileSync(path.join(dir, 'catalogue', 'index.ts'), "import '../lending/index.ts'\nexport const x = 1\n")
+    writeFileSync(path.join(dir, 'lending', 'index.ts'), 'export const y = 1\n')
+    const result = extractActual(dir, contractsDir)
+    assert.deepEqual(result.modules.built, [])
+    assert.deepEqual(result.modules.notDesigned, ['catalogue --> lending'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
