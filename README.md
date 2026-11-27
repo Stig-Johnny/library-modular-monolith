@@ -1,7 +1,7 @@
 # Library: a modular monolith whose diagrams CI will enforce
 
 Node/TypeScript port of [`ddd-by-examples/library`](https://github.com/ddd-by-examples/library)
-(Jakub Pilimon, Bartłomiej Słota; MIT). **Status: design only. No code yet; the first slice is next.**
+(Jakub Pilimon, Bartłomiej Słota; MIT). **Status: gates G1 to G4 are built and run in the worker sandbox before each merge (no CI workflow yet); the shared event plumbing (commons) is in review; the first slice is next.**
 
 - **Contracts are diagrams.** Module, layer, event, data and flow diagrams will be parsed in CI;
   code that drifts from them will fail the build.
