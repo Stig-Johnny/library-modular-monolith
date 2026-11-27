@@ -282,3 +282,20 @@ test('a WITH name is never accepted as a write target', () => {
   const read = capability.sql`WITH c AS (SELECT id FROM owner_books) SELECT id FROM c`
   assert.equal(read.rows.length, 0)
 })
+
+// Security round 4, T1: the conflict-clause forms write the real table too (checked in SQLite).
+test('a WITH name is not a write target in the OR and REPLACE forms either', () => {
+  const capability = makeCapability()
+  rejects(
+    () => capability.sql`WITH unlisted AS (SELECT 1) UPDATE OR IGNORE unlisted SET id = ${'x'}`,
+    /table not owned by book: unlisted/,
+  )
+  rejects(
+    () => capability.sql`WITH unlisted AS (SELECT 1 AS id) REPLACE INTO unlisted SELECT id FROM unlisted`,
+    /table not owned by book: unlisted/,
+  )
+  rejects(
+    () => capability.sql`WITH unlisted AS (SELECT 1 AS id) INSERT OR REPLACE INTO unlisted SELECT id FROM unlisted`,
+    /table not owned by book: unlisted/,
+  )
+})
