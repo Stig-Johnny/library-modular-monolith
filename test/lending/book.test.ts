@@ -15,11 +15,12 @@ import { createLending, openLending } from '../../src/lending/index.ts'
 import { createBookQueries } from '../../src/lending/book/index.ts'
 import { placeOnHold } from '../../src/lending/book/domain/book.ts'
 import { createBooks } from '../../src/lending/book/infrastructure/books.ts'
+import { patronIdOf, type PatronId } from '../../src/lending/patron/index.ts'
 import { FakeClock } from '../support/memory.ts'
 
 type LendingDatabase = ReturnType<typeof openLending>
 
-// Test scaffolding until J06-C2 (patron) and J06-D (dailysheet) add their handlers.
+// Test scaffolding until J06-D (dailysheet) adds its handlers.
 const PENDING_HANDLES = [
   { component: 'dailysheet', type: 'BookPlacedOnHold' },
   { component: 'dailysheet', type: 'BookHoldCanceled' },
@@ -27,7 +28,6 @@ const PENDING_HANDLES = [
   { component: 'dailysheet', type: 'BookReturned' },
   { component: 'dailysheet', type: 'BookHoldExpired' },
   { component: 'dailysheet', type: 'OverdueCheckoutRegistered' },
-  { component: 'patron', type: 'BookDuplicateHoldFound' },
 ] as const
 
 function registerPendingHandlers(bus: Bus): void {
@@ -67,6 +67,12 @@ function createApp(): {
 
 function bookId(input: string): BookId {
   const parsed = bookIdOf(input)
+  assert.ok(parsed.ok)
+  return parsed.value
+}
+
+function patronId(input: string): PatronId {
+  const parsed = patronIdOf(input)
   assert.ok(parsed.ok)
   return parsed.value
 }
@@ -156,7 +162,7 @@ test('S16: BookPlacedOnHold puts an available copy on hold until the event till'
   assert.equal(book.byPatron, 'patron-A')
   assert.equal(book.till, 5000)
   assert.deepEqual(
-    createBookQueries(opened.book).findBookOnHold(bookId('book-1'), 'patron-A'),
+    createBookQueries(opened.book).findBookOnHold(bookId('book-1'), patronId('patron-A')),
     {
       bookId: 'book-1',
       bookType: 'Circulating',
@@ -355,11 +361,11 @@ test('S20/F10: saving from a stale version throws AggregateRootIsStale and keeps
   const first = books.find(bookId('book-1'))
   assert.ok(first)
 
-  const current = placeOnHold(first, 'patron-A', null)
+  const current = placeOnHold(first, patronId('patron-A'), null)
   books.save(current, first.version)
   assert.equal(books.find(bookId('book-1'))?.version, 1)
 
-  const stale = placeOnHold(first, 'patron-B', null)
+  const stale = placeOnHold(first, patronId('patron-B'), null)
   assert.throws(
     () => books.save(stale, first.version),
     (error: unknown) => error instanceof AggregateRootIsStale,

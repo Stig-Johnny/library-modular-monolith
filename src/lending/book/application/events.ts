@@ -10,6 +10,7 @@ import {
   type DomainEvent,
   type LibraryBranchId,
 } from '../../../commons/index.ts'
+import { patronIdOf, type PatronId } from '../../patron/index.ts'
 
 type BookInstanceAdded = {
   bookId: BookId
@@ -19,14 +20,14 @@ type BookInstanceAdded = {
 
 type BookPlacedOnHold = {
   bookId: BookId
-  patronId: string
+  patronId: PatronId
   till: number | null
 }
 
 // BookHoldCanceled, BookHoldExpired and BookCheckedOut carry the same two fields for the book.
 type BookAndPatron = {
   bookId: BookId
-  patronId: string
+  patronId: PatronId
 }
 
 type BookReturned = {
@@ -61,6 +62,12 @@ function bookTypeOfEvent(event: DomainEvent): BookType {
   return bookType.value
 }
 
+function patronIdOfEvent(event: DomainEvent): PatronId {
+  const patronId = patronIdOf(textOf(event, 'patronId'))
+  if (!patronId.ok) throw malformed(event, 'patronId', patronId.error.message)
+  return patronId.value
+}
+
 function libraryBranchIdOfEvent(event: DomainEvent): LibraryBranchId {
   const libraryBranchId = libraryBranchIdOf(
     textOf(event, 'libraryBranchId'),
@@ -92,7 +99,7 @@ export function parseBookInstanceAdded(event: DomainEvent): BookInstanceAdded {
 export function parseBookPlacedOnHold(event: DomainEvent): BookPlacedOnHold {
   return {
     bookId: bookIdOfEvent(event),
-    patronId: textOf(event, 'patronId'),
+    patronId: patronIdOfEvent(event),
     till: tillOf(event),
   }
 }
@@ -100,7 +107,7 @@ export function parseBookPlacedOnHold(event: DomainEvent): BookPlacedOnHold {
 export function parseBookAndPatron(event: DomainEvent): BookAndPatron {
   return {
     bookId: bookIdOfEvent(event),
-    patronId: textOf(event, 'patronId'),
+    patronId: patronIdOfEvent(event),
   }
 }
 

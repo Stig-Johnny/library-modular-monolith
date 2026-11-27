@@ -1,5 +1,6 @@
 import type { BookId, BookType } from '../../../catalogue/index.ts'
 import type { LibraryBranchId } from '../../../commons/index.ts'
+import type { PatronId } from '../../patron/index.ts'
 
 type BookBase = {
   readonly bookId: BookId
@@ -14,13 +15,13 @@ export type Available = BookBase & {
 
 export type OnHold = BookBase & {
   readonly state: 'OnHold'
-  readonly byPatron: string
+  readonly byPatron: PatronId
   readonly till: number | null
 }
 
 export type CheckedOut = BookBase & {
   readonly state: 'CheckedOut'
-  readonly byPatron: string
+  readonly byPatron: PatronId
 }
 
 export type Book = Available | OnHold | CheckedOut
@@ -51,7 +52,7 @@ function availableAtNextVersion(book: Book): Available {
 
 export function placeOnHold(
   book: Book,
-  patronId: string,
+  patronId: PatronId,
   till: number | null,
 ): Book {
   if (book.state !== 'Available') return book
@@ -67,13 +68,13 @@ export function placeOnHold(
 }
 
 // F2: cancel and expiry release a hold only for the patron who actually holds the book.
-export function releaseHold(book: Book, patronId: string): Book {
+export function releaseHold(book: Book, patronId: PatronId): Book {
   if (book.state !== 'OnHold' || book.byPatron !== patronId) return book
   return availableAtNextVersion(book)
 }
 
 // S17: only the patron holding the copy may check it out.
-export function checkOut(book: Book, patronId: string): Book {
+export function checkOut(book: Book, patronId: PatronId): Book {
   if (book.state !== 'OnHold' || book.byPatron !== patronId) return book
   return {
     bookId: book.bookId,
@@ -92,7 +93,7 @@ export function returnBook(book: Book): Book {
 
 export function isOnHoldByAnotherPatron(
   book: Book,
-  patronId: string,
+  patronId: PatronId,
 ): book is OnHold {
   return book.state === 'OnHold' && book.byPatron !== patronId
 }

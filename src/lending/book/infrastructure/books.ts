@@ -10,6 +10,13 @@ import {
   type OwnerSql,
   type Row,
 } from '../../../commons/index.ts'
+import {
+  patronIdOf,
+  type FindAvailableBook,
+  type FindBookOnHold,
+  type FindCheckedOutBook,
+  type PatronId,
+} from '../../patron/index.ts'
 import type { Book } from '../domain/index.ts'
 import type { Books } from '../application/ports.ts'
 
@@ -20,9 +27,9 @@ export type BookView = {
 }
 
 export type BookQueries = {
-  findAvailableBook(bookId: BookId): BookView | null
-  findBookOnHold(bookId: BookId, patronId: string): BookView | null
-  findCheckedOutBook(bookId: BookId, patronId: string): BookView | null
+  findAvailableBook: FindAvailableBook
+  findBookOnHold: FindBookOnHold
+  findCheckedOutBook: FindCheckedOutBook
 }
 
 function bookFromRow(row: Row): Book {
@@ -37,7 +44,7 @@ function bookFromRow(row: Row): Book {
     return {
       ...base,
       state: 'OnHold',
-      byPatron: readText(row, 'by_patron'),
+      byPatron: valueOrThrow(patronIdOf(readText(row, 'by_patron'))),
       till: readNullableInteger(row, 'till'),
     }
   }
@@ -45,14 +52,14 @@ function bookFromRow(row: Row): Book {
     return {
       ...base,
       state: 'CheckedOut',
-      byPatron: readText(row, 'by_patron'),
+      byPatron: valueOrThrow(patronIdOf(readText(row, 'by_patron'))),
     }
   }
   if (state !== 'Available') throw new Error(`unknown book state: ${state}`)
   return { ...base, state: 'Available' }
 }
 
-function byPatronOf(book: Book): string | null {
+function byPatronOf(book: Book): PatronId | null {
   return book.state === 'Available' ? null : book.byPatron
 }
 
