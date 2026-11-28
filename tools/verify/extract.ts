@@ -179,7 +179,7 @@ if (import.meta.main) {
   const repo = path.resolve(import.meta.dirname, '../..')
   const revision = process.env.GIT_COMMIT ?? 'working tree'
   const result = extractActual(
-    path.join(repo, 'src'),
+    path.join(repo, 'apps/node/src'),
     path.join(repo, 'docs/architecture'),
   )
   process.stdout.write(renderActual(result, revision))

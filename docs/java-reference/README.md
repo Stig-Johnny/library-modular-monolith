@@ -9,7 +9,7 @@ source: ddd-by-examples/library @ 5225ff7 (read only; nothing was built or run)
 The original is the specification. Paths below are relative to
 `src/main/java/io/pillopl/library/` (main), `src/test/groovy/io/pillopl/library/` (unit specs) and
 `src/integration-test/groovy/io/pillopl/library/` (integration tests, marked IT). Java packages map
-to port folders one to one (`lending/patron/model` → `src/lending/patron/domain`); Vavr's
+to port folders one to one (`lending/patron/model` → `apps/node/src/lending/patron/domain`); Vavr's
 `Either`/`Try` become `Result` unions; H2 becomes `node:sqlite`; Spock becomes `node:test`; ArchUnit
 becomes gates G1 and G2.
 
