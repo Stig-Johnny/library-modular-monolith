@@ -1,0 +1,54 @@
+# ci: on GitHub, the checks the worker VM runs before every merge (D18): the tests, gates G1-G8 and the
+# strict type check. No secrets and read-only; GitHub-hosted ubuntu-24.04; Actions pinned to the SHAs on
+# the approved list; TypeScript under the conditions of docs/security/typescript-review.md (npm ci
+# --ignore-scripts, tsc run by path after its two files' hashes are checked, compile cache off).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
+        with:
+          # The worker VM's version (decision D11), so both run the same Node.
+          node-version: 24.22.3
+
+      - name: Install the reviewed typescript 6.0.3 only, running no install scripts
+        run: npm ci --ignore-scripts
+
+      - name: Check the compiler files against the hashes the review pinned
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' \
+            2cffde0b8c6760dfb0b5b0382bbb7e00ba6a8b2d981b9205b256a700a481d983 node_modules/typescript/lib/tsc.js \
+            1c59e77a54b186ec43fa7f3e0d3c4bb15ca5eb5ba43e96b1d3a267139eddd3e3 node_modules/typescript/lib/_tsc.js \
+            | sha256sum --check --strict
+
+      - name: Tests
+        run: node --disallow-code-generation-from-strings --test --test-reporter=spec
+
+      - name: Gates G1-G8
+        run: node --disallow-code-generation-from-strings tools/verify/all.ts
+
+      - name: Types (tsc --strict)
+        env:
+          NODE_DISABLE_COMPILE_CACHE: '1'
+        run: node --disallow-code-generation-from-strings node_modules/typescript/lib/tsc.js --noEmit --strict -p tools/verify/tsconfig.json
