@@ -40,6 +40,15 @@ in the guest) is unpacked root-owned and read-only at `/opt/library-worker/types
 runner refuses to start it unless `lib/tsc.js` and `lib/_tsc.js` match their pinned hashes. Nothing
 from it runs on the host. The verifier passes 44 of 44 checks with it installed.
 
+**What a passing check proves (2026-11-28, D28).** The hard guarantees are the boundary above and the
+pinned toolchain and build: repository code cannot leave the check, reach the network, keep anything for the
+next check, or change a trusted file. Against a worker that deliberately fakes a result from inside its own
+test process, results are protected best-effort: the check runner refuses known tricks (process exit, native
+calls, reflection, and for .NET and Java a scan of the built output), but such a ban list is never complete,
+and the Node checks have the same limit. So a green check is evidence of quality, not proof against a
+dishonest worker: the lead's line-by-line read of every patch, the repository gates and CI remain the
+controls that decide.
+
 ## Data boundary
 
 The worker sees only this repo: a port of public MIT code plus our design. No customer data,
