@@ -21,6 +21,8 @@ function designLines(srcDir: string, contractsDir: string): string[] {
 
 /** G6 and G8 run on the real repository, not on the G1-G4 fixture projects. */
 export type StandardsOptions = {
+  /** The repository root: G6 and G8 report paths relative to it. */
+  repo: string
   /** Directories G6 scans. */
   cloneRoots: string[]
   cloneExceptions: CloneException[]
@@ -31,7 +33,8 @@ export type StandardsOptions = {
 /** The G6 and G8 settings for the real repository: src/ and tools/verify, with the exceptions file. */
 export function repositoryStandards(repo: string, today: string): StandardsOptions {
   return {
-    cloneRoots: [path.join(repo, 'src'), path.join(repo, 'tools/verify')],
+    repo,
+    cloneRoots: [path.join(repo, 'apps/node/src'), path.join(repo, 'tools/verify')],
     cloneExceptions: loadCloneExceptions(path.join(repo, 'tools/verify/duplicates-baseline.json')),
     today,
   }
@@ -63,11 +66,12 @@ export function runAll(
   const g2 = checkLayers(srcDir, contractsDir)
   const g3 = checkEvents(srcDir, contractsDir)
   const g4 = checkData(srcDir, contractsDir)
-  const repoDir = path.dirname(srcDir)
   const g6 = standards === null
     ? []
-    : checkClones(standards.cloneRoots, repoDir, standards.cloneExceptions, standards.today)
-  const g8 = standards === null ? [] : checkStandards(srcDir, path.join(repoDir, 'test'), repoDir)
+    : checkClones(standards.cloneRoots, standards.repo, standards.cloneExceptions, standards.today)
+  const g8 = standards === null
+    ? []
+    : checkStandards(srcDir, path.join(path.dirname(srcDir), 'test'), standards.repo)
 
   for (const violation of [...g1, ...g2, ...g3, ...g4]) {
     lines.push(
@@ -94,7 +98,7 @@ export function runAll(
 if (import.meta.main) {
   const repo = path.resolve(import.meta.dirname, '../..')
   const result = runAll(
-    path.join(repo, 'src'),
+    path.join(repo, 'apps/node/src'),
     path.join(repo, 'docs/architecture'),
     repositoryStandards(repo, new Date().toISOString().slice(0, 10)),
   )

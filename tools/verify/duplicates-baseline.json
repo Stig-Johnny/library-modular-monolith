@@ -1,8 +1,8 @@
 [
   {
     "files": [
-      "src/catalogue/application/add-book-instance.ts",
-      "src/catalogue/application/add-book.ts"
+      "apps/node/src/catalogue/application/add-book-instance.ts",
+      "apps/node/src/catalogue/application/add-book.ts"
     ],
     "fingerprint": "0b1a74b2",
     "owner": "Claude (lead)",
@@ -11,8 +11,8 @@
   },
   {
     "files": [
-      "src/catalogue/database.ts",
-      "src/lending/database.ts"
+      "apps/node/src/catalogue/database.ts",
+      "apps/node/src/lending/database.ts"
     ],
     "fingerprint": "6eafbfe4",
     "owner": "Claude (lead)",
@@ -21,8 +21,8 @@
   },
   {
     "files": [
-      "src/catalogue/database.ts",
-      "src/lending/database.ts"
+      "apps/node/src/catalogue/database.ts",
+      "apps/node/src/lending/database.ts"
     ],
     "fingerprint": "450d6a64",
     "owner": "Claude (lead)",
@@ -31,7 +31,7 @@
   },
   {
     "files": [
-      "src/commons/owner-sql.ts",
+      "apps/node/src/commons/owner-sql.ts",
       "tools/verify/g4-data.ts"
     ],
     "fingerprint": "491295e4",
@@ -41,7 +41,7 @@
   },
   {
     "files": [
-      "src/commons/owner-sql.ts",
+      "apps/node/src/commons/owner-sql.ts",
       "tools/verify/g4-data.ts"
     ],
     "fingerprint": "0e3da318",
@@ -51,7 +51,7 @@
   },
   {
     "files": [
-      "src/commons/owner-sql.ts",
+      "apps/node/src/commons/owner-sql.ts",
       "tools/verify/g4-data.ts"
     ],
     "fingerprint": "3fcb6972",

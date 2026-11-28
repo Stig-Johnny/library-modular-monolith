@@ -3,9 +3,9 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { ALL_TABLES } from '../../src/commons/index.ts'
-import { loadContracts, requireContract } from '../../tools/verify/contracts.ts'
+import { loadContracts, requireContract } from '../../../../tools/verify/contracts.ts'
 
-const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')
+const contractsDir = path.resolve(import.meta.dirname, '../../../../docs/architecture')
 
 test("S-10: commons' table list matches the data contract", () => {
   const data = requireContract(loadContracts(contractsDir), 'flowchart', 'data')
