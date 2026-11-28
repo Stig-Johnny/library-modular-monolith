@@ -44,4 +44,5 @@ node src/main.ts                            # the app
 ## Credits
 
 Domain model, rules, Event Storming material and test scenarios come from the original authors
-(MIT, see `LICENSE-original`). The port, the gates and these docs are new work.
+(MIT, see `LICENSE-original`). The port, the gates and these docs are new work, also under MIT
+(`LICENSE`).
