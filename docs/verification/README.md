@@ -376,15 +376,13 @@ Every ported test names its Java source in a comment.
 
 ## In CI
 
-One job on `ubuntu-latest`, no secrets, using only the SHA-pinned `actions/checkout` and
-`actions/setup-node` from the approved list:
-
-```yaml
-- run: npm ci --ignore-scripts   # only the pinned typescript, once approved
-- run: NODE_DISABLE_COMPILE_CACHE=1 ./node_modules/.bin/tsc --noEmit --strict   # never npx (see security review)
-- run: node --test --experimental-test-coverage
-- run: node tools/verify/all.ts
-```
+`.github/workflows/ci.yml` (D18) runs on every pull request and on `main`: one job on GitHub-hosted
+`ubuntu-24.04`, read-only, no secrets, using only `actions/checkout` and `actions/setup-node` at the
+SHAs on the approved list, with Node 24.22.3 as in the worker VM. It installs the one dev dependency
+with `npm ci --ignore-scripts`, checks `tsc.js` and `_tsc.js` against the hashes the TypeScript review
+pinned, and runs the three stages the VM's `repo-tool check all` runs: the tests, `tools/verify/all.ts`
+(G1-G4, G6 and G8) and `tsc --noEmit --strict`, each under `--disallow-code-generation-from-strings`. A merge
+requires the check once the repository's settings (OpenTofu) name it.
 
 ## Who may change a contract
 

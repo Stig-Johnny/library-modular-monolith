@@ -11,7 +11,7 @@
   "scripts": {
     "test": "node --disallow-code-generation-from-strings --test --experimental-test-coverage",
     "verify": "node --disallow-code-generation-from-strings tools/verify/all.ts",
-    "typecheck": "node_modules/.bin/tsc --noEmit --strict -p tools/verify/tsconfig.json"
+    "typecheck": "NODE_DISABLE_COMPILE_CACHE=1 node --disallow-code-generation-from-strings node_modules/typescript/lib/tsc.js --noEmit --strict -p tools/verify/tsconfig.json"
   },
   "devDependencies": {
     "typescript": "6.0.3"
