@@ -5,7 +5,7 @@ status: reviewed 2026-11-26
 
 # Modules and components
 
-G1 compares these two diagrams with the resolved import graph of `src/`. It fails on an import that
+G1 compares these two diagrams with the resolved import graph of each app's `src/` (today `apps/node/src/`, ADR 0007). It fails on an import that
 is not an edge, on any import past a module's or component's `index.ts`, and on any cycle.
 
 ## Level 1: modules

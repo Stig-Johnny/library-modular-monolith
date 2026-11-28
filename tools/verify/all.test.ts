@@ -71,7 +71,7 @@ test('D: broken contracts fail before any gate runs', () => {
 })
 
 test('E: the real repository parses its contracts and passes', () => {
-  const result = runAll(path.join(repo, 'src'), contractsDir, repositoryStandards(repo, '2026-11-27'))
+  const result = runAll(path.join(repo, 'apps/node/src'), contractsDir, repositoryStandards(repo, '2026-11-27'))
   // J06: the real src/ grows job by job, so the built counts move. Every gate must still pass,
   // and each contract is reported with its full number of edges.
   assert.deepEqual(result.lines.slice(0, 2), [

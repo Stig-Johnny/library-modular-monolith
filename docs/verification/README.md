@@ -49,7 +49,9 @@ Why our own gates rather than dependency-cruiser and jscpd: our security rule fo
 
 ## Source layout (what G1 and G2 read)
 
-A file's place in `src/` decides its module, component and layer. The gates read nothing else.
+A file's place in an app's `src/` decides its module, component and layer. The gates read nothing else.
+Paths in this section are relative to the app's directory: today `apps/node/`; `apps/dotnet/` and `apps/java/`
+follow the same modules, components and layers in their own language's conventions ([ADR 0007](../adr/0007-apps-per-language.md)).
 
 | Path | Module | Component | Layer |
 |---|---|---|---|

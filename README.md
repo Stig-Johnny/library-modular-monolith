@@ -33,7 +33,7 @@ Storming, contracts kept as diagrams, gates that hold the code to them, and even
 | [Code standards](docs/code-standards.md) | What every change is held to, by the gates and by review |
 | [Java reference](docs/java-reference/README.md) | Scenarios to reproduce, and findings in the original |
 | [Worker](docs/worker.md) | How the AI worker is bounded, and what each job records |
-| [Decisions](docs/adr/) and [log](docs/decisions-log.md) | ADRs 0001–0006, and who decided what |
+| [Decisions](docs/adr/) and [log](docs/decisions-log.md) | ADRs 0001–0007, and who decided what |
 
 ## Commands
 
@@ -44,7 +44,7 @@ npm run verify                     # gates G1-G4, G6 and G8
 npm run typecheck                  # tsc --strict
 ```
 
-There is no app to start yet: `src/main.ts` exports `createLibrary`, which the flow tests drive. The
+There is no app to start yet: `apps/node/src/main.ts` exports `createLibrary`, which the flow tests drive. The
 HTTP API comes in P6 ([plan](docs/00-plan.md#phases)).
 
 ## Credits
