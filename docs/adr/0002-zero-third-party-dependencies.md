@@ -48,3 +48,18 @@ platform binary run by path (never `npx`), only `biome lint`, `biome format` or 
 `--config-path`, no plugins and no package `extends`, a protected `biome.json`, the worker VM and
 CI only. Until then the strict `tsc` flags and gates G6 and G8 hold the standards.
 
+## Amendment, 2026-11-28: the .NET and Java toolchains (D24)
+
+For the .NET and Java ports (D23, ADR 0007) the owner approved, after fresh security reviews
+([.NET](../security/dotnet-sdk-review.md), [Java](../security/java-toolchain-review.md)):
+
+- **.NET SDK 10.0.404** (LTS), Microsoft's linux-arm64 and linux-x64 tarballs pinned by SHA-512,
+  installed by a hash-checked download step (not `actions/setup-dotnet`), built offline with no build
+  servers, no NuGet sources and locked, protected build configuration files.
+- **Eclipse Temurin JDK 25.0.5.1+2** (LTS), SHA-256 pinned and GPG verified, installed the same way
+  (not `actions/setup-java`), with **no build tool**: `javac` and `java` with fixed commands in a
+  protected path.
+
+Both run only in the worker VM and CI. A test framework and a database driver for each port are
+separate decisions, each with its own review.
+
