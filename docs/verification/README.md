@@ -212,6 +212,25 @@ assertFinalState(app, { book: 'onHold', heldBy: 'A' });
   then patron B's, and A's must come first.
 - Every flow also asserts **final state**: a correct sequence can still end in the wrong state.
 
+### Making sure the tests match the diagrams (all three apps)
+
+- **The recorder, not the test, writes the evidence.** It sits in each app's bus and dispatcher
+  (`commons`) and writes one JSON line per delivered message: flow, sender, receiver, message name,
+  publication. A test cannot write or edit that log (G8 refuses a test that imports the recorder's
+  writer), so a test can only pass by making the app do what the diagram says.
+- **One comparer for every language.** The log has one neutral format (the live view's, D21);
+  `tools/verify` holds the only comparison code. Each app brings a recorder, not a comparer.
+- **A flow diagram names a flow, not a file.** Its third line becomes `%% test: <flow-name>`; each
+  app maps the name to its own convention (`test/flows/<flow-name>.test.ts`, a `[TestMethod]` and a
+  JUnit `@Test` named after the flow). The parser rule that a test path ends in `.test.ts` goes.
+- **Checked both ways, per app.** A flow whose test is missing in an app fails; a test that never
+  compares against its diagram fails (it must call the comparer with that flow's name); a flow test
+  that no diagram names fails. Each app gets a line like the edge counts:
+  `design vs tests: <app> flows <tested>/<designed>`.
+- **Proven able to fail** before it is trusted: fixtures with a reordered delivery, a missing event,
+  an extra event, a test that records nothing, and a flow test no diagram names each fail with
+  their expected message.
+
 ## Event delivery
 
 - A change and the events it causes are written in **one transaction** in the owning module's
