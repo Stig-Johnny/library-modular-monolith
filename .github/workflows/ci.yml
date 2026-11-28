@@ -42,9 +42,6 @@ jobs:
             1c59e77a54b186ec43fa7f3e0d3c4bb15ca5eb5ba43e96b1d3a267139eddd3e3 node_modules/typescript/lib/_tsc.js \
             | sha256sum --check --strict
 
-      - name: Tests
-        run: node --disallow-code-generation-from-strings --test --test-reporter=spec
-
       - name: Gates G1-G4, G6 and G8
         run: node --disallow-code-generation-from-strings tools/verify/all.ts
 
@@ -52,3 +49,8 @@ jobs:
         env:
           NODE_DISABLE_COMPILE_CACHE: '1'
         run: node --disallow-code-generation-from-strings node_modules/typescript/lib/tsc.js --noEmit --strict -p tools/verify/tsconfig.json
+
+      # Last: the tests run repository code, which must not be able to change the gates or the
+      # compiler that judged it (the .NET toolchain review, docs/security/dotnet-sdk-review.md).
+      - name: Tests
+        run: node --disallow-code-generation-from-strings --test --test-reporter=spec
