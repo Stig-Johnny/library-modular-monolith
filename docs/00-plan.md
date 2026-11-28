@@ -47,7 +47,7 @@ over .NET and Java), then J07. The other phases follow.
 | P7 | PostgreSQL adapter: one schema and one role per module, two app instances in the race test (if the `pg` review is approved) | Same tests green on PostgreSQL |
 | P8 | Walkthrough script, "break the architecture" demo, provenance and review-effort table; a live view (D21): each backend streams the G5 event log over Server-Sent Events in one shared JSON format, and one static viewer shows it live or replays a recorded run | Owner dry run; the same viewer shows a TypeScript and a C# run |
 | P9 | Same diagrams, second language (D14): C#/.NET port of the pilot slice; a C# extractor feeding the same comparer; .NET SDK reviewed and pinned in the worker VM | "design vs code" reported for TypeScript and C# from one set of contracts; the .NET pilot tests green |
-| P10 | Same diagrams over the original Java (D14): a Java extractor run on `ddd-by-examples/library`, read only | "design vs code" for the original next to both ports |
+| P10 | Same diagrams, third language (D23): a Java port of the pilot slice built by the worker under the same contracts and gates, and a Java extractor feeding the same comparer, run on the port and, read only, on the original `ddd-by-examples/library`; the JDK and build tool reviewed and pinned in the worker VM | "design vs code" reported for TypeScript, C# and Java from one set of contracts; the Java pilot tests green; the original compared next to the ports |
 
 ## P2: the pilot slice
 
