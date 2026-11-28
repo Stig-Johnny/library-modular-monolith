@@ -63,3 +63,20 @@ For the .NET and Java ports (D23, ADR 0007) the owner approved, after fresh secu
 Both run only in the worker VM and CI. A test framework and a database driver for each port are
 separate decisions, each with its own review.
 
+
+## Amendment, 2026-11-28: test and database packages for the .NET and Java ports (D27)
+
+The owner approved four packages after fresh security reviews
+([.NET packages](../security/nuget-mstest-sqlite-review.md),
+[Java packages](../security/junit-sqlite-jdbc-review.md)):
+
+| Port | Need | Package | Main conditions |
+|---|---|---|---|
+| .NET | Tests | **MSTest.TestFramework + MSTest.TestAdapter 4.5.3** on Microsoft.Testing.Platform (9-package locked closure) | Run with `dotnet exec`, a fixed command line, telemetry off, no `testconfig.json` or `.runsettings`, the expected test count checked |
+| .NET | Database | **Microsoft.Data.Sqlite 10.0.15** with **SQLitePCLRaw.bundle_e_sqlite3 pinned to 2.1.14** (SQLite 3.54.0) | The default 2.1.13 ships SQLite 3.53.3 with ten CVEs. Native binary pinned by SHA-256; extension loading banned |
+| Java | Tests | **JUnit console-standalone 6.1.3** (one jar, SHA-256 pinned) | Jupiter engine only, reporting listeners off, a fixed command, the expected test count checked |
+| Java | Database | **xerial sqlite-jdbc 3.54.1.0** (SHA-256 pinned) | A pre-extracted, hash-checked native library (no temp-dir extraction or `uname` call), native access for that module only, a fixed URL, and gates that ban `ATTACH`, backup and restore, and extension loading |
+
+So these ports have runtime packages. The Node port keeps none: this ADR's title still holds for it.
+Each package is pinned by hash, served offline from a local feed or jar in the worker VM and CI,
+and a new version needs a new review.
