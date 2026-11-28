@@ -14,7 +14,7 @@ overruled.
 |---|---|---|---|
 | D1 | Repo home | **`Stig-Johnny/library-modular-monolith`**, created through OpenTofu. It starts **private** and becomes **public** only after a pre-publication check: full-history secret scan, noreply commit emails, no links to private resources | **Owner**, 2026-11-26 |
 | D2 | May the worker see this repo's code? | **Yes.** It is a port of public MIT code plus our design; no customer data or secrets (see [worker](worker.md)) | Claude as owner |
-| D3 | Raise the worker's caps | **1,000 requests / USD 25** (the gateway's code maximum after raising its hard ceiling from 450 requests); the account held USD 99.46. Recorded in the sandbox's budget policy with the ledger hash, and the restart verified | **Owner**, 2026-11-26 ("I think it is ok to spend more") |
+| D3 | Raise the worker's caps | **1,000 requests / USD 25** (the gateway's code maximum after raising its hard ceiling from 450 requests). Recorded in the sandbox's budget policy with the ledger hash, and the restart verified | **Owner**, 2026-11-26 ("I think it is ok to spend more") |
 | D4 | `typescript` | **Approved: 6.0.3**, with the conditions in [security/typescript-review.md](security/typescript-review.md) (exact pin, lockfile, `npm ci --ignore-scripts`, never `npx tsc`, `NODE_DISABLE_COMPILE_CACHE=1`, no plugins or tsserver, re-review on any version change) | **Owner**, 2026-11-26 |
 | D5 | Findings F1–F13 | **Fix all thirteen**, each with a test for the intended behaviour | Claude as owner |
 | D6 | Pilot scope | Add copy → place hold → duplicate → compensation; G1–G5 and G7; G6 in P3 (Codex's minimum) | Claude as owner |

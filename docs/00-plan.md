@@ -37,7 +37,7 @@ over .NET and Java), then J07. The other phases follow.
 
 | # | Phase | Done when |
 |---|---|---|
-| P0 | Setup: worker profile for this repo, Node 24 in the worker VM, `typescript` review decided | **Done 2026-11-26**: VM verified (41/41 checks, hostile probe refused); `typescript` 6.0.3 approved |
+| P0 | Setup: worker profile for this repo, Node 24 in the worker VM, `typescript` review decided | **Done 2026-11-26**: VM verified (41 of 41 checks then; 44 of 44 today, see [worker](worker.md#boundary); hostile probe refused); `typescript` 6.0.3 approved |
 | P1 | Diagrams (drafted and reviewed 2026-11-26). DeepSeek re-derives the Java import graph and event flow independently (J01); differences are resolved | Owner approves contracts, scenarios S1–S26 and findings F1–F13 |
 | **P2** | **Pilot slice** (below) | Gates reject their fixtures; slice green; metrics recorded; owner decides to continue |
 | P3 | Gate G6 (clones); `catalogue` complete; ADR 0006 runtime layer: metrics, retries, dead letters, replay command | Gates green; crash tests green |
@@ -82,7 +82,7 @@ P3.
 
 ## Risks
 
-- **Nothing runs yet.** Until P2 is done, everything here is design.
+- **Nothing is claimed before it runs.** A phase's claims become present tense only when its tests pass.
 - **Shared misunderstanding.** Claude drafts the diagrams and scenarios and reviews the code.
   Counter: every ported test cites its Java spec, the scenario table is approved before porting, J01
   is an independent re-derivation, and a mutation smoke test checks the policy tests.

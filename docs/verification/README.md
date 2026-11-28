@@ -381,7 +381,7 @@ Every ported test names its Java source in a comment.
 SHAs on the approved list, with Node 24.22.3 as in the worker VM. It installs the one dev dependency
 with `npm ci --ignore-scripts`, checks `tsc.js` and `_tsc.js` against the hashes the TypeScript review
 pinned, and runs the three stages the VM's `repo-tool check all` runs: the tests, `tools/verify/all.ts`
-(G1-G8) and `tsc --noEmit --strict`, each under `--disallow-code-generation-from-strings`. A merge
+(G1-G4, G6 and G8) and `tsc --noEmit --strict`, each under `--disallow-code-generation-from-strings`. A merge
 requires the check once the repository's settings (OpenTofu) name it.
 
 ## Who may change a contract
