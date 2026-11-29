@@ -30,7 +30,9 @@ apps/dotnet/
   A missing edge cannot compile. The C# extractor (P9) reads the same references and reports design vs code
   for `modules`, as G1 does for the Node app.
 - **A module's face is its public types.** Everything else is `internal`, so another project cannot
-  reach past the face. Catalogue's public types are its published language (`BookInstanceAddedToCatalogue`,
+  reach past the face. The one exception is the test project (D38): a module other than Commons may grant
+  `Library.Tests` its internals in a lead-written `TestAccess.cs`, so ported tests can reach a component's
+  adapters as the Node tests do; no other project gets them. Catalogue's public types are its published language (`BookInstanceAddedToCatalogue`,
   `BookId`, `BookType`).
 - **Lending's components are namespaces** (`Library.Lending.Patron`, `.Book`, `.DailySheet`,
   `.PatronProfile`). One project cannot keep them apart with `internal`, so the C# extractor checks the

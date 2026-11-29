@@ -340,3 +340,13 @@ test('line breaks and white space the compiler reads differently, and exit callb
   // CRLF line ends are ordinary.
   assert.deepEqual(placed(component, 'var a = 1;\r\nvar b = 2;'), [])
 })
+
+test('only a module\'s TestAccess.cs grants internals, and only to Library.Tests (D38)', () => {
+  const grant = 'using System.Runtime.CompilerServices;\n[assembly: InternalsVisibleTo("Library.Tests")]'
+  assert.deepEqual(placed('src/Library.Lending/TestAccess.cs', grant), [])
+  assert.deepEqual(placed('src/Library.Commons/TestAccess.cs', grant), ['2: InternalsVisibleTo'])
+  assert.deepEqual(placed('src/Library.Lending/Patron/Patrons.cs', grant), ['2: InternalsVisibleTo'])
+  assert.deepEqual(placed('src/Library.Lending/TestAccess.cs', '[assembly: InternalsVisibleTo("Library.Catalogue")]'), ['1: InternalsVisibleTo'])
+  assert.deepEqual(placed('src/Library.Lending/TestAccess.cs', grant + '\n[assembly: InternalsVisibleTo("Library")]'), ['3: InternalsVisibleTo'])
+  assert.deepEqual(placed('src/Library.Lending/TestAccess.cs', '[assembly: InternalsVisibleToAttribute("Library.Tests")]'), ['1: InternalsVisibleTo'])
+})

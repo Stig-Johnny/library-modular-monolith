@@ -500,6 +500,15 @@ export function checkCSharpPlacement(file: string, text: string): Array<{ line: 
       break
     }
   }
+  // D38: only a module's TestAccess.cs grants internals, and only to Library.Tests; never Library.Commons.
+  const testAccess = /^src\/Library\.(?!Commons\/)[A-Za-z]+\/TestAccess\.cs$/.test(file)
+  for (const match of view.matchAll(/\bInternalsVisibleTo(?:Attribute)?\b/g)) {
+    // The view keeps offsets, so the raw text at the same place must be exactly the one grant.
+    const granted = text.startsWith('InternalsVisibleTo("Library.Tests")]', match.index) && text.slice(0, match.index).trimEnd().endsWith('[assembly:')
+    if (!testAccess || !granted) {
+      findings.push({ offset: match.index, message: 'InternalsVisibleTo: only src/Library.<Module>/TestAccess.cs may grant internals, and only as [assembly: InternalsVisibleTo("Library.Tests")], never in Library.Commons (D38)' })
+    }
+  }
   // Security review S18: @Exec is the name Exec.
   const tokens = csTokens(view.replace(/@(?=[A-Za-z_])/g, ' '))
   tokens.forEach((token, index) => {
