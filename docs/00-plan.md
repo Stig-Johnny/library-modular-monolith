@@ -62,6 +62,20 @@ The thinnest path that exercises every hard part:
 - Both concurrency tests: the deterministic stale-view duplicate, and the true version conflict
   between two dispatchers.
 
+## P9: the C# port, step by step
+
+The same pilot slice as P2, in `apps/dotnet` (ADR 0008). Each step is one worker job or one lead step, ends
+green in the worker VM and in CI, and is reviewed before the next starts. Updated by hand (lead, 2026-11-29).
+
+| Step | Who | What |
+|---|---|---|
+| P9-1 | worker | Commons without SQL: result, errors, event, bus with manifests, outbox and receipt ports with their memory adapters, dispatcher; the worker's own tests, mirroring `apps/node/test/commons` |
+| P9-2 | lead | The SQL capability (`owner-sql.ts`) and the SQLite adapters in C#: security code, so the lead writes it and fresh security reviews follow until one approves (as J06-A) |
+| P9-3 | lead, then worker | Catalogue: the lead writes the S1-S2 and event-delivery tests in C# (D35), the worker writes the module to pass them |
+| P9-4 | lead, then worker | Lending: patron, book, daily sheet and patron profile, the same way (S3-S22) |
+| P9-5 | lead, then worker | `main` and the three flow tests (add-book-instance, place-on-hold, duplicate-hold) |
+| P9-6 | lead | The C# extractor (modules from project references, lending components from namespaces, events, tables) feeding the same comparer, and a gate that every Node scenario id has a C# test of the same name |
+
 ## Evidence features (D13)
 
 Each answers "how do you know?" with an artifact rather than a claim.
