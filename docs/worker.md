@@ -117,6 +117,7 @@ The same numbers go into the job ledger below, which is what P2 measures.
 | J07 | G5 recorder and the three pilot flow tests; the `patronprofile` HTTP endpoint; crash and concurrency tests (version conflict with two dispatchers) | P2 |
 | J08–J13 | P3 to P6 | later |
 | P9-1a | C# commons, first part: result, errors, event and ports, `LibraryBranchId`, the table list, and the 7 matching Node tests ([plan](00-plan.md#p9-the-c-port-step-by-step)) | P9 |
+| P9-1b | C# commons, second part: the event bus, a first dispatcher, the memory adapters and the port contracts, with the 13 bus and 17 contract tests | P9 |
 
 ## Job ledger
 
@@ -162,6 +163,7 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | J06-R-D | #24 | 20 (two rounds) | 0.160 | two rounds | Third-review nits N-1 and N-5 as briefed | - |
 | P9-1a build | #64 | 25 (two rounds) | 0.356 | two rounds; the first .NET job; round 1 used all 15 steps | Lead read: none. Fresh review: an id type that `default` builds unvalidated, and no stated payload value types (both from the lead's brief), and six small ones (three fixed, three follow-ups) | The .NET check: a missing event field threw the wrong exception in round 1; a ported Node test caught it and the worker fixed it before hand-over |
 | P9-1a fix | #64 | 10 | 0.030 | one round | The review's two P2s and three P3s, as briefed | - |
+| P9-1b build | #66 | 29 (two rounds) | 0.477 | two rounds; round 1 used all 15 steps | Lead read: two P3s (handler lists castable to a mutable array; `Run(Action)` written per implementation). It wrote the dispatcher, which the brief did not ask for but one bus test needs (the brief's gap) | The .NET check: two event tests that built bad payloads through the newly strict `NewEvent` failed; the worker built those events directly |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 
