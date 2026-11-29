@@ -53,6 +53,14 @@ declare module 'node:os' {
   export function tmpdir(): string
 }
 
+declare module 'node:crypto' {
+  interface Hash {
+    update(data: Uint8Array | string): Hash
+    digest(encoding: 'hex'): string
+  }
+  export function createHash(algorithm: 'sha256'): Hash
+}
+
 declare module 'node:fs' {
   interface Stats {
     isFile(): boolean

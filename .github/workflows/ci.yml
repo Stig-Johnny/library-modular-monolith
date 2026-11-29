@@ -45,6 +45,9 @@ jobs:
       - name: Gates G1-G4, G6 and G8
         run: node --disallow-code-generation-from-strings tools/verify/all.ts
 
+      - name: Gate the .NET build files (dotnet-sdk-review.md C8, D30, D31)
+        run: node --disallow-code-generation-from-strings tools/verify/dotnet-build-files.ts
+
       - name: Types (tsc --strict)
         env:
           NODE_DISABLE_COMPILE_CACHE: '1'

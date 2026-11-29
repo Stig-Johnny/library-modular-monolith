@@ -25,6 +25,7 @@ and mutation parts are designed below and not built. A gate counts as working on
 | **G5 Flows** | [flows/](../architecture/flows/) | A recorded flow differs from its diagram (rules below); a flow has no test; a final-state assertion fails |
 | **G6 Clones** | — | A clone of 60 or more normalised tokens (names and literals replaced; import and re-export statements left out) in `src/` or `tools/verify` (not tests or fixtures), unless `tools/verify/duplicates-baseline.json` waives that one clone by its fingerprint, with an owner, a rationale and an expiry. An expired exception fails, and so does one that matches no clone any more. Built (D19) |
 | **G7 Types and tests** | — | `tsc --noEmit --strict` fails (built); a test fails; a domain file under 90 % line coverage, counting files no test loads as 0 %; a policy mutant survives |
+| **.NET build files** | — | Before any `dotnet` command, in the VM and in CI: a file in `apps/dotnet` that is not a pinned build file (`tools/verify/dotnet-build-files.ts` holds their SHA-256), a C# source or Markdown; a pinned file that differs or is missing; a dotfile other than `.editorconfig` and `.gitignore` (D31); a name outside A-Z a-z 0-9 `_ . -`; a project file element outside the allow-list of dotnet-sdk-review.md C8; SQLite extension loading; and, by D30, `MemoryMarshal`, `Unsafe`, `CollectionsMarshal`, `unsafe`, `[InlineArray]`, `params` span parameters, collection expressions and the common calls that bind to a `params` span overload. The VM's own pins and its scan of the built assemblies stay the hard control. Built (#45) |
 | **G8 Code standards** | [code standards](../code-standards.md) | In `src/`: a cast (`as`) without a one-line reason on the line above; an export no other `src/` file imports (followed through re-exports; a face's export must be imported from outside its directory; a use by tests alone does not count; an exported error class counts once anything names it). In tests: an assertion other than `assert.fail` inside an `if`. Built (D19) |
 
 Each gate has a broken project under `tools/verify/fixtures/<gate>/`: an illegal import, a cycle, a
@@ -402,7 +403,7 @@ Every ported test names its Java source in a comment.
 SHAs on the approved list, with Node 24.22.3 as in the worker VM. It installs the one dev dependency
 with `npm ci --ignore-scripts`, checks `tsc.js` and `_tsc.js` against the hashes the TypeScript review
 pinned, and runs the three stages the VM's `repo-tool check all` runs: the tests, `tools/verify/all.ts`
-(G1-G4, G6 and G8) and `tsc --noEmit --strict`, each under `--disallow-code-generation-from-strings`. A merge
+(G1-G4, G6 and G8), the .NET build-file gate and `tsc --noEmit --strict`, each under `--disallow-code-generation-from-strings`. A merge
 requires the check once the repository's settings (OpenTofu) name it.
 
 ## Who may change a contract
