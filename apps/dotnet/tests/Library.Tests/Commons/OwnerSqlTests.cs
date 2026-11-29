@@ -408,7 +408,8 @@ public sealed class OwnerSqlTests
         Rejects(() => capability.Sql($"SELECT id FROM owner_books\u0000 WHERE 1 = 1"), "control character");
         Rejects(() => capability.Sql($"SELECT 'a\u0000' FROM owner_books"), "control character");
         Rejects(() => capability.Sql($"SELECT id FROM owner_books\u007f"), "control character");
-        SqlResult spaced = capability.Sql($"SELECT\tid\r\nFROM\u000cowner_books\u000bWHERE 1 = 1");
+        Rejects(() => capability.Sql($"SELECT id\u000bFROM owner_books"), "control character");
+        SqlResult spaced = capability.Sql($"SELECT\tid\r\nFROM\u000cowner_books WHERE 1 = 1");
         Assert.AreEqual(0, spaced.Rows.Count);
     }
 
@@ -447,10 +448,10 @@ public sealed class OwnerSqlTests
         OwnerSql capability = MakeCapability();
         long? missing = null;
         SqlResult typed = capability.Sql(
-            $"SELECT typeof({9007199254740991L}) AS big, typeof({(string?)null}) AS nothing, typeof({missing}) AS absent, typeof({7}) AS small");
+            $"SELECT typeof({9007199254740991L}) AS big, typeof({(string?)null}) AS no_text, typeof({missing}) AS no_number, typeof({7}) AS small");
         Assert.AreEqual("integer", typed.Rows[0]["big"]);
-        Assert.AreEqual("null", typed.Rows[0]["nothing"]);
-        Assert.AreEqual("null", typed.Rows[0]["absent"]);
+        Assert.AreEqual("null", typed.Rows[0]["no_text"]);
+        Assert.AreEqual("null", typed.Rows[0]["no_number"]);
         Assert.AreEqual("integer", typed.Rows[0]["small"]);
     }
 

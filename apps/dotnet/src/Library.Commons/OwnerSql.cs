@@ -632,10 +632,12 @@ internal static class SqlCheck
         return IsDigit(character) || IsWordPart(character) || character == '.';
     }
 
+    // The spaces SQLite's tokenizer accepts. The Node port also takes \v, which SQLite refuses as an
+    // unrecognized token; here it is a control character, refused before SQLite sees it.
     private static bool IsSpace(char character)
     {
         return character == ' ' || character == '\t' || character == '\n' || character == '\r' ||
-            character == '\f' || character == '\v';
+            character == '\f';
     }
 
     // Below 0x20 except the spaces SQLite accepts, and DEL.
