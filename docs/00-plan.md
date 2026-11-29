@@ -70,8 +70,8 @@ green in the worker VM and in CI, and is reviewed before the next starts. Update
 | Step | Who | What |
 |---|---|---|
 | P9-1 | worker | Commons without SQL: result, errors, event, bus with manifests, outbox and receipt ports with their memory adapters, dispatcher; the worker's own tests, mirroring `apps/node/test/commons`. Done: P9-1a (#65: result, errors, event and ports, branch id, tables) P9-1b (#67: bus, a first dispatcher, memory adapters, port contracts) and P9-1c (#71: the 15 dispatcher tests; the dispatcher needed no change). **P9-1 is done: .NET 56 tests.** Next: P9-2 |
-| P9-2 | lead | The SQL capability (`owner-sql.ts`) and the SQLite adapters in C#: security code, so the lead writes it and fresh security reviews follow until one approves (as J06-A). **Done** (#75): a design review and four security rounds, approved; the gate's C# placement rules; runner r8 (D36); D37; .NET 121 tests. Next: P9-3 |
-| P9-3 | lead, then worker | Catalogue: the lead writes the S1-S2 and event-delivery tests in C# (D35), the worker writes the module to pass them |
+| P9-2 | lead | The SQL capability (`owner-sql.ts`) and the SQLite adapters in C#: security code, so the lead writes it and fresh security reviews follow until one approves (as J06-A). **Done** (#75): a design review and four security rounds, approved; the gate's C# placement rules; runner r8 (D36); D37; .NET 121 tests. |
+| P9-3 | lead, then worker | Catalogue: the lead writes the S1-S2 and event-delivery tests in C# (D35), the worker writes the module to pass them. **Done** (#79): the module, the outbox contract on the catalogue database, P9-2's S23 and S29; review APPROVE; .NET 141 tests. Next: P9-4 |
 | P9-4 | lead, then worker | Lending: patron, book, daily sheet and patron profile, the same way (S3-S22) |
 | P9-5 | lead, then worker | `main` and the three flow tests (add-book-instance, place-on-hold, duplicate-hold) |
 | P9-6 | lead | The C# extractor (modules from project references, lending components from namespaces, events, tables) feeding the same comparer, and a gate that every Node scenario id has a C# test of the same name |
