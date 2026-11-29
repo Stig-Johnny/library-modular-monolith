@@ -1,4 +1,3 @@
-using Library.Catalogue;
 using Library.Commons;
 
 namespace Library.Lending.Patron;

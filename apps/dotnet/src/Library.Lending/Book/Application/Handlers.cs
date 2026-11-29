@@ -61,8 +61,9 @@ internal static class BookHandlers
         ApplyToBook(ports, placed.BookId, book =>
         {
             // S18: a hold by another patron identifies the first holder; the book stays with them.
-            if (book is BookOnHold onHold && onHold.ByPatron != placed.PatronId)
+            if (LendingBook.IsOnHoldByAnotherPatron(book, placed.PatronId))
             {
+                BookOnHold onHold = (BookOnHold)book;
                 ports.Publish(Events.NewEvent(
                     "BookDuplicateHoldFound",
                     book.BookId.Value,

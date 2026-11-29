@@ -46,10 +46,10 @@ internal static class PatronEventFields
 
     public static BookPlacedOnHold ParseBookPlacedOnHold(DomainEvent @event)
     {
-        return new BookPlacedOnHold(
-            Events.EventField(@event, "patronId", PatronId.Of),
-            Events.EventField(@event, "bookId", BookId.Of),
-            Events.EventField(@event, "libraryBranchId", LibraryBranchId.Of),
-            Events.NullableIntegerField(@event, "till"));
+        BookId bookId = Events.EventField(@event, "bookId", BookId.Of);
+        PatronId patronId = Events.EventField(@event, "patronId", PatronId.Of);
+        LibraryBranchId libraryBranchId = Events.EventField(@event, "libraryBranchId", LibraryBranchId.Of);
+        long? till = Events.NullableIntegerField(@event, "till");
+        return new BookPlacedOnHold(patronId, bookId, libraryBranchId, till);
     }
 }

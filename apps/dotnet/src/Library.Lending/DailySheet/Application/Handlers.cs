@@ -54,12 +54,12 @@ internal static class DailysheetHandlers
     private static void OnBookCheckedOut(DomainEvent @event, ApplicationPorts ports)
     {
         BookPatronAndBranch parsed = PatronEventFields.ParseBookPatronAndBranch(@event);
+        ports.Sheet.ChangeHoldStatus(parsed.BookId, parsed.PatronId, HoldStatus.CheckedOut);
         ports.Sheet.SaveCheckout(new SheetCheckout(
             parsed.BookId,
             parsed.PatronId,
             parsed.LibraryBranchId,
             CheckoutStatus.CheckedOut));
-        ports.Sheet.ChangeHoldStatus(parsed.BookId, parsed.PatronId, HoldStatus.CheckedOut);
     }
 
     private static void OnBookReturned(DomainEvent @event, ApplicationPorts ports)

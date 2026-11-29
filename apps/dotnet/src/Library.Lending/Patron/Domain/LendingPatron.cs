@@ -3,7 +3,7 @@ using Library.Commons;
 
 namespace Library.Lending.Patron;
 
-// patron.ts: the patron aggregate and its two branded values.
+// patron.ts: the patron aggregate, PatronType, Hold, and the hold policies.
 public sealed record PatronType
 {
     private PatronType(string value)
@@ -58,7 +58,7 @@ internal sealed record LendingPatron(
             0);
     }
 
-    // S-3 first, then the four policies in the Node port's order: restricted, overdue, maximum,
+    // S-3 first, then the four policies in Node's order: restricted, overdue, maximum,
     // open ended (patron.ts:131-143).
     public static Result<HoldPlacement, HoldRejection> PlaceOnHold(
         LendingPatron patron,

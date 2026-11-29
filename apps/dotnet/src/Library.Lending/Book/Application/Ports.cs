@@ -1,6 +1,5 @@
 using Library.Catalogue;
 using Library.Commons;
-using Library.Lending.Patron;
 
 namespace Library.Lending.Book;
 

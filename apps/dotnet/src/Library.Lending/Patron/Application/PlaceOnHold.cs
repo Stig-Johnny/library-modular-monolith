@@ -46,22 +46,13 @@ internal static class PlaceOnHoldUseCase
         long? till = null;
         if (input.HoldDays is double days)
         {
-            long computed;
-            try
-            {
-                computed = checked(ports.Clock.Now() + checked((long)days * Day));
-            }
-            catch (OverflowException)
+            long now = ports.Clock.Now();
+            if (days > (Events.MaxSafeInteger - now) / Day)
             {
                 return Rejected();
             }
 
-            if (computed > Events.MaxSafeInteger)
-            {
-                return Rejected();
-            }
-
-            till = computed;
+            till = now + (long)days * Day;
         }
 
         Result<HoldPlacement, HoldRejection> placed = LendingPatron.PlaceOnHold(patron, book, till);
