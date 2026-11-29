@@ -1,6 +1,6 @@
 ---
 title: The AI worker
-status: reviewed 2026-11-26
+status: updated by hand 2026-11-29 (reviewed 2026-11-26)
 ---
 
 # The AI worker
@@ -53,8 +53,17 @@ assemblies for banned calls (best-effort, D28). Six fresh security reviews came 
 [reviews/P9P10-sandbox.md](reviews/P9P10-sandbox.md)). **Verified:** the VM's verifier passes 57 of 57 checks;
 the Node checks still pass under the hardened unit; a probe test showed the unit's process list is readable,
 its no-exec scratch is mounted no-exec, the OpenCode API and the gateway are unreachable from a check, and new
-namespaces are refused. No .NET or Java build has run yet: the runner refuses one until the lead pins the
-build files (next step of #45).
+namespaces are refused.
+
+**First .NET build (2026-11-29, #51):** the lead's protected build files in `apps/dotnet` are pinned in the VM
+and in `tools/verify/dotnet-build-files.ts`, which runs before any `dotnet` command. `repo-tool check all` passes
+with the .NET stages: the build has no warning, MSTest runs the one toolchain test (the reviewed SQLite 3.54.0
+is the one loaded), and the build peaks at about 163 MB of the 384 MB scratch. The first locked restore showed
+that hand-made lock files were wrong (NuGet hashes a package without its signature); the committed ones are
+NuGet's own, and the lead derived the same 15 hashes independently. Six negative controls failed as they
+should: a collection expression (the gate refuses it; with the gate removed, the VM's scan of the built
+assembly refuses it), one test too few, a wrong SQLite version, a changed pinned file with the gate removed, and
+a build file in the repository root. No Java build has run yet (P10), and CI does not build .NET yet (#45 step 4).
 
 **What a passing check proves (2026-11-28, D28).** The hard guarantees are the boundary above and the
 pinned toolchain and build: repository code cannot leave the check, reach the network, keep anything for the
