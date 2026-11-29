@@ -115,6 +115,12 @@ public sealed class SqliteAdapterTests
             StringAssert.Contains(refused.Message, "only the transaction controls may run");
         }
 
+        // Security review S19: a comment or a control character cannot hide the first word.
+        Assert.ThrowsExactly<ArgumentException>(() => runtime.Database.Prepare("/**/COMMIT"));
+        Assert.ThrowsExactly<ArgumentException>(() => runtime.Database.Prepare("-- c\nCOMMIT"));
+        Assert.ThrowsExactly<ArgumentException>(() => runtime.Database.Prepare("\fCOMMIT"));
+        Assert.ThrowsExactly<ArgumentException>(() => runtime.Database.Exec("\u000bCOMMIT"));
+
         ArgumentException twice = Assert.ThrowsExactly<ArgumentException>(
             () => runtime.Database.Exec("CREATE TABLE a (x TEXT); CREATE TABLE b (y TEXT)"));
         StringAssert.Contains(twice.Message, "no semicolon");

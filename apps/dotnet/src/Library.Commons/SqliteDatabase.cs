@@ -9,11 +9,15 @@ namespace Library.Commons;
 public sealed class SqliteDatabase : IDisposable
 {
     private readonly SqliteConnection _connection;
+    // Security review S21: SQL from another thread (a finalizer, a callback) would join or outlive the
+    // open transaction, so the database answers only the thread that opened it.
+    private readonly int _thread;
     private SqliteTransaction? _current;
 
     private SqliteDatabase(SqliteConnection connection)
     {
         _connection = connection;
+        _thread = Environment.CurrentManagedThreadId;
         Controls = new Transactions(this);
     }
 
@@ -58,6 +62,7 @@ public sealed class SqliteDatabase : IDisposable
     // The factory's own schema, before any transaction (security review S3: Exec is not a way to end one).
     public void Exec(string sql)
     {
+        CheckThread();
         if (_current is not null) throw new InvalidOperationException("Exec runs the schema, never inside a transaction");
         RefuseTransactionControl(sql);
         using SqliteCommand command = _connection.CreateCommand();
@@ -67,8 +72,23 @@ public sealed class SqliteDatabase : IDisposable
 
     public Statement Prepare(string sql)
     {
+        CheckThread();
         RefuseTransactionControl(sql);
-        return new SqliteStatement(_connection, sql);
+        return new SqliteStatement(this, sql);
+    }
+
+    internal SqliteConnection Connection()
+    {
+        CheckThread();
+        return _connection;
+    }
+
+    private void CheckThread()
+    {
+        if (Environment.CurrentManagedThreadId != _thread)
+        {
+            throw new InvalidOperationException("the database is used only on the thread that opened it");
+        }
     }
 
     // Security review S3: the driver runs every statement in a command's text, and only the controls
@@ -77,6 +97,21 @@ public sealed class SqliteDatabase : IDisposable
     private static void RefuseTransactionControl(string sql)
     {
         if (sql.Contains(';')) throw new ArgumentException("one statement only: no semicolon", nameof(sql));
+        // Security review S19: a comment or a control character before the first word (/**/COMMIT,
+        // \fCOMMIT) would hide it from the check below.
+        if (sql.Contains("--", StringComparison.Ordinal) || sql.Contains("/*", StringComparison.Ordinal))
+        {
+            throw new ArgumentException("no comment in a factory statement", nameof(sql));
+        }
+
+        foreach (char character in sql)
+        {
+            if ((character < ' ' && character != '\t' && character != '\n' && character != '\r') || character == '\u007f')
+            {
+                throw new ArgumentException("no control character in a factory statement", nameof(sql));
+            }
+        }
+
         string first = FirstWord(sql);
         if (Array.IndexOf(TransactionWords, first) >= 0)
         {
@@ -131,12 +166,14 @@ public sealed class SqliteDatabase : IDisposable
         // (Microsoft.Data.Sqlite 10.0.15, SqliteTransaction.cs and SqliteCommand.cs; P9-2 design).
         public void Begin()
         {
+            SqliteConnection connection = _database.Connection();
             if (_database._current is not null) throw new NestedTransactionError();
-            _database._current = _database._connection.BeginTransaction(deferred: false);
+            _database._current = connection.BeginTransaction(deferred: false);
         }
 
         public void Commit()
         {
+            _database.CheckThread();
             SqliteTransaction current = Current();
             current.Commit();
             current.Dispose();
@@ -147,6 +184,7 @@ public sealed class SqliteDatabase : IDisposable
         // transaction is forgotten even when that ROLLBACK fails (security review S8).
         public void Rollback()
         {
+            _database.CheckThread();
             SqliteTransaction? current = _database._current;
             _database._current = null;
             current?.Dispose();
@@ -156,8 +194,9 @@ public sealed class SqliteDatabase : IDisposable
         // the connection is open (SqliteCommand.cs:301), so a refused probe means the transaction ended.
         public bool IsActive()
         {
+            SqliteConnection connection = _database.Connection();
             if (_database._current is null) return false;
-            using SqliteCommand probe = _database._connection.CreateCommand();
+            using SqliteCommand probe = connection.CreateCommand();
             probe.CommandText = "SELECT 1";
             try
             {
@@ -181,12 +220,12 @@ public sealed class SqliteDatabase : IDisposable
 // (SqliteConnection.CreateCommand). Value n is bound to the parameter ?n.
 internal sealed class SqliteStatement : Statement
 {
-    private readonly SqliteConnection _connection;
+    private readonly SqliteDatabase _database;
     private readonly string _sql;
 
-    public SqliteStatement(SqliteConnection connection, string sql)
+    public SqliteStatement(SqliteDatabase database, string sql)
     {
-        _connection = connection;
+        _database = database;
         _sql = sql;
     }
 
@@ -235,7 +274,7 @@ internal sealed class SqliteStatement : Statement
             }
         }
 
-        SqliteCommand command = _connection.CreateCommand();
+        SqliteCommand command = _database.Connection().CreateCommand();
         command.CommandText = _sql;
         for (int index = 0; index < values.Length; index += 1)
         {

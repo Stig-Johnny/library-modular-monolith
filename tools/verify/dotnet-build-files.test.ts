@@ -313,3 +313,18 @@ test('deferred work, reflection and the reflection serializer are refused in eve
   // The transaction's own check may name the task types it refuses, and only those.
   assert.deepEqual(placed('src/Library.Commons/StatementStores.cs', 'Task or ValueTask => true,\nawait x;'), ['2: await'])
 })
+
+test('format clauses, directives, escapes in holes and @names cannot hide code (P9-2 security review S15-S18, S22)', () => {
+  const component = 'src/Library.Lending/Patron/Patrons.cs'
+  assert.deepEqual(placed(component, "var s = $\"{q:'}'\"; var t = new SqlText(0, 0);"), ['1: format specifier in an interpolation hole', '1: SqlText'])
+  assert.deepEqual(placed(component, 'var s = $"{q:\\"}"; var t = new SqlText(0, 0);'), ['1: format specifier in an interpolation hole', '1: SqlText'])
+  // global:: is code, not a format clause.
+  assert.deepEqual(placed(component, 'var s = $"{global::Library.Commons.SqlText.Make()}";'), ['1: SqlText'])
+  assert.deepEqual(placed(component, '#region @"\nvar t = new SqlText(0, 0);\n#endregion'), ['1: preprocessor directive'])
+  assert.deepEqual(placed('tests/Library.Tests/Commons/X.cs', '#if false\nvar t = 1;\n#endif'), ['1: preprocessor directive', '3: preprocessor directive'])
+  assert.deepEqual(placed(component, 'capability.Sql($"{\\u0053qlText.Make()}");'), ['1: backslash in code'])
+  assert.deepEqual(placed(component, 'database.@Exec(schema);'), ['1: Exec'])
+  assert.deepEqual(placed('tests/Library.Tests/Commons/X.cs', 'var row = element.Deserialize<Row>();'), ['1: Deserialize'])
+  // In a test, a format clause is allowed; its text is still not code.
+  assert.deepEqual(placed('tests/Library.Tests/Commons/X.cs', 'var s = $"{n:N2}";'), [])
+})

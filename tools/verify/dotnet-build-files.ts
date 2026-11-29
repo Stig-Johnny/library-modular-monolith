@@ -309,7 +309,7 @@ export function checkCSharp(text: string): Array<{ line: number; message: string
  * statement lambda included). A plain string or character literal becomes `0` and spaces, one operand; an
  * interpolated string keeps its `$` and its holes.
  */
-export function codeView(text: string): string {
+export function codeView(text: string, formats: number[] = []): string {
   const out = text.split('')
   const blank = (from: number, to: number, keep: string): void => {
     for (let index = from; index < to; index += 1) if (out[index] !== '\n') out[index] = ' '
@@ -353,15 +353,21 @@ export function codeView(text: string): string {
     return index
   }
 
-  // A hole's code up to the `}` that closes it at depth 0; returns the index of that `}`.
+  // A hole's code up to the `}` that closes it, or the `:` that starts its format clause, at depth 0
+  // (security review S15: as Roslyn reads it; `::` is code). Returns the index of that `}` or `:`.
   const hole = (start: number): number => {
-    let depth = 0
+    let braces = 0
+    let brackets = 0
     return code(start, (index) => {
       const char = text[index]
-      if (char === '{') depth += 1
+      if (char === '(' || char === '[') brackets += 1
+      else if (char === ')' || char === ']') brackets -= 1
+      else if (char === '{') braces += 1
       else if (char === '}') {
-        if (depth === 0) return true
-        depth -= 1
+        if (braces === 0) return true
+        braces -= 1
+      } else if (char === ':' && braces === 0 && brackets === 0 && text[index + 1] !== ':' && text[index - 1] !== ':') {
+        return true
       }
       return false
     })
@@ -408,7 +414,13 @@ export function codeView(text: string): string {
         }
         const codeStart = index + run
         blank(textFrom, codeStart, textFrom === at ? keep : '')
-        const close = hole(codeStart)
+        let close = hole(codeStart)
+        if (text[close] === ':') {
+          // The format clause is text up to the next `}`, as in Roslyn's ScanFormatSpecifier.
+          formats.push(close)
+          const end = text.indexOf('}', close)
+          close = end === -1 ? text.length : end
+        }
         let closing = 0
         while (text[close + closing] === '}' && closing < (raw ? dollars : 1)) closing += 1
         textFrom = close
@@ -426,12 +438,15 @@ export function codeView(text: string): string {
 }
 
 const DEFERRED_WORK = new Set(['async', 'await', 'yield', 'Task', 'ValueTask', 'Lazy', 'Thread', 'ThreadPool',
-  'Timer', 'ContinueWith', 'Parallel', 'SynchronizationContext'])
+  'Timer', 'ContinueWith', 'Parallel', 'SynchronizationContext', 'TaskFactory', 'CancellationToken'])
 // The transaction's own check names the two task types it refuses.
 const DEFERRED_WORK_CHECK = 'src/Library.Commons/StatementStores.cs'
 const REFLECTION = new Set(['UnsafeAccessor', 'UnsafeAccessorAttribute', 'Activator', 'BindingFlags', 'InvokeMember',
   'GetField', 'GetFields', 'GetMethod', 'GetMethods', 'GetProperty', 'GetProperties', 'GetMember', 'GetMembers',
-  'GetConstructor', 'GetConstructors', 'JsonSerializer', 'JsonSerializerOptions', 'JsonTypeInfo'])
+  'GetConstructor', 'GetConstructors', 'JsonSerializer', 'JsonSerializerOptions', 'JsonTypeInfo',
+  // Security review S22: the reflection serializer's extension methods name no JsonSerializer.
+  'Deserialize', 'DeserializeAsync', 'Serialize', 'SerializeAsync', 'SerializeToElement', 'SerializeToDocument',
+  'SerializeToNode', 'SerializeToUtf8Bytes'])
 const SQL_TEXT = new Set(['SqlText', 'AppendLiteral', 'AppendFormatted'])
 // Security review S4: exemptions name files, not the Commons directory.
 const SQL_TEXT_FILES = new Set(['src/Library.Commons/SqlText.cs', 'src/Library.Commons/OwnerSql.cs'])
@@ -449,7 +464,23 @@ export function checkCSharpPlacement(file: string, text: string): Array<{ line: 
   const production = file.startsWith('src/')
   const factory = FACTORY.test(file) && !file.startsWith('src/Library.Commons/')
   const findings: Array<{ offset: number; message: string }> = []
-  const view = codeView(text)
+  const formats: number[] = []
+  const view = codeView(text, formats)
+  // Security review S15: a format clause is culture-dependent and was where the lexer and Roslyn parted.
+  if (production) {
+    for (const offset of formats) {
+      findings.push({ offset, message: 'format specifier in an interpolation hole: write value.ToString(format, CultureInfo.InvariantCulture) (P9-2 security review S15)' })
+    }
+  }
+  // Security review S16: a directive's text (#region @") or an inactive #if section is not code to Roslyn.
+  for (const line of view.matchAll(/^[ \t]*#/gm)) {
+    findings.push({ offset: line.index + line[0].length - 1, message: 'preprocessor directive: not allowed in apps/dotnet, its text and inactive sections hide code from the gates (P9-2 security review S16)' })
+  }
+  // Security review S17: a backslash left in code is an escape in a name, inside a hole too.
+  const backslash = view.indexOf('\\')
+  if (backslash !== -1) {
+    findings.push({ offset: backslash, message: 'backslash in code: a Unicode escape in a name hides it, also inside an interpolation hole (P9-2 security review S17)' })
+  }
   // Security review S2: Roslyn drops Unicode formatting characters inside a name, which would split it
   // into harmless words here. Outside comments and literal text, code is ASCII (a leading BOM aside).
   for (let index = 0; index < view.length; index += 1) {
@@ -459,7 +490,8 @@ export function checkCSharpPlacement(file: string, text: string): Array<{ line: 
       break
     }
   }
-  const tokens = csTokens(view)
+  // Security review S18: @Exec is the name Exec.
+  const tokens = csTokens(view.replace(/@(?=[A-Za-z_])/g, ' '))
   tokens.forEach((token, index) => {
     if (!token.word) return
     const value = token.value
