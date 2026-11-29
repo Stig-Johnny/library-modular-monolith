@@ -165,7 +165,9 @@ jobs:
           "$RUNNER_TEMP/dotnet/dotnet" exec "$RUNNER_TEMP/artifacts/bin/Library.Tests/release/Library.Tests.dll" \
             --results-directory "$RUNNER_TEMP/results" --no-banner --minimum-expected-tests "$want" | tee "$RUNNER_TEMP/mtp.out"
           # As in the worker VM: the last MTP summary must say Passed! with total = succeeded = the exact count.
-          summary="$(awk '/^Test run summary: /{s=""} {s=s $0 "\n"} END{printf "%s", s}' "$RUNNER_TEMP/mtp.out")"
+          # MTP colours its output on GitHub runners; the escape codes are removed before parsing.
+          sed -E 's/\x1B\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/mtp.out" > "$RUNNER_TEMP/mtp.txt"
+          summary="$(awk '/^Test run summary: /{s=""} {s=s $0 "\n"} END{printf "%s", s}' "$RUNNER_TEMP/mtp.txt")"
           n() { printf '%s' "$summary" | grep -E "^[[:space:]]*$1: [0-9]+[[:space:]]*$" | tr -dc 0-9; }
           printf '%s' "$summary" | grep -q '^Test run summary: Passed!' \
             && [ "$(n total)" = "$want" ] && [ "$(n succeeded)" = "$want" ] && [ "$(n failed)" = 0 ] && [ "$(n skipped)" = 0 ] \
