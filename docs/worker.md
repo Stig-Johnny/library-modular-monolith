@@ -65,6 +65,16 @@ should: a collection expression (the gate refuses it; with the gate removed, the
 assembly refuses it), one test too few, a wrong SQLite version, a changed pinned file with the gate removed, and
 a build file in the repository root. No Java build has run yet (P10), and CI does not build .NET yet (#45 step 4).
 
+**First-run checklist (2026-11-29):** every drafted .NET and Java refusing fixture is refused by the VM's scan
+of the built output before any test runs, even with the repository gate removed. The run and five fresh reviews
+found what the drafts could not: plain array initializers were refused (fixed), and test code could still fake a
+green result by calling a member through its name (`dynamic`, expression trees, Visual Basic late binding,
+XSLT, MSTest's `DynamicData`). Each route was shown to work on the previous runner and to be refused on the
+next. The runner now allows a repository assembly to reference only a short list of assemblies, and a .NET
+pass needs MTP's own summary with the exact test count. Under D33 the remaining ways to fake a result are
+follow-ups; the boundary had no finding. The Java database driver is a named module that needs one more JDK
+module (owner ruling D32, done before P10). Ledger: [reviews/P9P10-sandbox.md](reviews/P9P10-sandbox.md#first-run-2026-11-29).
+
 **What a passing check proves (2026-11-28, D28).** The hard guarantees are the boundary above and the
 pinned toolchain and build: repository code cannot leave the check, reach the network, keep anything for the
 next check, or change a trusted file. Against a worker that deliberately fakes a result from inside its own
