@@ -120,6 +120,7 @@ The same numbers go into the job ledger below, which is what P2 measures.
 | P9-1b | C# commons, second part: the event bus, a first dispatcher, the memory adapters and the port contracts, with the 13 bus and 17 contract tests | P9 |
 | P9-1c | C# commons, third part: the 15 dispatcher tests, against the dispatcher of P9-1b | P9 |
 | P9-3 | The catalogue module in C#, against the lead's catalogue tests (D35) | P9 |
+| P9-4 | The lending module in C# (patron, book, daily sheet), against the lead's lending tests (D35, D38) | P9 |
 
 ## Job ledger
 
@@ -170,6 +171,9 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | P9-1b fix 2 | #66 | 9 | 0.021 | one round | The confirming review's P2-1: no test guarded the payload rule's safe range | - |
 | P9-1c build | #70 | 22 (two rounds) | 0.408 | two rounds; round 1 used all 15 steps and wrote nothing (one 40,000-character write past the output limit; the brief template now caps a write at 14,000 characters) | Lead read: L1 (a manifest helper with an unexplained `!` that accepts a component without a type). Fresh review: APPROVE, all 15 tests faithful; R1-R4 P3 follow-ups | - |
 | P9-3 build | #78 | 30 (two rounds) | 0.668 | two rounds; round 1 used all 15 steps and wrote nothing: the lead's brief asked for sub-namespaces that the lead's test does not import (the brief template now asks the lead to check the brief's names against its tests) | Lead read: L1 (an Open wrapper written to dodge the gate's rule), L2 (the title and author rule in two places; the brief's wording), L3 (a third ModulePorts copy; the lead's to fix in Commons) | The repository gate: `Open` named outside the factory file |
+| P9-4 build | #82 | 69 (six rounds) | 1.598 | six rounds: one reading, two writing, three building; all 195 tests green | Lead read: W1-W14 (seven P2: the facade without its queries, internals made public, the duplicate check out of order, PatronType trimming, one publish helper split into five with other aggregate and correlation ids, two missing ORDER BYs). Fresh review: R1 (P1, the five-hold limit applied to researchers), R2-R3 (P2), R4-R12 (P3), and 12 test gaps in the lead's tests | The repository gate: none |
+| P9-4 fix | #82 | 61 (four rounds) | 1.023 | four rounds, against the lead's 23 gap tests; 218 green | W1-W14 and R1-R12 as briefed; R5, W3 and the facade's sheet queries left open (P3) | The lead's gap tests: 14 failed on the first patch |
+| P9-4 fix 2 | #82 | 12 | 0.060 | one round | The confirming review's C1 (P2: a parse order the fix had changed) against the lead's new test, and five P3s | - |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 
@@ -196,6 +200,7 @@ fix commits.
 | P9-1b | 1,647 | 5 at the fresh review (T-1, T-2, T-4, P-1, T-3), 3 at the lead's read (B1, B2, D1) | 0.5 | 0 (the lead set the test count) | Ported tests that kept the names but dropped checks (now: the review compares every ported test with its original); a brief that left the payload rule one-sided and did not see that a bus test needs the dispatcher |
 | P9-1c | 981 | 0 above P3 (L1 and R1-R4 are P3 follow-ups) | 0 | 0 (the lead set the test count) | No ported test checked less than Node this time (the brief listed every name and asked for every assert). The only slip, a write too long for one call, is now a template rule |
 | P9-3 | 399 | 3 at the lead's read (all P3; L2 from the brief) | 0.8 | 0 (the lead wrote the tests first: 258 lines) | A brief whose names contradicted the lead's tests; a gate rule answered with a wrapper instead of a cleaner shape |
+| P9-4 | 1,496 | 10 above P3: seven P2 at the lead's read (W1, W2, W4, W5, W9, W10, W11), one P1 and two P2 at the fresh review (R1, R2, R3); 16 P3 | 0.7 | 0 (the lead's tests: 1,665 lines first, 849 more for the gaps; both drafted by fresh Claude Opus agents and read by the lead) | Behaviour the lead's tests did not pin (policy order, ids and correlation, query order, a Regular-only limit): the worker filled each gap with its own reading of the Node code. Now: the brief's API spec names the order of every step, and a review lists the test gaps before the fix job |
 
 So far the worker fixes everything a precise list names, and repeats the same patterns when the
 list is absent. J06-D is the first job built under the new gates and brief.

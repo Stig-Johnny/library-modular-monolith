@@ -28,10 +28,6 @@ public sealed class RowShapeError : Exception
 
 public static class Rows
 {
-    // Node reads SQLite integers as JavaScript numbers; the C# port keeps the same safe range so a
-    // row that one app refuses is refused by the others too.
-    private const long MaxSafeInteger = 9007199254740991;
-
     public static string ReadText(IReadOnlyDictionary<string, object?> row, string column)
     {
         bool present = row.TryGetValue(column, out object? value);
@@ -54,5 +50,7 @@ public static class Rows
         throw new RowShapeError(column, "integer", value, !present);
     }
 
-    private static bool IsSafe(long number) => number is >= -MaxSafeInteger and <= MaxSafeInteger;
+    // Node reads SQLite integers as JavaScript numbers; the C# port keeps the same safe range so a
+    // row that one app refuses is refused by the others too.
+    private static bool IsSafe(long number) => number is >= -Events.MaxSafeInteger and <= Events.MaxSafeInteger;
 }

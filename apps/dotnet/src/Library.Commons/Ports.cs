@@ -45,6 +45,14 @@ public interface ModulePorts
     Transaction Transaction { get; }
 }
 
+// One module's ports as plain values (P9-3 review L3): a module's factory hands these to the bus, so no
+// module writes its own copy of the same four properties.
+public sealed record ModulePortSet(
+    Manifest Manifest,
+    OutboxStore Outbox,
+    ReceiptStore Receipts,
+    Transaction Transaction) : ModulePorts;
+
 public interface Clock
 {
     long Now();
