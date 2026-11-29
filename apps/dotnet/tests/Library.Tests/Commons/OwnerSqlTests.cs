@@ -82,7 +82,7 @@ public sealed class OwnerSqlTests
     }
 
     [TestMethod(DisplayName = "the capability refuses load_extension")]
-    public void TheCapabilityRefusesLoadExtension()
+    public void TheCapabilityRefusesTheExtensionLoader()
     {
         OwnerSql capability = MakeCapability();
         // The word alone, not Node's call: the repository gate bans the call form in every C# file
