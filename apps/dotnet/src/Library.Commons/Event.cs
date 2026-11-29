@@ -8,6 +8,7 @@ public sealed record DomainEvent(
     string AggregateId,
     string? CausationId,
     string CorrelationId,
+    // A payload value is a string, a long or null, nothing else; the outbox stores and restores exactly these.
     IReadOnlyDictionary<string, object?> Payload);
 
 public sealed record Manifest(
@@ -62,19 +63,8 @@ public static class Events
 
         if (value is null) return null;
 
-        long? number = value switch
-        {
-            int integer => integer,
-            long integer => integer,
-            short integer => integer,
-            sbyte integer => integer,
-            byte integer => integer,
-            ushort integer => integer,
-            uint integer => integer,
-            _ => null,
-        };
-        // Number.isSafeInteger in the Node port: a number outside this range has already lost precision.
-        if (number is >= -MaxSafeInteger and <= MaxSafeInteger) return number;
+        // A payload long outside the safe range would not survive the Node port's JSON numbers, so both ports refuse it.
+        if (value is long number && number is >= -MaxSafeInteger and <= MaxSafeInteger) return number;
 
         throw new MalformedEvent(
             @event.Type,
@@ -88,18 +78,9 @@ public static class Events
         string field,
         Func<string, Result<T, ValidationError>> parse)
     {
-        if (!@event.Payload.TryGetValue(field, out object? value))
+        if (!@event.Payload.TryGetValue(field, out object? value) || value is not string text)
         {
             // A missing field is undefined in the Node port, not a string, so it is malformed.
-            throw new MalformedEvent(
-                @event.Type,
-                @event.EventId,
-                field,
-                $"{field} must be a string");
-        }
-
-        if (value is not string text)
-        {
             throw new MalformedEvent(
                 @event.Type,
                 @event.EventId,

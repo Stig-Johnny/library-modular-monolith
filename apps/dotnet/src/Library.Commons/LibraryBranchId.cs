@@ -1,6 +1,6 @@
 namespace Library.Commons;
 
-public readonly record struct LibraryBranchId
+public sealed record LibraryBranchId
 {
     private LibraryBranchId(string value)
     {
@@ -20,4 +20,6 @@ public readonly record struct LibraryBranchId
         // The value is branded only after the input has been validated.
         return Result<LibraryBranchId, ValidationError>.Ok(new LibraryBranchId(trimmed.Value));
     }
+
+    public override string ToString() => Value;
 }

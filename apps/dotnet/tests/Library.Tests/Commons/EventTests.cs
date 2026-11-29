@@ -59,7 +59,7 @@ public sealed class EventTests
         Assert.IsNull(nothing);
 
         long? fiveThousand = Events.NullableIntegerField(
-            EventWith(new Dictionary<string, object?> { ["till"] = 5000 }),
+            EventWith(new Dictionary<string, object?> { ["till"] = 5000L }),
             "till");
         Assert.AreEqual<long?>(5000L, fiveThousand);
 
