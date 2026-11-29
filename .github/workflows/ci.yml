@@ -30,6 +30,7 @@ jobs:
         with:
           # The worker VM's version (decision D11), so both run the same Node.
           node-version: 24.22.3
+          package-manager-cache: false
 
       - name: Install the reviewed typescript 6.0.3 only, running no install scripts
         run: npm ci --ignore-scripts
@@ -87,6 +88,7 @@ jobs:
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
         with:
           node-version: 24.22.3
+          package-manager-cache: false
 
       - name: Gate the .NET build files before any dotnet command (C8, D30, D31)
         run: node --disallow-code-generation-from-strings tools/verify/dotnet-build-files.ts
@@ -154,10 +156,11 @@ jobs:
           echo "4dc77b4c5c49be108470ada98911a5db7af9be23e923fdc2d00e2b93f55d70ac  $lib" | sha256sum --check --strict
 
       - name: Test (MSTest on MTP with dotnet exec; the exact count from tools/verify/expected-tests.json)
+        working-directory: apps/dotnet
         run: |
           set -euo pipefail
           export HOME="$RUNNER_TEMP/home" DOTNET_CLI_HOME="$RUNNER_TEMP/home" TMPDIR="$RUNNER_TEMP/tmp"
-          want="$(node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync("tools/verify/expected-tests.json","utf8")).dotnet))')"
+          want="$(node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync("../../tools/verify/expected-tests.json","utf8")).dotnet))')"
           [[ "$want" =~ ^[1-9][0-9]*$ ]] || { echo "no .NET test count (D29)" >&2; exit 2; }
           "$RUNNER_TEMP/dotnet/dotnet" exec "$RUNNER_TEMP/artifacts/bin/Library.Tests/release/Library.Tests.dll" \
             --results-directory "$RUNNER_TEMP/results" --no-banner --minimum-expected-tests "$want" | tee "$RUNNER_TEMP/mtp.out"
