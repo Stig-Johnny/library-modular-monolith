@@ -242,7 +242,7 @@ function placed(file: string, text: string): string[] {
   return checkCSharpPlacement(file, text).map((finding) => `${finding.line}: ${finding.message.split(':')[0]}`)
 }
 
-test('the SQLite driver, SqlText and the factory calls stay where they belong (P9-2 design review D3, D5)', () => {
+test('the SQLite driver, SqlText and the factory calls stay where they belong (P9-2 reviews D3, D5, S3, S4)', () => {
   const component = [
     'using Microsoft.Data.Sqlite;',
     'var text = new SqlText(0, 0);',
@@ -250,20 +250,51 @@ test('the SQLite driver, SqlText and the factory calls stay where they belong (P
     'database.Exec(schema);',
     'var raw = SQLitePCL.raw.sqlite3_libversion();',
     'capability.Sql($"SELECT id FROM lending_patrons WHERE id = {id}");',
+    'database?.Prepare("SELECT 1");',
   ].join('\n')
   assert.deepEqual(placed('src/Library.Lending/Patron/Patrons.cs', component), [
-    '1: Sqlite', '2: SqlText', '3: AppendLiteral', '4: Exec', '5: SQLitePCL',
+    '1: Sqlite', '2: SqlText', '3: AppendLiteral', '4: Exec', '5: SQLitePCL', '7: Prepare',
   ])
-  // A module's factory opens its database and prepares statements; the driver stays out of it too.
-  assert.deepEqual(placed('src/Library.Lending/LendingDatabase.cs', 'var database = SqliteDatabase.Open(path);\ndatabase.Exec(schema);\nvar c = new SqliteConnection(x);'), [
-    '3: SqliteConnection',
+  // The factory opens its database and prepares statements from plain literals; the driver stays out.
+  const factory = [
+    'var database = SqliteDatabase.Open(path);',
+    'database.Exec("CREATE TABLE lending_patrons (id TEXT PRIMARY KEY)");',
+    'database.Exec(schema);',
+    'database.Prepare($"SELECT {x}");',
+    'var c = new SqliteConnection(x);',
+  ].join('\n')
+  assert.deepEqual(placed('src/Library.Lending/LendingDatabase.cs', factory), ['3: Exec', '4: Prepare', '5: SqliteConnection'])
+  // Only that exact path is a factory; another *Database.cs is not.
+  assert.deepEqual(placed('src/Library.Lending/Patron/LendingDatabase.cs', 'database.Exec("x");'), ['1: Exec'])
+  // In Commons the exemptions name files: the driver only in SqliteDatabase.cs, SqlText only in its own files.
+  assert.deepEqual(placed('src/Library.Commons/SqliteDatabase.cs', 'var c = new SqliteConnection(x);\nc.Open();'), [])
+  assert.deepEqual(placed('src/Library.Commons/SqlText.cs', 'public void AppendLiteral(string text) { }'), [])
+  assert.deepEqual(placed('src/Library.Commons/Rows.cs', 'var c = new SqliteConnection(x);\nvar t = new SqlText(0, 0);'), [
+    '1: SqliteConnection', '2: SqlText',
   ])
-  assert.deepEqual(placed('src/Library.Commons/SqliteDatabase.cs', component), [])
   // Tests may build a SqlText by hand to test the detector.
   assert.deepEqual(placed('tests/Library.Tests/Commons/OwnerSqlTests.cs', 'var text = new SqlText(1, 0);'), [])
 })
 
-test('deferred work and reflection are refused in every C# file (P9-2 design review D5, D6)', () => {
+test('code inside an interpolation hole is code, in every string form (P9-2 security review S1)', () => {
+  const hidden = 'capability.Sql($"{((Func<long>)(() => { SqlText t = new SqlText(q.Length, 0); t.AppendLiteral(q); return capability.Sql(t).Changes; }))()}");'
+  assert.deepEqual(placed('src/Library.Lending/Patron/Patrons.cs', hidden), ['1: SqlText', '1: SqlText', '1: AppendLiteral'])
+  const forms = [
+    'var a = $"x {"y" + Run(() => Task.Delay(1))} z";',
+    'var b = $@"x {Thread.Sleep(1)} ""q""";',
+    'var c = $$"""x {{ThreadPool.QueueUserWorkItem(f)}} { not a hole }""";',
+    'var d = $"{{not a hole}} {Lazy.Make()}";',
+    'var e = "Task in a plain string" + \'{\';',
+  ].join('\n')
+  assert.deepEqual(placed('tests/Library.Tests/Commons/X.cs', forms), ['1: Task', '2: Thread', '3: ThreadPool', '4: Lazy'])
+})
+
+test('a Unicode character in code is refused, in comments and literal text it is not (P9-2 security review S2)', () => {
+  assert.deepEqual(placed('src/Library.Lending/Patron/Patrons.cs', 'var x = new Sql​Text(0, 0);'), ['1: character U+200B'])
+  assert.deepEqual(placed('src/Library.Lending/Patron/Patrons.cs', '// café\nvar s = "café";'), [])
+})
+
+test('deferred work, reflection and the reflection serializer are refused in every C# file (P9-2 reviews D5, D6, S5, S6)', () => {
   const text = [
     'async void Run() { }',
     'await Next();',
@@ -273,9 +304,11 @@ test('deferred work and reflection are refused in every C# file (P9-2 design rev
     'var field = typeof(Outbox).GetField(name);',
     '[UnsafeAccessor(UnsafeAccessorKind.Field)] static extern ref int F(Outbox o);',
     '// await in a comment is not code',
+    'previous.ContinueWith(next);',
+    'var back = JsonSerializer.Deserialize<Row>(json);',
   ].join('\n')
   assert.deepEqual(placed('tests/Library.Tests/Commons/X.cs', text), [
-    '1: async', '2: await', '3: yield', '4: Task', '5: Lazy', '6: GetField', '7: UnsafeAccessor',
+    '1: async', '2: await', '3: yield', '4: Task', '5: Lazy', '6: GetField', '7: UnsafeAccessor', '9: ContinueWith', '10: JsonSerializer',
   ])
   // The transaction's own check may name the task types it refuses, and only those.
   assert.deepEqual(placed('src/Library.Commons/StatementStores.cs', 'Task or ValueTask => true,\nawait x;'), ['2: await'])

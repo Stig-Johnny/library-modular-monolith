@@ -34,18 +34,32 @@ public sealed class SqliteDatabase : IDisposable
             ForeignKeys = true,
         };
         SqliteConnection connection = new SqliteConnection(builder.ToString());
-        connection.Open();
+        try
+        {
+            connection.Open();
+        }
+        catch
+        {
+            // Security review S13: a failed open does not leak the connection.
+            IDisposable failed = connection;
+            failed.Dispose();
+            throw;
+        }
+
         return new SqliteDatabase(connection);
     }
 
-    // node:sqlite reports a constraint failure as SQLITE_CONSTRAINT (19) in the low byte.
+    // SQLite reports a constraint failure as SQLITE_CONSTRAINT (19) in the low byte of its result code.
     public static bool IsConstraintError(Exception error)
     {
         return error is SqliteException sqlite && (sqlite.SqliteErrorCode & 255) == 19;
     }
 
+    // The factory's own schema, before any transaction (security review S3: Exec is not a way to end one).
     public void Exec(string sql)
     {
+        if (_current is not null) throw new InvalidOperationException("Exec runs the schema, never inside a transaction");
+        RefuseTransactionControl(sql);
         using SqliteCommand command = _connection.CreateCommand();
         command.CommandText = sql;
         command.ExecuteNonQuery();
@@ -53,7 +67,44 @@ public sealed class SqliteDatabase : IDisposable
 
     public Statement Prepare(string sql)
     {
+        RefuseTransactionControl(sql);
         return new SqliteStatement(_connection, sql);
+    }
+
+    // Security review S3: the driver runs every statement in a command's text, and only the controls
+    // begin and end a transaction. So a factory's text is one statement and never BEGIN, COMMIT, END,
+    // ROLLBACK, SAVEPOINT or RELEASE.
+    private static void RefuseTransactionControl(string sql)
+    {
+        if (sql.Contains(';')) throw new ArgumentException("one statement only: no semicolon", nameof(sql));
+        string first = FirstWord(sql);
+        if (Array.IndexOf(TransactionWords, first) >= 0)
+        {
+            throw new ArgumentException($"only the transaction controls may run {first}", nameof(sql));
+        }
+    }
+
+    private static readonly string[] TransactionWords =
+        new string[] { "BEGIN", "COMMIT", "END", "ROLLBACK", "SAVEPOINT", "RELEASE" };
+
+    // The first word in ASCII upper case.
+    private static string FirstWord(string sql)
+    {
+        int index = 0;
+        while (index < sql.Length && (sql[index] == ' ' || sql[index] == '\t' || sql[index] == '\n' || sql[index] == '\r'))
+        {
+            index += 1;
+        }
+
+        System.Text.StringBuilder word = new System.Text.StringBuilder();
+        while (index < sql.Length && ((sql[index] >= 'A' && sql[index] <= 'Z') || (sql[index] >= 'a' && sql[index] <= 'z')))
+        {
+            char letter = sql[index];
+            word.Append(letter >= 'a' ? (char)(letter - ('a' - 'A')) : letter);
+            index += 1;
+        }
+
+        return word.ToString();
     }
 
     public void Dispose()
@@ -92,11 +143,13 @@ public sealed class SqliteDatabase : IDisposable
             _database._current = null;
         }
 
-        // Disposing sends ROLLBACK, except after a rollback that SQL caused, when it sends nothing.
+        // Disposing sends ROLLBACK, except after a rollback that SQL caused, when it sends nothing. The
+        // transaction is forgotten even when that ROLLBACK fails (security review S8).
         public void Rollback()
         {
-            _database._current?.Dispose();
+            SqliteTransaction? current = _database._current;
             _database._current = null;
+            current?.Dispose();
         }
 
         // The driver refuses a command once SQL has rolled the transaction back, and only then while

@@ -53,6 +53,9 @@ internal sealed class StatementOutbox : OutboxStore
 
     public OutboxRow Append(OutboxEntry entry)
     {
+        // Security review S11: the one payload rule, also for an append that did not come through a
+        // publisher, so the outbox never stores a row it cannot read back.
+        Events.CheckPayload(entry.Event.Payload);
         try
         {
             _statements.Insert.Run(
@@ -115,7 +118,7 @@ internal sealed class StatementOutbox : OutboxStore
         StoredOutboxRow row = Find(eventId);
         row.Attempts[handlerId] = attempt;
         row.Next[handlerId] = nextAttemptAt;
-        SetDelivery(row);
+        SetDelivery(eventId, row);
     }
 
     public void DeadLetter(string eventId, string handlerId, Exception error, int attempt)
@@ -123,7 +126,7 @@ internal sealed class StatementOutbox : OutboxStore
         StoredOutboxRow row = Find(eventId);
         row.Attempts[handlerId] = attempt;
         row.Dead[handlerId] = error.Message;
-        SetDelivery(row);
+        SetDelivery(eventId, row);
     }
 
     private StoredOutboxRow Find(string eventId)
@@ -133,13 +136,14 @@ internal sealed class StatementOutbox : OutboxStore
         return StoredOutboxRow.From(row);
     }
 
-    private void SetDelivery(StoredOutboxRow row)
+    // By the caller's eventId, as the Node port does (security review S10), not the id inside event_json.
+    private void SetDelivery(string eventId, StoredOutboxRow row)
     {
         _statements.SetDelivery.Run(
             OutboxJson.WriteIntegers(row.Attempts),
             OutboxJson.WriteIntegers(row.Next),
             OutboxJson.WriteTexts(row.Dead),
-            row.Event.EventId);
+            eventId);
     }
 }
 
@@ -281,11 +285,20 @@ internal sealed class ControlledTransaction : Transaction
                 _controls.Commit();
                 return value;
             }
-            catch
+            catch (Exception error)
             {
                 // Design review D7: always end the transaction, also when SQL in the work already
                 // rolled it back (the controls then send no ROLLBACK, so the first error stands).
-                _controls.Rollback();
+                try
+                {
+                    _controls.Rollback();
+                }
+                catch (Exception rollbackError)
+                {
+                    // Security review S8: a failing rollback must not hide why the work failed.
+                    throw new AggregateException("the transaction failed and so did its rollback", error, rollbackError);
+                }
+
                 throw;
             }
         }

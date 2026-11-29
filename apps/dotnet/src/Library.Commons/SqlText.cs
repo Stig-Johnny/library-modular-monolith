@@ -50,6 +50,13 @@ public ref struct SqlText
         throw new SqlCapabilityError("a char is not an SQL value");
     }
 
+    // Security review S9: the same for a nullable char, which would widen to long?.
+    [Obsolete("a char is not an SQL value: pass a string", error: true)]
+    public void AppendFormatted(char? value)
+    {
+        throw new SqlCapabilityError("a char is not an SQL value");
+    }
+
     // The pieces in order, after the detector: the compiler passes the total length of the text parts
     // and the number of values, and a SqlText built by hand that does not add up is refused (the C#
     // form of Node's check that the template object is real). A default SqlText has no pieces.

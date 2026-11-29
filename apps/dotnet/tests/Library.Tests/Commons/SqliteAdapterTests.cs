@@ -45,14 +45,23 @@ public sealed class SqliteAdapterTests
     }
 
     // Second security review (J06): a transaction ended inside its work is not committed as if it held.
+    // In C# the factory's statements cannot be ROLLBACK (security review S3), so the work ends it the way
+    // careless code could: an INSERT OR ROLLBACK conflict whose error it swallows.
     [TestMethod(DisplayName = "a transaction refuses to commit when its work ended the transaction")]
     public void ATransactionRefusesToCommitWhenItsWorkEndedTheTransaction()
     {
         using SqliteTestDatabase runtime = SqliteTestDatabase.Create();
+        bool swallowed = false;
 
         InvalidOperationException error = Assert.ThrowsExactly<InvalidOperationException>(
-            () => runtime.Transaction.Run(() => runtime.Database.Exec("ROLLBACK")));
+            () => runtime.Transaction.Run(() =>
+            {
+                runtime.Outbox.Append(ContractFixtures.MakeEntry("rolled-back"));
+                swallowed = SwallowRollbackConflict(runtime);
+            }));
+        Assert.IsTrue(swallowed);
         StringAssert.Contains(error.Message, "transaction ended inside its work");
+        Assert.AreEqual(0, runtime.Outbox.Due(0).Count);
         // No transaction is left open: a new one begins (BEGIN IMMEDIATE fails inside another) and commits.
         Assert.AreEqual(7L, runtime.Transaction.Run(() => 7L));
     }
@@ -80,14 +89,73 @@ public sealed class SqliteAdapterTests
     public void AfterARollbackInsideTheWorkALaterWriteFailsAndNothingIsStored()
     {
         using SqliteTestDatabase runtime = SqliteTestDatabase.Create();
+        bool swallowed = false;
 
         Assert.ThrowsExactly<InvalidOperationException>(() => runtime.Transaction.Run(() =>
         {
             runtime.Outbox.Append(ContractFixtures.MakeEntry("before"));
-            runtime.Database.Exec("ROLLBACK");
+            swallowed = SwallowRollbackConflict(runtime);
             runtime.Outbox.Append(ContractFixtures.MakeEntry("after"));
         }));
 
+        Assert.IsTrue(swallowed);
+        Assert.AreEqual(0, runtime.Outbox.Due(0).Count);
+    }
+
+    // Security review S3: the factory's text is one statement, never transaction control, and Exec
+    // (the schema) never runs inside a transaction.
+    [TestMethod(DisplayName = "the factory's Exec and Prepare refuse transaction control and a second statement")]
+    public void TheFactorysExecAndPrepareRefuseTransactionControlAndASecondStatement()
+    {
+        using SqliteTestDatabase runtime = SqliteTestDatabase.Create();
+
+        foreach (string control in new string[] { "COMMIT", " rollback", "BEGIN IMMEDIATE", "END", "SAVEPOINT s", "RELEASE s" })
+        {
+            ArgumentException refused = Assert.ThrowsExactly<ArgumentException>(() => runtime.Database.Prepare(control));
+            StringAssert.Contains(refused.Message, "only the transaction controls may run");
+        }
+
+        ArgumentException twice = Assert.ThrowsExactly<ArgumentException>(
+            () => runtime.Database.Exec("CREATE TABLE a (x TEXT); CREATE TABLE b (y TEXT)"));
+        StringAssert.Contains(twice.Message, "no semicolon");
+        InvalidOperationException inside = Assert.ThrowsExactly<InvalidOperationException>(
+            () => runtime.Transaction.Run(() => runtime.Database.Exec("CREATE TABLE c (z TEXT)")));
+        StringAssert.Contains(inside.Message, "never inside a transaction");
+    }
+
+    // Design review D6 and security review S12: a delegate is deferred work; a materialized collection
+    // is a value.
+    [TestMethod(DisplayName = "a transaction refuses a delegate and returns a materialized collection")]
+    public void ATransactionRefusesADelegateAndReturnsAMaterializedCollection()
+    {
+        using SqliteTestDatabase runtime = SqliteTestDatabase.Create();
+
+        InvalidOperationException error = Assert.ThrowsExactly<InvalidOperationException>(
+            () => runtime.Transaction.Run<Func<int>>(() => () => runtime.Outbox.Due(0).Count));
+        StringAssert.Contains(error.Message, "transaction work must be synchronous");
+
+        List<string> ids = runtime.Transaction.Run(() =>
+        {
+            runtime.Outbox.Append(ContractFixtures.MakeEntry("kept"));
+            return new List<string> { "kept" };
+        });
+        CollectionAssert.AreEqual(new string[] { "kept" }, ids);
+        CollectionAssert.AreEqual(new string[] { "kept" }, ContractFixtures.Ids(runtime.Outbox.Due(0)));
+    }
+
+    // Security review S11: the outbox applies the one payload rule itself, so a direct append cannot
+    // store a row that the outbox would then fail to read back.
+    [TestMethod(DisplayName = "a direct append refuses a payload value past the safe range and stores nothing")]
+    public void ADirectAppendRefusesAPayloadValuePastTheSafeRangeAndStoresNothing()
+    {
+        using SqliteTestDatabase runtime = SqliteTestDatabase.Create();
+        DomainEvent unsafeEvent = ContractFixtures.MakeEvent("unsafe") with
+        {
+            Payload = new Dictionary<string, object?>(StringComparer.Ordinal) { ["copies"] = 9007199254740992L },
+        };
+
+        Assert.ThrowsExactly<ArgumentException>(
+            () => runtime.Outbox.Append(new OutboxEntry(unsafeEvent, new PublisherIdentity("contract", "publisher"))));
         Assert.AreEqual(0, runtime.Outbox.Due(0).Count);
     }
 
@@ -124,6 +192,24 @@ public sealed class SqliteAdapterTests
         Assert.AreEqual("patron", row.Publisher.Component);
         Assert.AreEqual(1, row.Attempts.Count);
         Assert.AreEqual(2, row.Attempts["handler"]);
+    }
+
+    // Ends the transaction in SQL and swallows the error, as careless work could; true once swallowed.
+    private static bool SwallowRollbackConflict(SqliteTestDatabase runtime)
+    {
+        Statement conflicting = runtime.Database.Prepare(
+            "INSERT OR ROLLBACK INTO test_receipts (event_id, handler_id) VALUES ('conflict', 'handler')");
+        conflicting.Run();
+        try
+        {
+            conflicting.Run();
+        }
+        catch (Exception error) when (SqliteDatabase.IsConstraintError(error))
+        {
+            return true;
+        }
+
+        return false;
     }
 }
 
