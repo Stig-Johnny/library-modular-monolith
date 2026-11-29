@@ -21,10 +21,10 @@ export const PINNED_BUILD_FILES: Readonly<Record<string, string>> = {
   'NuGet.Config': '3542105b47cbe4788fca8d28d15641e84e2ba209f8c9624313ac038e96369a51',
   'global.json': '1611fd8a78391a91ae11893b73f5eb4ab1ba64787a6d492d025a2ca5767de380',
   'src/Library/Library.csproj': '9111b7b2ab99a6c694150d2c1f525b22cde2f6b54e03b9a2ee98098dd8282fbf',
-  'src/Library/packages.lock.json': 'f1a4ea6db14127f64c82bf3bd60ab89360bd7e7018b155918bd48389b46363e3',
+  'src/Library/packages.lock.json': '228997362029bdc560dc4b8f4ae1da72f838de2e535c2cda750492ac94e8df82',
   'tests/Library.Tests/Library.Tests.csproj': '9df1e51ea54ebf1f9f317ec4a96fbb74590dbf338bbf583cead9a34ee34dce4c',
   'tests/Library.Tests/Program.cs': '5d08dba5ef0cf45c090b277731d94706c96a0ce84317a793696ea807e2e66fd3',
-  'tests/Library.Tests/packages.lock.json': '979741dd4ecb8dc4636673adb00159c3beaae6a5c1300aa737ac55dbac06ceed',
+  'tests/Library.Tests/packages.lock.json': 'd5e288d189fed3387de2c0a0cd822f6384d791da0f50b014bc07ab716463d99c',
 }
 
 /** The packages the reviews approved, as `id@version` (nuget-mstest-sqlite-review.md 6.1.1 and 6.2.1). */
