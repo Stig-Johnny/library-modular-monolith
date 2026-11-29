@@ -317,6 +317,11 @@ has no published repository advisory affecting 4.5.3 (none returned by the advis
 | SQLite memory-safety bugs | SQLitePCLRaw 2.1.14 (3.54.0) pinned directly; no `EnableExtensions`/`LoadExtension` call (gate grep) |
 | State persists between checks | SDK review C4: fresh `HOME`, `DOTNET_CLI_HOME`, `NUGET_PACKAGES`, `TMPDIR` per check; `--results-directory` on the tmpfs |
 
+> **Amendment, 2026-11-28 (ratified by the sandbox security review, round 1, F2):** Microsoft.ApplicationInsights 2.23.0
+> is author-signed by the earlier Microsoft leaf `566A31882BE208BE4422F7CFD66ED09F5D4524A5994F50CCC8B05EC0528C1353`
+> (section 2.3), so the trusted-signer list above would refuse a package this review approves. The VM's NuGet.Config
+> also trusts that one certificate, which is narrower than adding `Microsoft` to the repository entry's owners.
+
 ## 6. Conditions
 
 ### 6.1 Set A (MSTest 4.5.3)

@@ -40,6 +40,21 @@ in the guest) is unpacked root-owned and read-only at `/opt/library-worker/types
 runner refuses to start it unless `lib/tsc.js` and `lib/_tsc.js` match their pinned hashes. Nothing
 from it runs on the host. The verifier passes 44 of 44 checks with it installed.
 
+**.NET and Java toolchains (2026-11-28, D24, D27):** the .NET SDK 10.0.404, Temurin JDK 25.0.5.1+2, the
+reviewed NuGet sets (a local feed of exactly 15 packages) and the two Java jars, with sqlite-jdbc's native
+library pre-extracted, are installed root-owned and read-only in the VM, each checked against its pinned hash
+on the host and again in the VM. The check runner gained `dotnet` and `java` checks, and `all` runs every app
+that exists. Each app is copied into the check's private scratch space first, every policy check reads the
+copy, the .NET build files must equal a root-owned pinned set, and only pinned build files, `.cs` and `.md`
+files with plain ASCII names are allowed in the .NET tree. Between stages the runner kills every leftover
+process in the check's unit and empties its scratch space. Before tests run it scans the built class files and
+assemblies for banned calls (best-effort, D28). Six fresh security reviews came before the install (ledger:
+[reviews/P9P10-sandbox.md](reviews/P9P10-sandbox.md)). **Verified:** the VM's verifier passes 57 of 57 checks;
+the Node checks still pass under the hardened unit; a probe test showed the unit's process list is readable,
+its no-exec scratch is mounted no-exec, the OpenCode API and the gateway are unreachable from a check, and new
+namespaces are refused. No .NET or Java build has run yet: the runner refuses one until the lead pins the
+build files (next step of #45).
+
 **What a passing check proves (2026-11-28, D28).** The hard guarantees are the boundary above and the
 pinned toolchain and build: repository code cannot leave the check, reach the network, keep anything for the
 next check, or change a trusted file. Against a worker that deliberately fakes a result from inside its own
