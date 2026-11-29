@@ -19,3 +19,4 @@ issue). This is the evidence behind "review catches" in the [job ledger](../work
 | J06 | Pilot slice on SQLite | #28 | [J06](J06.md) |
 | P9/P10 prep | .NET and Java check stages in the worker VM (sandbox, six fresh security reviews) | #49 | [P9P10-sandbox](P9P10-sandbox.md) |
 | P9 prep | Protected .NET build files and the build-file gate (two fresh security reviews) | #51 | [P9-build-files](P9-build-files.md) |
+| P9-2 | The C# SQL capability and SQLite adapters, the C# placement rules (a design review and four fresh security rounds) | #75 | [P9-2](P9-2.md) |
