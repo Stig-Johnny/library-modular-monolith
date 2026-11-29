@@ -1,0 +1,37 @@
+using Library.Catalogue;
+using Library.Commons;
+using Library.Lending.Book;
+
+namespace Library.Lending.Patron;
+
+// ports.ts: the patron component talks to the outside only through these ports.
+public interface Patrons
+{
+    LendingPatron? Find(PatronId patronId);
+
+    void Insert(LendingPatron patron);
+
+    void Save(LendingPatron patron, long expectedVersion);
+}
+
+internal sealed record ApplicationPorts(
+    Patrons Patrons,
+    Func<BookId, BookForHold?> FindAvailableBook,
+    Publisher Publish,
+    Clock Clock,
+    IdGenerator Ids);
+
+public sealed record CreatePatronInput(PatronType PatronType);
+
+public sealed record PlaceOnHoldInput(PatronId PatronId, BookId BookId, double? HoldDays);
+
+public abstract record PlaceOnHoldRejection
+{
+    private protected PlaceOnHoldRejection()
+    {
+    }
+}
+
+public sealed record HoldRejection(string Reason) : PlaceOnHoldRejection;
+
+public sealed record RejectedHoldInput(ValidationError Error) : PlaceOnHoldRejection;

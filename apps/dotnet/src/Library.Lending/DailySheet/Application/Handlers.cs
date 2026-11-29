@@ -1,0 +1,76 @@
+using Library.Commons;
+using Library.Lending.Patron;
+
+namespace Library.Lending.DailySheet;
+
+// handlers.ts: the daily sheet follows the patron's events. Each transition is one-way, so a late event
+// updates nothing; the adapter's SQL carries that rule.
+internal static class DailysheetHandlers
+{
+    public static void Register(OwnerSql capability, Bus bus)
+    {
+        ApplicationPorts ports = new ApplicationPorts(new SheetsAdapter(capability));
+        bus.Subscribe(
+            new HandlerRegistration("dailysheet.on-placed-on-hold", "lending", "dailysheet", "BookPlacedOnHold"),
+            @event => OnBookPlacedOnHold(@event, ports));
+        bus.Subscribe(
+            new HandlerRegistration("dailysheet.on-hold-canceled", "lending", "dailysheet", "BookHoldCanceled"),
+            @event => ChangeHold(@event, ports, HoldStatus.Canceled));
+        bus.Subscribe(
+            new HandlerRegistration("dailysheet.on-hold-expired", "lending", "dailysheet", "BookHoldExpired"),
+            @event => ChangeHold(@event, ports, HoldStatus.Expired));
+        bus.Subscribe(
+            new HandlerRegistration("dailysheet.on-checked-out", "lending", "dailysheet", "BookCheckedOut"),
+            @event => OnBookCheckedOut(@event, ports));
+        bus.Subscribe(
+            new HandlerRegistration("dailysheet.on-returned", "lending", "dailysheet", "BookReturned"),
+            @event => OnBookReturned(@event, ports));
+        bus.Subscribe(
+            new HandlerRegistration(
+                "dailysheet.on-overdue-registered",
+                "lending",
+                "dailysheet",
+                "OverdueCheckoutRegistered"),
+            @event => OnOverdueCheckoutRegistered(@event, ports));
+    }
+
+    private static void OnBookPlacedOnHold(DomainEvent @event, ApplicationPorts ports)
+    {
+        BookPlacedOnHoldFields placed = PatronEventFields.ParseBookPlacedOnHold(@event);
+        ports.Sheet.SaveHold(new SheetHold(
+            placed.BookId,
+            placed.PatronId,
+            placed.LibraryBranchId,
+            placed.Till,
+            HoldStatus.Active));
+    }
+
+    private static void ChangeHold(DomainEvent @event, ApplicationPorts ports, HoldStatus status)
+    {
+        BookAndPatron parsed = PatronEventFields.ParseBookAndPatron(@event);
+        ports.Sheet.ChangeHoldStatus(parsed.BookId, parsed.PatronId, status);
+    }
+
+    private static void OnBookCheckedOut(DomainEvent @event, ApplicationPorts ports)
+    {
+        BookPatronAndBranch parsed = PatronEventFields.ParseBookPatronAndBranch(@event);
+        ports.Sheet.SaveCheckout(new SheetCheckout(
+            parsed.BookId,
+            parsed.PatronId,
+            parsed.LibraryBranchId,
+            CheckoutStatus.CheckedOut));
+        ports.Sheet.ChangeHoldStatus(parsed.BookId, parsed.PatronId, HoldStatus.CheckedOut);
+    }
+
+    private static void OnBookReturned(DomainEvent @event, ApplicationPorts ports)
+    {
+        BookAndPatron parsed = PatronEventFields.ParseBookAndPatron(@event);
+        ports.Sheet.ChangeCheckoutStatus(parsed.BookId, parsed.PatronId, CheckoutStatus.Returned);
+    }
+
+    private static void OnOverdueCheckoutRegistered(DomainEvent @event, ApplicationPorts ports)
+    {
+        BookAndPatron parsed = PatronEventFields.ParseBookAndPatron(@event);
+        ports.Sheet.ChangeCheckoutStatus(parsed.BookId, parsed.PatronId, CheckoutStatus.Overdue);
+    }
+}
