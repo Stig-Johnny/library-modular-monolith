@@ -1,6 +1,6 @@
 ---
 title: Review findings
-status: updated by hand, 2026-11-27 (one file per job; J02-J04 backfilled from the review reports)
+status: updated by hand, 2026-11-29 (one file per job or prep step; J02-J04 backfilled from the review reports)
 ---
 
 # Review findings
@@ -17,4 +17,5 @@ issue). This is the evidence behind "review catches" in the [job ledger](../work
 | J04 | Gates G3 and G4, static parts | #18 | [J04](J04.md) |
 | J05 | Commons: bus, outbox, dispatcher | #23 | [J05](J05.md) |
 | J06 | Pilot slice on SQLite | #28 | [J06](J06.md) |
-| P9/P10 prep | .NET and Java check stages in the worker VM (sandbox, six fresh security reviews) | this PR | [P9P10-sandbox](P9P10-sandbox.md) |
+| P9/P10 prep | .NET and Java check stages in the worker VM (sandbox, six fresh security reviews) | #49 | [P9P10-sandbox](P9P10-sandbox.md) |
+| P9 prep | Protected .NET build files and the build-file gate (two fresh security reviews) | #51 | [P9-build-files](P9-build-files.md) |
