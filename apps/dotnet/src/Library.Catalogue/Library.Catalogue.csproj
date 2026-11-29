@@ -1,0 +1,11 @@
+<!-- Protected build file (ADR 0005). catalogue (ADR 0008): the one reference is the modules diagram's
+     catalogue -> commons edge. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Library.Catalogue</RootNamespace>
+    <AssemblyName>Library.Catalogue</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Library.Commons/Library.Commons.csproj" />
+  </ItemGroup>
+</Project>

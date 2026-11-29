@@ -1,0 +1,12 @@
+<!-- Protected build file (ADR 0005). lending (ADR 0008): the references are the modules diagram's
+     lending -> catalogue and lending -> commons edges. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Library.Lending</RootNamespace>
+    <AssemblyName>Library.Lending</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Library.Catalogue/Library.Catalogue.csproj" />
+    <ProjectReference Include="../Library.Commons/Library.Commons.csproj" />
+  </ItemGroup>
+</Project>

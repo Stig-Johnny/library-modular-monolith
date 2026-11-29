@@ -117,8 +117,29 @@
       "library": {
         "type": "Project",
         "dependencies": {
+          "Library.Catalogue": "[1.0.0, )",
+          "Library.Commons": "[1.0.0, )",
+          "Library.Lending": "[1.0.0, )"
+        }
+      },
+      "library.catalogue": {
+        "type": "Project",
+        "dependencies": {
+          "Library.Commons": "[1.0.0, )"
+        }
+      },
+      "library.commons": {
+        "type": "Project",
+        "dependencies": {
           "Microsoft.Data.Sqlite": "[10.0.15, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.14, )"
+        }
+      },
+      "library.lending": {
+        "type": "Project",
+        "dependencies": {
+          "Library.Catalogue": "[1.0.0, )",
+          "Library.Commons": "[1.0.0, )"
         }
       }
     }
