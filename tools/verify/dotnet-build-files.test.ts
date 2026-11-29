@@ -328,3 +328,15 @@ test('format clauses, directives, escapes in holes and @names cannot hide code (
   // In a test, a format clause is allowed; its text is still not code.
   assert.deepEqual(placed('tests/Library.Tests/Commons/X.cs', 'var s = $"{n:N2}";'), [])
 })
+
+test('line breaks and white space the compiler reads differently, and exit callbacks, are refused (P9-2 security review S25, S26, S28)', () => {
+  const component = 'src/Library.Lending/Patron/Patrons.cs'
+  // The gate cannot see the code the compiler sees after these, so the character itself is the finding.
+  assert.deepEqual(placed(component, '// hidden\rvar t = new SqlText(0, 0);'), ['1: character U+000D'])
+  assert.deepEqual(placed(component, 'var a = 1; // x\u2028var t = new SqlText(0, 0);'), ['1: character U+2028'])
+  assert.deepEqual(placed(component, '\v#region @"\nvar t = 1;'), ['1: character U+000B'])
+  assert.deepEqual(placed(component, '\ufeff#region x'), ['1: preprocessor directive'])
+  assert.deepEqual(placed(component, 'AppDomain.CurrentDomain.ProcessExit += (s, e) => Save();'), ['1: AppDomain', '1: ProcessExit'])
+  // CRLF line ends are ordinary.
+  assert.deepEqual(placed(component, 'var a = 1;\r\nvar b = 2;'), [])
+})

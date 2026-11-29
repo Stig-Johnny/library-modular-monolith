@@ -439,7 +439,9 @@ export function codeView(text: string, formats: number[] = []): string {
 }
 
 const DEFERRED_WORK = new Set(['async', 'await', 'yield', 'Task', 'ValueTask', 'Lazy', 'Thread', 'ThreadPool',
-  'Timer', 'ContinueWith', 'Parallel', 'SynchronizationContext', 'TaskFactory', 'CancellationToken'])
+  'Timer', 'ContinueWith', 'Parallel', 'SynchronizationContext', 'TaskFactory', 'CancellationToken',
+  // Security review S28: callbacks that run after Main's last transaction, on its thread or another.
+  'AppDomain', 'AppContext', 'ProcessExit', 'UnhandledException', 'CancelKeyPress', 'PosixSignalRegistration'])
 // The transaction's own check names the two task types it refuses.
 const DEFERRED_WORK_CHECK = 'src/Library.Commons/StatementStores.cs'
 const REFLECTION = new Set(['UnsafeAccessor', 'UnsafeAccessorAttribute', 'Activator', 'BindingFlags', 'InvokeMember',
@@ -473,8 +475,15 @@ export function checkCSharpPlacement(file: string, text: string): Array<{ line: 
       findings.push({ offset, message: 'format specifier in an interpolation hole: write value.ToString(format, CultureInfo.InvariantCulture) (P9-2 security review S15)' })
     }
   }
+  // Security review S25 and S26, as the Node scanner does (imports.ts): Roslyn also ends a line at a lone
+  // CR and at U+0085, U+2028 and U+2029, and takes \v, \f and U+001A as white space, where the gate's
+  // views do not. None of them belongs in source.
+  const oddSpace = /\r(?!\n)|[\u0085\u2028\u2029\v\f\u001a]/.exec(text)
+  if (oddSpace !== null) {
+    findings.push({ offset: oddSpace.index, message: `character U+${oddSpace[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}: a line break or white space the compiler reads differently from the gate (P9-2 security review S25, S26)` })
+  }
   // Security review S16: a directive's text (#region @") or an inactive #if section is not code to Roslyn.
-  for (const line of view.matchAll(/^[ \t]*#/gm)) {
+  for (const line of view.matchAll(/^[ \t\ufeff]*#/gm)) {
     findings.push({ offset: line.index + line[0].length - 1, message: 'preprocessor directive: not allowed in apps/dotnet, its text and inactive sections hide code from the gates (P9-2 security review S16)' })
   }
   // Security review S17: a backslash left in code is an escape in a name, inside a hole too.
