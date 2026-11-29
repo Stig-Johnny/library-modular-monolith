@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace Library.Commons;
 
 public sealed record HandlerRegistration(
@@ -42,6 +44,8 @@ public static class Buses
 
 internal sealed class BusImplementation : Bus
 {
+    private static readonly IReadOnlyList<RegisteredHandler> NoHandlers =
+        new ReadOnlyCollection<RegisteredHandler>(new List<RegisteredHandler>());
     private readonly Dictionary<string, ModulePorts> _modules;
     private readonly List<RegisteredHandler> _handlers = new List<RegisteredHandler>();
     private Dictionary<string, IReadOnlyList<RegisteredHandler>> _handlersByType =
@@ -92,7 +96,7 @@ internal sealed class BusImplementation : Bus
         {
             List<RegisteredHandler> group = entry.Value;
             group.Sort((left, right) => string.CompareOrdinal(left.HandlerId, right.HandlerId));
-            frozen[entry.Key] = group.ToArray();
+            frozen[entry.Key] = new ReadOnlyCollection<RegisteredHandler>(group);
         }
 
         _handlersByType = frozen;
@@ -123,6 +127,7 @@ internal sealed class BusImplementation : Bus
                 throw new InvalidOperationException($"no outbox for module: {module}");
             }
 
+            Events.CheckPayload(@event.Payload);
             modulePorts.Outbox.Append(new OutboxEntry(
                 @event,
                 new PublisherIdentity(module, component)));
@@ -137,7 +142,7 @@ internal sealed class BusImplementation : Bus
             return registered;
         }
 
-        return Array.Empty<RegisteredHandler>();
+        return NoHandlers;
     }
 
     public IReadOnlyList<string> ModuleNames()
@@ -145,7 +150,7 @@ internal sealed class BusImplementation : Bus
         RequireSealed();
         List<string> names = new List<string>(_modules.Keys);
         names.Sort(StringComparer.Ordinal);
-        return names.ToArray();
+        return new ReadOnlyCollection<string>(names);
     }
 
     public ModulePorts Ports(string module)

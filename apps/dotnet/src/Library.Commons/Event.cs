@@ -38,15 +38,10 @@ public static class Events
         string correlationId,
         string? causationId)
     {
-        // The payload rule is checked where an event is made, so a later store never has to guess.
-        foreach (KeyValuePair<string, object?> field in payload)
-        {
-            if (field.Value is null or string or long) continue;
-
-            throw new ArgumentException(
-                $"{field.Key} must be a string, a long or null",
-                nameof(payload));
-        }
+        // A copy, so a later mutation of the caller's dictionary cannot change the event.
+        Dictionary<string, object?> stored =
+            new Dictionary<string, object?>(payload, StringComparer.Ordinal);
+        CheckPayload(stored);
 
         return new DomainEvent(
             EventId: eventId,
@@ -56,7 +51,25 @@ public static class Events
             AggregateId: aggregateId,
             CausationId: causationId,
             CorrelationId: correlationId,
-            Payload: payload);
+            Payload: stored);
+    }
+
+    // The one payload rule: NewEvent and the publisher both call this, so a hand-built event
+    // (or a with copy) cannot take a bad value into an outbox.
+    internal static void CheckPayload(IReadOnlyDictionary<string, object?> payload)
+    {
+        foreach (KeyValuePair<string, object?> field in payload)
+        {
+            if (field.Value is null or string) continue;
+            if (field.Value is long number && number is >= -MaxSafeInteger and <= MaxSafeInteger)
+            {
+                continue;
+            }
+
+            throw new ArgumentException(
+                $"{field.Key} must be a string, a long within the safe-integer range, or null",
+                nameof(payload));
+        }
     }
 
     public static long? NullableIntegerField(DomainEvent @event, string field)

@@ -241,7 +241,13 @@ public abstract class OutboxContract
         Assert.AreNotSame(entry.Event.Payload, firstRow.Event.Payload);
         Assert.IsFalse(firstRow.Event.Payload.ContainsKey("mutated"));
 
+        IDictionary<string, object?> firstRowPayload =
+            (IDictionary<string, object?>)firstRow.Event.Payload;
+        firstRowPayload["mutated-after-due"] = "mutated-after-due";
+
         OutboxRow secondRow = outbox.Due(0)[0];
+        Assert.AreNotSame(firstRow.Event.Payload, secondRow.Event.Payload);
+        Assert.IsFalse(secondRow.Event.Payload.ContainsKey("mutated-after-due"));
         Assert.AreEqual("original", secondRow.Event.EventId);
         Assert.AreEqual("aggregate-original", secondRow.Event.AggregateId);
         Assert.AreEqual("contract", secondRow.Publisher.Module);

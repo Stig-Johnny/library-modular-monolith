@@ -63,6 +63,28 @@ public sealed class EventTests
             "till");
         Assert.AreEqual<long?>(5000L, fiveThousand);
 
+        long? maxSafe = Events.NullableIntegerField(
+            EventWith(new Dictionary<string, object?> { ["till"] = 9007199254740991L }),
+            "till");
+        Assert.AreEqual<long?>(9007199254740991L, maxSafe);
+
+        long? minSafe = Events.NullableIntegerField(
+            EventWith(new Dictionary<string, object?> { ["till"] = -9007199254740991L }),
+            "till");
+        Assert.AreEqual<long?>(-9007199254740991L, minSafe);
+
+        MalformedEvent aboveSafe = Assert.ThrowsExactly<MalformedEvent>(
+            () => Events.NullableIntegerField(
+                EventWith(new Dictionary<string, object?> { ["till"] = 9007199254740992L }),
+                "till"));
+        AssertMalformedFor("till", aboveSafe);
+
+        MalformedEvent belowSafe = Assert.ThrowsExactly<MalformedEvent>(
+            () => Events.NullableIntegerField(
+                EventWith(new Dictionary<string, object?> { ["till"] = -9007199254740992L }),
+                "till"));
+        AssertMalformedFor("till", belowSafe);
+
         MalformedEvent missing = Assert.ThrowsExactly<MalformedEvent>(
             () => Events.NullableIntegerField(EventWith(new Dictionary<string, object?>()), "till"));
         AssertMalformedFor("till", missing);
@@ -83,17 +105,9 @@ public sealed class EventTests
     [TestMethod(DisplayName = "newEvent refuses a payload value that is not a string, a long or null")]
     public void NewEventRefusesAPayloadValueThatIsNotAStringALongOrNull()
     {
-        ArgumentException error = Assert.ThrowsExactly<ArgumentException>(
-            () => Events.NewEvent(
-                type: "BookPlacedOnHold",
-                aggregateId: "book-1",
-                payload: new Dictionary<string, object?> { ["till"] = 1.5 },
-                eventId: "event-1",
-                occurredAt: 1000,
-                correlationId: "correlation-1",
-                causationId: null));
-
-        StringAssert.Contains(error.Message, "till");
+        AssertNewEventRefuses("till", 7);
+        AssertNewEventRefuses("till", 1.5);
+        AssertNewEventRefuses("branch", LibraryBranchId.Of("branch-1").Value);
     }
 
     [TestMethod(DisplayName = "nullableIntegerField refuses a long just outside the safe range")]
@@ -105,6 +119,21 @@ public sealed class EventTests
                 "till"));
 
         AssertMalformedFor("till", error);
+    }
+
+    private static void AssertNewEventRefuses(string field, object? value)
+    {
+        ArgumentException error = Assert.ThrowsExactly<ArgumentException>(
+            () => Events.NewEvent(
+                type: "BookPlacedOnHold",
+                aggregateId: "book-1",
+                payload: new Dictionary<string, object?> { [field] = value },
+                eventId: "event-1",
+                occurredAt: 1000,
+                correlationId: "correlation-1",
+                causationId: null));
+
+        StringAssert.Contains(error.Message, field);
     }
 
     private static DomainEvent EventWith(IReadOnlyDictionary<string, object?> payload)

@@ -100,12 +100,15 @@ internal sealed class DispatcherImplementation : Dispatcher
                             break;
                         }
 
+                        // C# masks a long shift count to 6 bits, so cap the exponent instead of
+                        // letting a large attempt wrap the delay to a negative number.
+                        int exponent = Math.Min(attempt - 1, 30);
                         outbox.Failed(
                             row.Event.EventId,
                             handler.HandlerId,
                             error,
                             attempt,
-                            _clock.Now() + 100L * (1L << (attempt - 1)));
+                            _clock.Now() + 100L * (1L << exponent));
                     }
                 }
 

@@ -21,14 +21,17 @@ public sealed class BusTests
         bus.Seal();
 
         Assert.IsTrue(bus.IsSealed());
-        CollectionAssert.AreEqual(
-            new string[] { "lending" },
-            new List<string>(bus.ModuleNames()));
+        IReadOnlyList<string> names = bus.ModuleNames();
+        CollectionAssert.AreEqual(new string[] { "lending" }, new List<string>(names));
+        AssertNotMutable(names, "mutated");
         Assert.AreSame(lending, bus.Ports("lending"));
         IReadOnlyList<RegisteredHandler> handlers = bus.HandlersFor("BookPlacedOnHold");
         Assert.AreEqual(1, handlers.Count);
         Assert.AreEqual("hold-handler", handlers[0].HandlerId);
-        Assert.AreEqual(0, bus.HandlersFor("Unknown").Count);
+        AssertNotMutable(handlers, handlers[0]);
+        IReadOnlyList<RegisteredHandler> unknown = bus.HandlersFor("Unknown");
+        Assert.AreEqual(0, unknown.Count);
+        AssertNotMutable(unknown, handlers[0]);
     }
 
     [TestMethod(DisplayName = "seal lists missing, extra and duplicate handlers")]
@@ -66,6 +69,7 @@ public sealed class BusTests
 
         WiringError error = Assert.ThrowsExactly<WiringError>(() => bus.Seal());
         CollectionAssert.AreEqual(problems, new List<string>(error.Problems));
+        AssertNotMutable(error.Problems, "mutated");
         Assert.AreEqual(
             "wiring differs from manifests: " + string.Join("; ", problems),
             error.Message);
@@ -97,7 +101,13 @@ public sealed class BusTests
         Bus bus = Buses.CreateBus(new BusOptions(
             new Dictionary<string, ModulePorts>(StringComparer.Ordinal) { ["lending"] = lending }));
         Publisher publish = bus.PublisherFor("lending", "patron");
-        DomainEvent @event = MakeEvent("BookPlacedOnHold");
+        DomainEvent @event = MakeEvent(
+            "BookPlacedOnHold",
+            payload: new Dictionary<string, object?>
+            {
+                ["bookId"] = "book-1",
+                ["till"] = 5000L,
+            });
 
         publish(@event);
 
@@ -107,6 +117,14 @@ public sealed class BusTests
         Assert.AreEqual(1, row.Seq);
         Assert.AreEqual(@event.EventId, row.Event.EventId);
         Assert.AreEqual(@event.Type, row.Event.Type);
+        Assert.AreEqual(@event.SchemaVersion, row.Event.SchemaVersion);
+        Assert.AreEqual(@event.OccurredAt, row.Event.OccurredAt);
+        Assert.AreEqual(@event.AggregateId, row.Event.AggregateId);
+        Assert.AreEqual(@event.CausationId, row.Event.CausationId);
+        Assert.AreEqual(@event.CorrelationId, row.Event.CorrelationId);
+        Assert.AreEqual(2, row.Event.Payload.Count);
+        Assert.AreEqual("book-1", row.Event.Payload["bookId"]);
+        Assert.AreEqual(5000L, row.Event.Payload["till"]);
         Assert.AreEqual(0, row.Attempts.Count);
         Assert.AreEqual("lending", row.Publisher.Module);
         Assert.AreEqual("patron", row.Publisher.Component);
@@ -117,6 +135,30 @@ public sealed class BusTests
             "patron (lending) may not publish BookHoldCanceled",
             error.Message);
         Assert.AreEqual(1, lending.Outbox.Stored().Count);
+    }
+
+    [TestMethod(DisplayName = "publisherFor refuses an event whose payload breaks the payload rule")]
+    public void PublisherForRefusesAnEventWhosePayloadBreaksThePayloadRule()
+    {
+        MemoryModule lending = Memory.CreateMemoryModule(LendingManifest());
+        Bus bus = Buses.CreateBus(new BusOptions(
+            new Dictionary<string, ModulePorts>(StringComparer.Ordinal) { ["lending"] = lending }));
+        Publisher publish = bus.PublisherFor("lending", "patron");
+        // Built directly: a hand-built event must meet the same payload rule as NewEvent's.
+        DomainEvent @event = new DomainEvent(
+            "event-bad-payload",
+            "BookPlacedOnHold",
+            1,
+            0,
+            "aggregate-1",
+            null,
+            "correlation-1",
+            new Dictionary<string, object?> { ["till"] = 7 });
+
+        ArgumentException error = Assert.ThrowsExactly<ArgumentException>(() => publish(@event));
+
+        StringAssert.Contains(error.Message, "till");
+        Assert.AreEqual(0, lending.Outbox.Stored().Count);
     }
 
     [TestMethod(DisplayName = "handlersFor, moduleNames and ports throw before seal")]
@@ -292,7 +334,10 @@ public sealed class BusTests
         StringAssert.Contains(error.Message, "unknown module: catalogue");
     }
 
-    private static DomainEvent MakeEvent(string type, string? eventId = null)
+    private static DomainEvent MakeEvent(
+        string type,
+        string? eventId = null,
+        IReadOnlyDictionary<string, object?>? payload = null)
     {
         return new DomainEvent(
             eventId ?? type,
@@ -302,7 +347,7 @@ public sealed class BusTests
             "aggregate-1",
             null,
             "correlation-1",
-            new Dictionary<string, object?>());
+            payload ?? new Dictionary<string, object?>());
     }
 
     private static Manifest LendingManifest()
@@ -322,6 +367,12 @@ public sealed class BusTests
     {
         InvalidOperationException error = Assert.ThrowsExactly<InvalidOperationException>(action);
         Assert.AreEqual("bus is not sealed", error.Message);
+    }
+
+    private static void AssertNotMutable<T>(IReadOnlyList<T> list, T replacement)
+    {
+        IList<T> mutable = (IList<T>)list;
+        Assert.ThrowsExactly<NotSupportedException>(() => mutable[0] = replacement);
     }
 
     private sealed class MissingPorts : ModulePorts

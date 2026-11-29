@@ -320,15 +320,6 @@ public sealed class MemoryTransaction : Transaction
         return RunCore(work);
     }
 
-    public void Run(Action work)
-    {
-        RunCore(() =>
-        {
-            work();
-            return true;
-        });
-    }
-
     private T RunCore<T>(Func<T> work)
     {
         if (_running) throw new NestedTransactionError();

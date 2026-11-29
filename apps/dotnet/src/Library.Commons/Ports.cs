@@ -24,7 +24,14 @@ public interface Transaction
 {
     T Run<T>(Func<T> work);
 
-    void Run(Action work);
+    void Run(Action work)
+    {
+        Run(() =>
+        {
+            work();
+            return true;
+        });
+    }
 }
 
 public interface ModulePorts
