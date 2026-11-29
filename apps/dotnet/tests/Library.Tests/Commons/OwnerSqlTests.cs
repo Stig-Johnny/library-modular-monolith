@@ -456,16 +456,27 @@ public sealed class OwnerSqlTests
         Assert.AreEqual("integer", typed.Rows[0]["small"]);
     }
 
+    // P9-2 security review S29: the capability reads string literals, so comment-like text inside one is
+    // data, as in the Node port.
+    [TestMethod(DisplayName = "comment-like text inside a string literal is data")]
+    public void CommentLikeTextInsideAStringLiteralIsData()
+    {
+        OwnerSql capability = MakeCapability();
+        capability.Sql($"INSERT INTO owner_books (id, title) VALUES ({"b1"}, 'a--b /* c */')");
+        SqlResult selected = capability.Sql($"SELECT title FROM owner_books WHERE title = 'a--b /* c */'");
+        Assert.AreEqual(1, selected.Rows.Count);
+        Assert.AreEqual("a--b /* c */", selected.Rows[0]["title"]);
+    }
+
     private OwnerSql MakeCapability()
     {
         SqliteTestDatabase runtime = SqliteTestDatabase.Create();
         _opened.Add(runtime);
         runtime.Database.Exec("CREATE TABLE owner_books (id TEXT PRIMARY KEY, title TEXT NOT NULL)");
-        return OwnerSqls.CreateOwnerSql(new OwnerSqlOptions(
-            Owner: "book",
-            OwnTables: new string[] { "owner_books" },
-            AllTables: new string[] { "owner_books", "other_table" },
-            PrepareChecked: checkedSql => runtime.Database.Prepare(checkedSql)));
+        return runtime.Database.CreateOwnerSql(
+            "book",
+            new string[] { "owner_books" },
+            new string[] { "owner_books", "other_table" });
     }
 
     private static void Rejects(Action run, string fragment)

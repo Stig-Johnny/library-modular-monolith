@@ -77,6 +77,15 @@ public sealed class SqliteDatabase : IDisposable
         return new SqliteStatement(this, sql);
     }
 
+    // The capability for one owner: the owner's tables, every table of the app, and this database. Its text
+    // is checked by the capability, which reads string literals, so `--` inside an owner's string is data
+    // (P9-2 security review S29); the factory text rules of Prepare do not apply to it.
+    public OwnerSql CreateOwnerSql(string owner, IReadOnlyList<string> ownTables, IReadOnlyList<string> allTables)
+    {
+        CheckThread();
+        return new OwnerSqlCapability(owner, ownTables, allTables, checkedSql => new SqliteStatement(this, checkedSql));
+    }
+
     internal SqliteConnection Connection()
     {
         CheckThread();

@@ -17,20 +17,8 @@ public interface OwnerSql
     SqlResult Sql(SqlText text);
 }
 
-public sealed record OwnerSqlOptions(
-    string Owner,
-    IReadOnlyList<string> OwnTables,
-    IReadOnlyList<string> AllTables,
-    Func<string, Statement> PrepareChecked);
-
-public static class OwnerSqls
-{
-    public static OwnerSql CreateOwnerSql(OwnerSqlOptions options)
-    {
-        return new OwnerSqlCapability(options);
-    }
-}
-
+// Made only by SqliteDatabase.CreateOwnerSql (P9-2 security review S23): a factory hands its owner the
+// capability without ever passing a way to prepare unchecked text.
 internal sealed class OwnerSqlCapability : OwnerSql
 {
     private readonly string _owner;
@@ -38,12 +26,16 @@ internal sealed class OwnerSqlCapability : OwnerSql
     private readonly HashSet<string> _allTables;
     private readonly Func<string, Statement> _prepareChecked;
 
-    public OwnerSqlCapability(OwnerSqlOptions options)
+    internal OwnerSqlCapability(
+        string owner,
+        IReadOnlyList<string> ownTables,
+        IReadOnlyList<string> allTables,
+        Func<string, Statement> prepareChecked)
     {
-        _owner = options.Owner;
-        _ownTables = SqlCheck.LowerSet(options.OwnTables);
-        _allTables = SqlCheck.LowerSet(options.AllTables);
-        _prepareChecked = options.PrepareChecked;
+        _owner = owner;
+        _ownTables = SqlCheck.LowerSet(ownTables);
+        _allTables = SqlCheck.LowerSet(allTables);
+        _prepareChecked = prepareChecked;
     }
 
     public SqlResult Sql(SqlText text)
