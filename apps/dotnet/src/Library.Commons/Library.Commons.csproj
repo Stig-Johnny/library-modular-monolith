@@ -1,0 +1,13 @@
+<!-- Protected build file (ADR 0005). commons (ADR 0008): the shared kernel and the only project that references
+     Microsoft.Data.Sqlite 10.0.15 with the direct pin of SQLitePCLRaw.bundle_e_sqlite3 2.1.14
+     (nuget-mstest-sqlite-review.md 6.2.1), because it holds the SQL capability (ADR 0003, ADR 0006). -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Library.Commons</RootNamespace>
+    <AssemblyName>Library.Commons</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
+  </ItemGroup>
+</Project>
