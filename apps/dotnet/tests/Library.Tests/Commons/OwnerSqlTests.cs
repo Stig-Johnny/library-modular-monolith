@@ -462,10 +462,10 @@ public sealed class OwnerSqlTests
     public void CommentLikeTextInsideAStringLiteralIsData()
     {
         OwnerSql capability = MakeCapability();
-        capability.Sql($"INSERT INTO owner_books (id, title) VALUES ({"b1"}, 'a--b /* c */')");
-        SqlResult selected = capability.Sql($"SELECT title FROM owner_books WHERE title = 'a--b /* c */'");
+        capability.Sql($"INSERT INTO owner_books (id, title) VALUES ({"b1"}, 'a--b /* c */ ;')");
+        SqlResult selected = capability.Sql($"SELECT title FROM owner_books WHERE title = 'a--b /* c */ ;'");
         Assert.AreEqual(1, selected.Rows.Count);
-        Assert.AreEqual("a--b /* c */", selected.Rows[0]["title"]);
+        Assert.AreEqual("a--b /* c */ ;", selected.Rows[0]["title"]);
     }
 
     private OwnerSql MakeCapability()

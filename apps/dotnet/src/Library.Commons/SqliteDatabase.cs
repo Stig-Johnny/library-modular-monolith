@@ -3,9 +3,10 @@ using Microsoft.Data.Sqlite;
 namespace Library.Commons;
 
 // One module's SQLite database. The connection stays inside Library.Commons (P9-2 design review D5):
-// a module's factory gets Exec for its own schema, Prepare for its adapters' statements and the
-// capability's checked text, and the transaction controls. Which file may call Exec and Prepare is
-// the repository gate's rule, as G4 limits db.exec and db.prepare to database.ts in the Node port.
+// a module's factory gets Exec for its own schema, Prepare for its adapters' statements,
+// CreateOwnerSql for its owners' capabilities (whose text the capability checks, not Prepare), and the
+// transaction controls. Which file may call Exec and Prepare is the repository gate's rule, as G4
+// limits db.exec and db.prepare to database.ts in the Node port.
 public sealed class SqliteDatabase : IDisposable
 {
     private readonly SqliteConnection _connection;
