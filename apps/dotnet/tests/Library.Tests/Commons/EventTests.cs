@@ -63,6 +63,28 @@ public sealed class EventTests
             "till");
         Assert.AreEqual<long?>(5000L, fiveThousand);
 
+        long? maxSafe = Events.NullableIntegerField(
+            EventWith(new Dictionary<string, object?> { ["till"] = 9007199254740991L }),
+            "till");
+        Assert.AreEqual<long?>(9007199254740991L, maxSafe);
+
+        long? minSafe = Events.NullableIntegerField(
+            EventWith(new Dictionary<string, object?> { ["till"] = -9007199254740991L }),
+            "till");
+        Assert.AreEqual<long?>(-9007199254740991L, minSafe);
+
+        MalformedEvent aboveSafe = Assert.ThrowsExactly<MalformedEvent>(
+            () => Events.NullableIntegerField(
+                EventWith(new Dictionary<string, object?> { ["till"] = 9007199254740992L }),
+                "till"));
+        AssertMalformedFor("till", aboveSafe);
+
+        MalformedEvent belowSafe = Assert.ThrowsExactly<MalformedEvent>(
+            () => Events.NullableIntegerField(
+                EventWith(new Dictionary<string, object?> { ["till"] = -9007199254740992L }),
+                "till"));
+        AssertMalformedFor("till", belowSafe);
+
         MalformedEvent missing = Assert.ThrowsExactly<MalformedEvent>(
             () => Events.NullableIntegerField(EventWith(new Dictionary<string, object?>()), "till"));
         AssertMalformedFor("till", missing);
@@ -80,16 +102,71 @@ public sealed class EventTests
         AssertMalformedFor("till", fractional);
     }
 
-    private static DomainEvent EventWith(IReadOnlyDictionary<string, object?> payload)
+    [TestMethod(DisplayName = "newEvent refuses a payload value that is not a string, a long or null")]
+    public void NewEventRefusesAPayloadValueThatIsNotAStringALongOrNull()
     {
-        return Events.NewEvent(
+        AssertNewEventRefuses("till", 7);
+        AssertNewEventRefuses("till", 1.5);
+        AssertNewEventRefuses("branch", LibraryBranchId.Of("branch-1").Value);
+
+        AssertNewEventRefuses("till", 9007199254740992L);
+        AssertNewEventRefuses("till", -9007199254740992L);
+        AssertNewEventAccepts("till", 9007199254740991L);
+        AssertNewEventAccepts("till", -9007199254740991L);
+    }
+
+    [TestMethod(DisplayName = "nullableIntegerField refuses a long just outside the safe range")]
+    public void NullableIntegerFieldRefusesALongJustOutsideTheSafeRange()
+    {
+        MalformedEvent error = Assert.ThrowsExactly<MalformedEvent>(
+            () => Events.NullableIntegerField(
+                EventWith(new Dictionary<string, object?> { ["till"] = 9007199254740992L }),
+                "till"));
+
+        AssertMalformedFor("till", error);
+    }
+
+    private static void AssertNewEventRefuses(string field, object? value)
+    {
+        ArgumentException error = Assert.ThrowsExactly<ArgumentException>(
+            () => Events.NewEvent(
+                type: "BookPlacedOnHold",
+                aggregateId: "book-1",
+                payload: new Dictionary<string, object?> { [field] = value },
+                eventId: "event-1",
+                occurredAt: 1000,
+                correlationId: "correlation-1",
+                causationId: null));
+
+        StringAssert.Contains(error.Message, field);
+    }
+
+    private static void AssertNewEventAccepts(string field, object? value)
+    {
+        DomainEvent @event = Events.NewEvent(
             type: "BookPlacedOnHold",
             aggregateId: "book-1",
-            payload: payload,
+            payload: new Dictionary<string, object?> { [field] = value },
             eventId: "event-1",
             occurredAt: 1000,
             correlationId: "correlation-1",
             causationId: null);
+
+        Assert.AreEqual(value, @event.Payload[field]);
+    }
+
+    private static DomainEvent EventWith(IReadOnlyDictionary<string, object?> payload)
+    {
+        // Built directly: these cases test EventField against payload values NewEvent refuses.
+        return new DomainEvent(
+            "event-1",
+            "BookPlacedOnHold",
+            1,
+            1000,
+            "book-1",
+            null,
+            "correlation-1",
+            payload);
     }
 
     private static Result<string, ValidationError> BookIdField(string text)
