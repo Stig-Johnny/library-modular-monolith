@@ -406,6 +406,16 @@ pinned, and runs the three stages the VM's `repo-tool check all` runs: the tests
 (G1-G4, G6 and G8), the .NET build-file gate and `tsc --noEmit --strict`, each under `--disallow-code-generation-from-strings`. A merge
 requires the check once the repository's settings (OpenTofu) name it.
 
+A second job, `dotnet` (#45), builds and tests `apps/dotnet` under the conditions of the .NET and NuGet
+reviews: it runs the build-file gate before any `dotnet` command, downloads the SDK 10.0.404 tarball and the
+15 reviewed packages and checks each against its pinned SHA-512 (no `setup-dotnet` action, a feed folder that
+must not come from the checkout), builds with the fixed command line in a fresh home, checks that the native
+SQLite in the output is the reviewed 3.54.0 build, and runs the tests with `dotnet exec`, accepting only a
+final summary that reports the exact count from `tools/verify/expected-tests.json`, all passed. Test code
+could print such a summary itself, so this is best-effort (D28). Unlike the worker VM, CI does not scan the
+built assemblies: test code runs in a job with no secrets and a read-only token, and the lead's read of every
+patch is the control for what it does. No job restores a cache.
+
 ## Who may change a contract
 
 Here: the owner, and an independent AI review must agree. In a team: each module's contract file is
