@@ -80,16 +80,45 @@ public sealed class EventTests
         AssertMalformedFor("till", fractional);
     }
 
+    [TestMethod(DisplayName = "newEvent refuses a payload value that is not a string, a long or null")]
+    public void NewEventRefusesAPayloadValueThatIsNotAStringALongOrNull()
+    {
+        ArgumentException error = Assert.ThrowsExactly<ArgumentException>(
+            () => Events.NewEvent(
+                type: "BookPlacedOnHold",
+                aggregateId: "book-1",
+                payload: new Dictionary<string, object?> { ["till"] = 1.5 },
+                eventId: "event-1",
+                occurredAt: 1000,
+                correlationId: "correlation-1",
+                causationId: null));
+
+        StringAssert.Contains(error.Message, "till");
+    }
+
+    [TestMethod(DisplayName = "nullableIntegerField refuses a long just outside the safe range")]
+    public void NullableIntegerFieldRefusesALongJustOutsideTheSafeRange()
+    {
+        MalformedEvent error = Assert.ThrowsExactly<MalformedEvent>(
+            () => Events.NullableIntegerField(
+                EventWith(new Dictionary<string, object?> { ["till"] = 9007199254740992L }),
+                "till"));
+
+        AssertMalformedFor("till", error);
+    }
+
     private static DomainEvent EventWith(IReadOnlyDictionary<string, object?> payload)
     {
-        return Events.NewEvent(
-            type: "BookPlacedOnHold",
-            aggregateId: "book-1",
-            payload: payload,
-            eventId: "event-1",
-            occurredAt: 1000,
-            correlationId: "correlation-1",
-            causationId: null);
+        // Built directly: these cases test EventField against payload values NewEvent refuses.
+        return new DomainEvent(
+            "event-1",
+            "BookPlacedOnHold",
+            1,
+            1000,
+            "book-1",
+            null,
+            "correlation-1",
+            payload);
     }
 
     private static Result<string, ValidationError> BookIdField(string text)

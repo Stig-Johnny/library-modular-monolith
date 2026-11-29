@@ -23,6 +23,8 @@ public interface ReceiptStore
 public interface Transaction
 {
     T Run<T>(Func<T> work);
+
+    void Run(Action work);
 }
 
 public interface ModulePorts

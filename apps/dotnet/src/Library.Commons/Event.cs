@@ -38,6 +38,16 @@ public static class Events
         string correlationId,
         string? causationId)
     {
+        // The payload rule is checked where an event is made, so a later store never has to guess.
+        foreach (KeyValuePair<string, object?> field in payload)
+        {
+            if (field.Value is null or string or long) continue;
+
+            throw new ArgumentException(
+                $"{field.Key} must be a string, a long or null",
+                nameof(payload));
+        }
+
         return new DomainEvent(
             EventId: eventId,
             Type: type,
