@@ -183,17 +183,6 @@ public sealed class CatalogueTests
         Assert.IsTrue(result.IsOk, "the sample book must be added");
     }
 
-    private sealed class CountingIds : IdGenerator
-    {
-        private int _next;
-
-        public string Next()
-        {
-            _next += 1;
-            return "id-" + _next.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        }
-    }
-
     private sealed class FailingAppendPorts : ModulePorts
     {
         private readonly ModulePorts _inner;
