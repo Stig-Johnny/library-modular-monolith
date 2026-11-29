@@ -108,6 +108,11 @@ public sealed class EventTests
         AssertNewEventRefuses("till", 7);
         AssertNewEventRefuses("till", 1.5);
         AssertNewEventRefuses("branch", LibraryBranchId.Of("branch-1").Value);
+
+        AssertNewEventRefuses("till", 9007199254740992L);
+        AssertNewEventRefuses("till", -9007199254740992L);
+        AssertNewEventAccepts("till", 9007199254740991L);
+        AssertNewEventAccepts("till", -9007199254740991L);
     }
 
     [TestMethod(DisplayName = "nullableIntegerField refuses a long just outside the safe range")]
@@ -134,6 +139,20 @@ public sealed class EventTests
                 causationId: null));
 
         StringAssert.Contains(error.Message, field);
+    }
+
+    private static void AssertNewEventAccepts(string field, object? value)
+    {
+        DomainEvent @event = Events.NewEvent(
+            type: "BookPlacedOnHold",
+            aggregateId: "book-1",
+            payload: new Dictionary<string, object?> { [field] = value },
+            eventId: "event-1",
+            occurredAt: 1000,
+            correlationId: "correlation-1",
+            causationId: null);
+
+        Assert.AreEqual(value, @event.Payload[field]);
     }
 
     private static DomainEvent EventWith(IReadOnlyDictionary<string, object?> payload)
