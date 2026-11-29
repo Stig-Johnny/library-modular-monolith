@@ -3,7 +3,7 @@ title: "Review findings: .NET and Java check stages in the worker VM"
 description: "Redacted ledger of six fresh security reviews and the lead's own rounds on the per-app .NET and Java check stages of the isolated worker VM: verdicts, findings R1 to R36 and rulings, how each is tested, and what stays open."
 type: review-record
 audience: owner, reviewers, anyone changing the worker sandbox
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 # Review findings: .NET and Java check stages in the worker VM
 
@@ -81,6 +81,33 @@ Severity is the reviewer's. "Round N" is the round whose code fixed it. "Follow-
 | Q4 | - | Is the process sweep sound under read-only control groups? | ruled: sound | first-run VM control that the process list is readable |
 | Q5 | - | Do the new unit limits break Node, .NET or the JVM? | ruled: no expected breakage | first-run probes: plain `check dotnet` and `check java` green under the unit |
 
+## First run (2026-11-29)
+
+The lead ran the first-run checklist in the worker VM on `main` after #51, each probe on a local branch that was
+never pushed. What the drafts could not show until then:
+
+| Id | Found | Outcome |
+|---|---|---|
+| FR1 | An ordinary array initializer (`new[] { 1, 2, 3, 4 }`) was refused: Roslyn stores its data in `<PrivateImplementationDetails>.__StaticArrayInitTypeSize=16`, a nested struct with explicit layout and no fields | Fixed in the runner: exactly that shape is allowed (nested in `<PrivateImplementationDetails>`, sealed, extends `ValueType`, no fields, no methods); field layout stays refused everywhere. Fresh review: approve with changes |
+| FR2 | That review found `RuntimeHelpers.Box`, `GetUninitializedObject` and `AllocateTypeAssociatedMemory` reachable from safe C# (P2) | Fixed: all three refused by name; a fixture calling `Box` is refused in the VM. The fresh review of that fix asked for changes (FR6) |
+| FR6 | `dynamic` and expression trees call a member by a string name, so the member rules never see it: on the previous runner a test that called `Box` through `dynamic` passed (P2) | Fixed: the dynamic binder, call sites, `System.Dynamic` and `System.Linq.Expressions` are refused, with `FormatterServices` and `GC.AllocateUninitializedArray`; the same two fixtures are refused now. The fresh review of that fix found two more routes (FR7) |
+| FR7 | Visual Basic late binding (`Interaction.CallByName`) and XSLT extension objects also call members by name; both fixtures passed on the previous runner (P2) | Fixed structurally instead of one more name: a repository assembly may reference only an allow-list of assemblies (the runtime's core, collections, LINQ, console, threading, regular expressions, `System.Data.Common`, and the reviewed Sqlite, MSTest and MTP assemblies). Visual Basic, XML, `dynamic`, expression trees and every other assembly are refused whole; the accepting controls and `check all` stay green. The fresh review of that change found MSTest's own by-name invoker (FR8) |
+| FR8 | `[DynamicData("Exit", typeof(Environment), ...)]` makes MSTest call `Environment.Exit(0)` before any test runs, and the check came back green with no output; a test filter could drop chosen tests (P2) | Fixed twice over: those MSTest types are refused, and a .NET pass now also needs MTP's own summary with the exact test count, all succeeded (as for JUnit). With the ban removed in a lead-only copy, the summary check alone fails the same fixture. Last fresh review (D33): **approve**, no boundary issue |
+| FR3 | sqlite-jdbc is the named module `org.xerial.sqlitejdbc` and requires `java.sql.rowset`, so no Java test could start | Owner ruling D32; done at P10 prep with a fresh review |
+| FR4 | A Java test in the same package as its module is a split package on the class path, and javac refuses it | P10 layout: tests in their own package (or a reviewed change to the runner) |
+| FR5 | Three drafted fixtures did not compile (a span across `await`, an MSTest analyzer rule) | Fixed in the fixtures |
+
+Results with the fixed runner: the .NET accepting control passes, and all 22 .NET refusing fixtures (the 14
+drafted ones and eight new ones) are refused by the scan before any test runs, with the repository gate removed.
+All 6 Java refusing tests are refused by the class scan, and planted JUnit configuration is refused before
+javac. R1 and R15 pass. R29, R35 and R36 are refused, each with its own reason. The JVM flags block 4 of 4
+attempts with either module set. Not yet run: the Java accepting and loading probes (wait for FR3), and the
+R1, R15, R29, R35 and R36 controls against the older runners in the VM (the host smoke tests cover those).
+
+After the last round, under D33, one finding was applied without another round because it only narrows:
+MSTest's `ExecutableCondition`, which starts an executable, is refused like `DynamicData` (a VM fixture is
+refused). The rest are follow-ups below.
+
 ## Follow-ups
 
 Accepted under the scope decision, not built. None of them blocks use of the stages for best-effort results.
@@ -91,6 +118,13 @@ Accepted under the scope decision, not built. None of them blocks use of the sta
 - R31 and R33: one more user-import flag, and the scratch metric.
 - R30's last part: the comment inside the pinned `.editorconfig`.
 - Review 6's optional P3: pass an `onerror` to `os.walk` so an unlistable directory is refused instead of skipped. (Its other two P3s, the `\Z` anchors and a Java directory smoke case, were applied before the install.)
+- First run, result only (D33): test code can overwrite the build output before it loads, because the test
+  process runs as the user that owns it (no fix within one user; the lead's read and CI are the controls); a
+  fake summary printed after a run with a skipped test; `AppContext.SetSwitch`/`SetData` and
+  `DbProviderFactories.RegisterFactory`; one allow-list for both assemblies (the production assembly may
+  reference MSTest); host fixtures for the allow-list and the test-framework bans; refuse a second summary
+  header; a clear message when the floor exceeds the exact count. The allow-list may need `System.Text.Json`,
+  `System.Text.Encoding.Extensions` or `System.ObjectModel` for the port; it fails closed until then.
 - Honest dotfiles (`.gitignore`, `.gitkeep`): the allow-list refuses them, so the owner ruled that a `.gitignore` in an app tree is a pinned build file (D31).
 
 ## What ran
@@ -103,6 +137,6 @@ The tests and fixtures ran on the host and executed nothing downloaded. The inst
 - Install checks: 40 of 40 hash checks.
 - Guest verifier, live: 57 of 57.
 - Unit probe: 4 of 4, on a throwaway branch. There is no negative control for that probe.
-- Negative controls: each P1 fix was shown to fail on the previous runner (R29, R35, R36). First-run VM controls for R1, R15, R29, R35 and R36 are written; they run in the VM at first use.
+- Negative controls: each P1 fix was shown to fail on the previous runner (R29, R35, R36). The first-run VM controls ran on 2026-11-29 (see First run).
 
 Not verified: several attack chains are inference from tool sources (for example the compiler response-file route behind R35 and R36). The first-run controls prove or disprove them. A VM pass for Java stays best-effort until R22 lands.
