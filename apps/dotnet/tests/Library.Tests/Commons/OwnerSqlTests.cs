@@ -409,7 +409,8 @@ public sealed class OwnerSqlTests
         Rejects(() => capability.Sql($"SELECT 'a\u0000' FROM owner_books"), "control character");
         Rejects(() => capability.Sql($"SELECT id FROM owner_books\u007f"), "control character");
         Rejects(() => capability.Sql($"SELECT id\u000bFROM owner_books"), "control character");
-        SqlResult spaced = capability.Sql($"SELECT\tid\r\nFROM\u000cowner_books WHERE 1 = 1");
+        Rejects(() => capability.Sql($"SELECT id\u000cFROM owner_books"), "control character");
+        SqlResult spaced = capability.Sql($"SELECT\tid\r\nFROM owner_books WHERE 1 = 1");
         Assert.AreEqual(0, spaced.Rows.Count);
     }
 

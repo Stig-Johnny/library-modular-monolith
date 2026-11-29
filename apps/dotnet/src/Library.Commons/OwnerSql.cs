@@ -632,16 +632,15 @@ internal static class SqlCheck
         return IsDigit(character) || IsWordPart(character) || character == '.';
     }
 
-    // The spaces SQLite's tokenizer accepts. The Node port also takes \v, which SQLite refuses as an
-    // unrecognized token; here it is a control character, refused before SQLite sees it.
+    // Space, tab, LF and CR. The Node port also takes \v (which SQLite refuses) and \f; here both are
+    // control characters, so the capability and the factory's statements share one rule.
     private static bool IsSpace(char character)
     {
-        return character == ' ' || character == '\t' || character == '\n' || character == '\r' ||
-            character == '\f';
+        return character == ' ' || character == '\t' || character == '\n' || character == '\r';
     }
 
-    // Below 0x20 except the spaces SQLite accepts, and DEL.
-    private static bool IsControl(char character)
+    // Below 0x20 except tab, LF and CR, and DEL: the one control-character rule of Commons' SQL.
+    internal static bool IsControl(char character)
     {
         return (character < ' ' && !IsSpace(character)) || character == '\u007f';
     }

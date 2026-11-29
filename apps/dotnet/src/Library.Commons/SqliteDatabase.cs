@@ -106,7 +106,7 @@ public sealed class SqliteDatabase : IDisposable
 
         foreach (char character in sql)
         {
-            if ((character < ' ' && character != '\t' && character != '\n' && character != '\r') || character == '\u007f')
+            if (SqlCheck.IsControl(character))
             {
                 throw new ArgumentException("no control character in a factory statement", nameof(sql));
             }
