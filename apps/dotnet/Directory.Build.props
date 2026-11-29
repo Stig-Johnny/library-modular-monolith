@@ -15,6 +15,11 @@
     <NuGetAudit>false</NuGetAudit>
     <UseAppHost>false</UseAppHost>
     <UseSharedCompilation>false</UseSharedCompilation>
+    <!-- Review F1 (#50): no Directory.Packages.props or .globalconfig from a directory above this one, in CI as
+         in the VM, where the command line also sets both. Microsoft.Common.props imports this file before
+         NuGet.props and the Roslyn targets read them. -->
+    <ImportDirectoryPackagesProps>false</ImportDirectoryPackagesProps>
+    <DiscoverGlobalAnalyzerConfigFiles>false</DiscoverGlobalAnalyzerConfigFiles>
     <ImportUserLocationsByWildcardBeforeMicrosoftCommonProps>false</ImportUserLocationsByWildcardBeforeMicrosoftCommonProps>
     <ImportUserLocationsByWildcardAfterMicrosoftCommonProps>false</ImportUserLocationsByWildcardAfterMicrosoftCommonProps>
     <ImportUserLocationsByWildcardBeforeMicrosoftCommonTargets>false</ImportUserLocationsByWildcardBeforeMicrosoftCommonTargets>

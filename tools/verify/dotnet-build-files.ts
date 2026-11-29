@@ -16,7 +16,7 @@ export type BuildFileViolation = { file: string; line: number; message: string }
 export const PINNED_BUILD_FILES: Readonly<Record<string, string>> = {
   '.editorconfig': 'ee5aaee531e04c8491bcca276ed39f2db6eca3e268557eec25610f831a03abc6',
   '.gitignore': '9803669bc56e5a54f73283f83918ffd6303770f5d3705b6d6323ae64a525a75c',
-  'Directory.Build.props': '4ec51d3db63052a1c2d87f06e825ba3d97762d2eff09b45bba8bd9ebe36cb5f4',
+  'Directory.Build.props': '49b4ab3428cc5e4b5994a87b90f445a01c7040618f9fb389c9cedc205548a7a2',
   'Directory.Build.targets': '8208e7faffddf8c5b8f9003c8e2b09fd426e4e3aed06f10ddf7f26c4cd418670',
   'NuGet.Config': '3542105b47cbe4788fca8d28d15641e84e2ba209f8c9624313ac038e96369a51',
   'global.json': '1611fd8a78391a91ae11893b73f5eb4ab1ba64787a6d492d025a2ca5767de380',
@@ -34,6 +34,31 @@ const REVIEWED_PACKAGES = new Set([
   'Microsoft.Data.Sqlite@10.0.15',
   'SQLitePCLRaw.bundle_e_sqlite3@2.1.14',
 ])
+
+/**
+ * The 15 reviewed packages (9 for MSTest, 6 for Microsoft.Data.Sqlite) as `id@version` and their lock-file
+ * contentHash: NuGet's SHA-512 (base64) of the package without its `.signature.p7s` entry, which is not the
+ * registry's whole-file SHA-512 in nuget-mstest-sqlite-review.md section 2. The lead computed these from the
+ * 15 hash-checked feed files with a script of their own and they equal what NuGet wrote in the worker VM
+ * (#50, review F2). Every package a lock file lists must be one of these, with this hash (6.1.2, 6.2.2).
+ */
+const REVIEWED_CONTENT: Readonly<Record<string, string>> = {
+  'Microsoft.ApplicationInsights@2.23.0': 'nWArUZTdU7iqZLycLKWe0TDms48KKGE6pONH2terYNa8REXiqixrMOkf1sk5DHGMaUTqONU2YkS4SAXBhLStgw==',
+  'Microsoft.Data.Sqlite@10.0.15': 'PtnNCUloQOLAXhB09id+0CL2c9yd+9/wi0QHCHPa+zrTKEJTdu07jlUgblFjorYhKnwcHN1VS0z75jN8vFruuQ==',
+  'Microsoft.Data.Sqlite.Core@10.0.15': 'mjDz/zleAF78J1KRN9FludN2bzbsMWoXYSLVcawADle7RBhZYpFZYivGRvbvlH/RtXT/gjO0yhG99tzdFiET+A==',
+  'Microsoft.Testing.Extensions.Telemetry@2.5.3': '5BGGnfS4MRiftGjOhq7WAJqwf6NIpR8WbHidSFzxoJLMzLwERLDPsWO56VNeuKdhmwPrSSNrlNIXiRj40AeXTQ==',
+  'Microsoft.Testing.Extensions.TrxReport.Abstractions@2.5.3': 'Z/7g5CX3v4lk60s+QT52PS8SRiu9zNJ7KkICSAOea6UqIzDeGg6blXZO35LF1HKLwa8nITNKKRwHjEFBDBUD4g==',
+  'Microsoft.Testing.Platform@2.5.3': 'JG78yapjF3r3GUj5UWv3m6r4L5hhdusumlhSoO+bkUakMW4kAInn4q3ulnNy1tqNLiwfumFoukdd+NVGbC3A7g==',
+  'Microsoft.Testing.Platform.MSBuild@2.5.3': 'HmA8NReM+qPtk+CaYVT1WF24r0r0Xs1AXYItMZnjHysmv/5wtWvDamrIE8DCr/gCr4ZjptsmuV0ELoWHwY4l9w==',
+  'Microsoft.TestPlatform.ObjectModel@18.10.2': 'UkVMcQm9l0HT+bZ41v8gtqD6U5QedrDLT4JdNLMTIOo3tR8a6YR9lJ6U6nGz1CYIhS4FHrz/dRL2Vpy7tXjmIA==',
+  'MSTest.Analyzers@4.5.3': '2d9suQBg9VeZ9pAStOXLz6l7Co9olPnrb6PpMBadiOZ6ggQpDkKxYXV1Z86Z/7xRij/3/QnzmBEUJ5YgtR6WeQ==',
+  'MSTest.TestAdapter@4.5.3': 'FQuJKWlMwcrrVObQ0GcD1A0w9QRRiSlYZ1xLo9Rlt4IO2150A9aoQp1XepTsOgpMYB+UUeMgQsl+GCafzbZbEw==',
+  'MSTest.TestFramework@4.5.3': 'i3Ghn0z+fjW65MJ+7De1j38SxdqiN17IEFZFsLOsxoMsf/TLgMoU1v9WiXJHc0Erwd3Vf/dON6a2ArAEs4P1xQ==',
+  'SQLitePCLRaw.bundle_e_sqlite3@2.1.14': 'Y6K7m+7ODFmGwAC/ApJY3c68Rq4WPgoIj4GOceagaTow5tLzaJwD9invSWzU8bSMTcKOR101a1ZaU0LQ5SoX/Q==',
+  'SQLitePCLRaw.core@2.1.14': 'LqyPmc38sTnZGivatrJ918DhnohR4SUg+I+9ps+nYrh3VC1sRakjpbJfiRLHRstRT7O9l+BOP/zser8vw+qPPw==',
+  'SQLitePCLRaw.lib.e_sqlite3@2.1.14': 'h32f78UhMGzr3l2kO8t1+qp7ItqfbmyAFTLjBHqL13/kNeKOR6K6FhOQe/gOzlHnUSFAYNUt3JoVPAEjFRIB9g==',
+  'SQLitePCLRaw.provider.e_sqlite3@2.1.14': '53lrHTKoz5jCmwUjiiYD/mZUr34XCAk+Cd2T5fBrCGs7zI956cBSouWoX5owO67QA45YlzsWKSUJE/Ajc5h1bQ==',
+}
 
 /** The properties a project file may set (C8's allow-list; the rest are in the pinned Directory.Build.props). */
 const PROJECT_PROPERTIES = new Set([
@@ -89,13 +114,13 @@ export function blankLiterals(text: string): string {
       blank(end === -1 ? text.length : end + 2, '')
       continue
     }
+    // No look-behind: `return"/*"` starts a string too (review F3).
     const prefix = /^[$@]*(?=")/.exec(text.slice(index, index + 12))
-    const previous = index > 0 ? (text[index - 1] ?? '') : ''
-    if (prefix !== null && !/[A-Za-z0-9_]/.test(previous)) {
+    if (prefix !== null) {
       blank(stringEnd(text, index + prefix[0].length, prefix[0].includes('@')), '0')
       continue
     }
-    if (text[index] === "'" && !/[A-Za-z0-9_]/.test(previous)) {
+    if (text[index] === "'") {
       const match = /^'(?:\\.[^']*|[^'\\\n])'/.exec(text.slice(index, index + 12))
       if (match !== null) {
         blank(index + match[0].length, '0')
@@ -112,7 +137,8 @@ export function blankLiterals(text: string): string {
 function stringEnd(text: string, quote: number, verbatim: boolean): number {
   let quotes = 0
   while (text[quote + quotes] === '"') quotes += 1
-  if (quotes >= 3) {
+  // A verbatim string is never raw: @ is one escaped quote (review F3).
+  if (quotes >= 3 && !verbatim) {
     const close = text.indexOf('"'.repeat(quotes), quote + quotes)
     return close === -1 ? text.length : close + quotes
   }
@@ -232,6 +258,12 @@ export function checkCSharp(text: string): Array<{ line: number; message: string
     findings.push({ offset: loading.index, message: 'SQLite extension loading is banned (nuget-mstest-sqlite-review.md 6.2.5)' })
   }
   const code = blankLiterals(text)
+  // Review F4: outside literals a backslash can only be a Unicode escape in a name (M\u0065moryMarshal),
+  // which would hide a name from every rule below.
+  const escape = code.indexOf('\\')
+  if (escape !== -1) {
+    findings.push({ offset: escape, message: 'a Unicode escape outside a string or character literal is not allowed: write the name plainly (D30)' })
+  }
   const tokens = csTokens(code)
   tokens.forEach((token, index) => {
     const after = tokens[index + 1]
@@ -349,6 +381,58 @@ export function checkProject(text: string, referenceOk: (include: string) => boo
   return findings
 }
 
+// ---------------------------------------------------------------- lock files (6.1.2, 6.2.2)
+
+type LockEntry = { type?: unknown; resolved?: unknown; contentHash?: unknown }
+
+/** Every package of a packages.lock.json must be a reviewed one with its reviewed contentHash. */
+export function checkLockFile(text: string): string[] {
+  let parsed: { version?: unknown; dependencies?: Record<string, Record<string, LockEntry>> }
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return ['not valid JSON']
+  }
+  const frameworks = Object.keys(parsed.dependencies ?? {})
+  if (parsed.version !== 1 || frameworks.length !== 1 || frameworks[0] !== 'net10.0') {
+    return ['a lock file is version 1 with only net10.0']
+  }
+  const problems: string[] = []
+  for (const [id, entry] of Object.entries(parsed.dependencies?.['net10.0'] ?? {})) {
+    if (entry.type === 'Project') continue
+    const key = `${id}@${String(entry.resolved)}`
+    if (!Object.hasOwn(REVIEWED_CONTENT, key)) problems.push(`${key} is not a reviewed package at its reviewed version`)
+    else if (entry.contentHash !== REVIEWED_CONTENT[key]) problems.push(`${key} has a contentHash other than the reviewed package's`)
+  }
+  return problems
+}
+
+// ---------------------------------------------------------------- above apps/dotnet (review F1)
+
+// MSBuild, NuGet, Roslyn and the dotnet host search upward from the project or the working directory for these
+// (lowercase names). Above apps/dotnet they could only come from the repository root or apps/, so both are checked.
+const ANCESTOR_BUILD_FILES = new Set(['directory.build.props', 'directory.build.targets', 'directory.build.rsp',
+  'directory.packages.props', 'directory.solution.props', 'directory.solution.targets', 'global.json', 'nuget.config',
+  '.editorconfig', '.globalconfig'])
+
+/** Build files in `repo` and `repo/apps` that a .NET build below apps/dotnet would read. */
+export function checkAncestors(repo: string): BuildFileViolation[] {
+  const violations: BuildFileViolation[] = []
+  for (const directory of ['', 'apps']) {
+    for (const name of readdirSync(path.join(repo, directory))) {
+      const low = name.toLowerCase()
+      if (ANCESTOR_BUILD_FILES.has(low) || low.endsWith('.globalconfig') || low.endsWith('.rsp')) {
+        violations.push({
+          file: directory === '' ? name : `${directory}/${name}`,
+          line: 1,
+          message: 'a .NET build file above apps/dotnet: the build would read it, so only apps/dotnet may hold build files (review F1)',
+        })
+      }
+    }
+  }
+  return violations
+}
+
 // ---------------------------------------------------------------- the tree
 
 function isPinned(pins: Readonly<Record<string, string>>, file: string): boolean {
@@ -420,6 +504,9 @@ export function checkDotnetTree(root: string, pins: Readonly<Record<string, stri
       if (file.endsWith('.csproj')) {
         for (const finding of checkProject(readFileSync(full, 'utf8'), referenceOk(file))) violations.push({ file, ...finding })
       }
+      if (file.endsWith('packages.lock.json')) {
+        for (const message of checkLockFile(readFileSync(full, 'utf8'))) violations.push({ file, line: 1, message })
+      }
     } else if (!/\.(cs|md)$/.test(file)) {
       violations.push({ file, line: 1, message: 'only the pinned build files, C# sources (.cs) and Markdown (.md) may be in apps/dotnet; a new project or build file is the lead\'s, with its pin' })
     }
@@ -431,13 +518,15 @@ export function checkDotnetTree(root: string, pins: Readonly<Record<string, stri
 }
 
 if (import.meta.main) {
-  const tree = path.resolve(import.meta.dirname, '../../apps/dotnet')
-  if (!existsSync(tree)) {
-    console.log('dotnet build files: apps/dotnet does not exist; nothing to check')
+  const repo = path.resolve(import.meta.dirname, '../..')
+  const tree = path.join(repo, 'apps/dotnet')
+  const violations = checkAncestors(repo)
+  if (existsSync(tree)) {
+    violations.push(...checkDotnetTree(tree, PINNED_BUILD_FILES).map((violation) => ({ ...violation, file: `apps/dotnet/${violation.file}` })))
   } else {
-    const violations = checkDotnetTree(tree, PINNED_BUILD_FILES)
-    for (const violation of violations) console.log(`apps/dotnet/${violation.file}:${violation.line}: ${violation.message}`)
-    console.log(`dotnet build files: ${violations.length} violation(s)`)
-    process.exitCode = violations.length > 0 ? 1 : 0
+    console.log('dotnet build files: apps/dotnet does not exist; only the directories above it are checked')
   }
+  for (const violation of violations) console.log(`${violation.file}:${violation.line}: ${violation.message}`)
+  console.log(`dotnet build files: ${violations.length} violation(s)`)
+  process.exitCode = violations.length > 0 ? 1 : 0
 }

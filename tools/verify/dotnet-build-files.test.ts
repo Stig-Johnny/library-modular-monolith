@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { PINNED_BUILD_FILES, checkCSharp, checkDotnetTree, checkProject } from './dotnet-build-files.ts'
+import { PINNED_BUILD_FILES, checkAncestors, checkCSharp, checkDotnetTree, checkLockFile, checkProject } from './dotnet-build-files.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
 
@@ -202,4 +202,37 @@ test('a finding after a multi-line raw string keeps its line, and extension load
     '4: a collection expression',
     '5: SQLite extension loading is banned (nuget-mstest-sqlite-review.md 6.2.5)',
   ])
+})
+
+test('no .NET build file sits above apps/dotnet in the repository, and one there is refused (review F1)', () => {
+  assert.deepEqual(checkAncestors(repo), [])
+  const root = mkdtempSync(path.join(tmpdir(), 'dotnet-gate-'))
+  mkdirSync(path.join(root, 'apps'))
+  writeFileSync(path.join(root, 'Directory.Packages.props'), '<Project />\n')
+  writeFileSync(path.join(root, 'apps/Global.json'), '{}\n')
+  writeFileSync(path.join(root, 'apps/x.globalconfig'), '')
+  writeFileSync(path.join(root, 'README.md'), '')
+  assert.deepEqual(checkAncestors(root).map((violation) => violation.file).sort(), ['Directory.Packages.props', 'apps/Global.json', 'apps/x.globalconfig'])
+})
+
+test('a lock file may list only the reviewed packages, at their versions, with their content hashes (review F2)', () => {
+  const lock = (entries: Record<string, unknown>): string => JSON.stringify({ version: 1, dependencies: { 'net10.0': entries } })
+  const core = { type: 'Transitive', resolved: '2.1.14', contentHash: 'LqyPmc38sTnZGivatrJ918DhnohR4SUg+I+9ps+nYrh3VC1sRakjpbJfiRLHRstRT7O9l+BOP/zser8vw+qPPw==' }
+  assert.deepEqual(checkLockFile(lock({ 'SQLitePCLRaw.core': core, library: { type: 'Project' } })), [])
+  assert.deepEqual(checkLockFile(lock({ 'SQLitePCLRaw.core': { ...core, resolved: '2.1.13' } })), [
+    'SQLitePCLRaw.core@2.1.13 is not a reviewed package at its reviewed version',
+  ])
+  assert.deepEqual(checkLockFile(lock({ 'SQLitePCLRaw.core': { ...core, contentHash: 'AAAA' } })), [
+    "SQLitePCLRaw.core@2.1.14 has a contentHash other than the reviewed package's",
+  ])
+  assert.deepEqual(checkLockFile(JSON.stringify({ version: 1, dependencies: { 'net10.0': {}, 'net9.0': {} } })), [
+    'a lock file is version 1 with only net10.0',
+  ])
+  assert.deepEqual(checkLockFile('{'), ['not valid JSON'])
+})
+
+test('a string right after a keyword, a verbatim string of quotes and an escaped name hide nothing (review F3, F4)', () => {
+  assert.deepEqual(cs('string F() { return"/*"; }\nint[] a = [];\n'), ['2: a collection expression'])
+  assert.deepEqual(cs('var q = @"""""";\nint[] a = [];\n'), ['2: a collection expression'])
+  assert.deepEqual(cs('var s = M\\u0065moryMarshal.AsBytes(x);\n'), ['1: a Unicode escape outside a string or character literal is not allowed'])
 })

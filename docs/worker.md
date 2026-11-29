@@ -20,8 +20,9 @@ As built and verified on 2026-11-26:
   and edits to config and instruction files are denied.
 - Each job is bounded: a `plan` step (5 model steps) reviewed by Claude, then a `build` step (15 steps), then the
   patch is exported and reviewed again. **Generated code runs only in the VM and in CI**, never on the host.
-- **Protected paths:** a patch touching `docs/architecture/**`, `tools/verify/**` or a ported test's expected
-  values needs the owner's approval (ADR 0005).
+- **Protected paths:** a patch touching `docs/architecture/**`, `tools/verify/**`, a .NET build file in
+  `apps/dotnet` (the files `tools/verify/dotnet-build-files.ts` pins) or a ported test's expected values needs
+  the owner's approval (ADR 0005).
 
 **Verified:** the VM's own verifier passes 44 of 44 checks. A hostile probe run as repository code was refused
 everything: both credential files and the worker's home (`EACCES`), the checkout and `.git` (`EROFS`), the
