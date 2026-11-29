@@ -301,6 +301,233 @@ export function checkCSharp(text: string): Array<{ line: number; message: string
     .map((finding) => ({ line: lineAt(text, finding.offset), message: finding.message }))
 }
 
+// ---------------------------------------------------------------- C# placement (P9-2 reviews)
+
+/**
+ * The C# text with comments and the text of every literal blanked, line breaks kept, but the code inside
+ * interpolation holes kept as code (P9-2 security review S1: Roslyn accepts any expression in a hole, a
+ * statement lambda included). A plain string or character literal becomes `0` and spaces, one operand; an
+ * interpolated string keeps its `$` and its holes.
+ */
+export function codeView(text: string, formats: number[] = []): string {
+  const out = text.split('')
+  const blank = (from: number, to: number, keep: string): void => {
+    for (let index = from; index < to; index += 1) if (out[index] !== '\n') out[index] = ' '
+    if (keep !== '' && from < to) out[from] = keep
+  }
+
+  // Code from `start` until `stop(index)` holds at a code position; returns that index.
+  const code = (start: number, stop: (index: number) => boolean): number => {
+    let index = start
+    while (index < text.length) {
+      if (stop(index)) return index
+      if (text.startsWith('//', index)) {
+        const end = text.indexOf('\n', index)
+        const close = end === -1 ? text.length : end
+        blank(index, close, '')
+        index = close
+        continue
+      }
+      if (text.startsWith('/*', index)) {
+        const end = text.indexOf('*/', index + 2)
+        const close = end === -1 ? text.length : end + 2
+        blank(index, close, '')
+        index = close
+        continue
+      }
+      const prefix = /^[$@]*(?=")/.exec(text.slice(index, index + 12))
+      if (prefix !== null) {
+        index = literal(index, prefix[0])
+        continue
+      }
+      if (text[index] === "'") {
+        const match = /^'(?:\\.[^']*|[^'\\\n])'/.exec(text.slice(index, index + 12))
+        if (match !== null) {
+          blank(index, index + match[0].length, '0')
+          index += match[0].length
+          continue
+        }
+      }
+      index += 1
+    }
+    return index
+  }
+
+  // A hole's code up to the `}` that closes it, or the `:` that starts its format clause, at depth 0
+  // (security review S15: as Roslyn reads it; `::` is code). Returns the index of that `}` or `:`.
+  const hole = (start: number): number => {
+    let braces = 0
+    let brackets = 0
+    return code(start, (index) => {
+      const char = text[index]
+      if (char === '(' || char === '[') brackets += 1
+      else if (char === ')' || char === ']') brackets -= 1
+      else if (char === '{') braces += 1
+      else if (char === '}') {
+        if (braces === 0) return true
+        braces -= 1
+      } else if (char === ':' && braces === 0 && brackets === 0 && text[index + 1] !== ':' && text[index - 1] !== ':') {
+        return true
+      }
+      return false
+    })
+  }
+
+  const literal = (at: number, prefix: string): number => {
+    const dollars = prefix.split('').filter((char) => char === '$').length
+    const verbatim = prefix.includes('@')
+    const quote = at + prefix.length
+    let quotes = 0
+    while (text[quote + quotes] === '"') quotes += 1
+    const keep = dollars > 0 ? '$' : '0'
+    const raw = quotes >= 3 && !verbatim
+    if (!raw && quotes === 2) {
+      blank(at, quote + 2, keep)
+      return quote + 2
+    }
+    let index = raw ? quote + quotes : quote + 1
+    let textFrom = at
+    while (index < text.length) {
+      if (raw && text.startsWith('"'.repeat(quotes), index)) {
+        blank(textFrom, index + quotes, textFrom === at ? keep : '')
+        return index + quotes
+      }
+      if (!raw && verbatim && text.startsWith('""', index)) {
+        index += 2
+        continue
+      }
+      if (!raw && !verbatim && text[index] === '\\') {
+        index += 2
+        continue
+      }
+      if (!raw && (text[index] === '"' || (!verbatim && text[index] === '\n'))) {
+        blank(textFrom, index + 1, textFrom === at ? keep : '')
+        return index + 1
+      }
+      if (dollars > 0 && text[index] === '{') {
+        let run = 0
+        while (text[index + run] === '{') run += 1
+        const opens = raw ? run >= dollars : run % 2 === 1
+        if (!opens) {
+          index += run
+          continue
+        }
+        const codeStart = index + run
+        blank(textFrom, codeStart, textFrom === at ? keep : '')
+        let close = hole(codeStart)
+        // The text after the hole starts at its closing `}`, or at the `:` of its format clause.
+        textFrom = close
+        if (text[close] === ':') {
+          // The format clause is text up to the next `}`, as in Roslyn's ScanFormatSpecifier.
+          formats.push(close)
+          const end = text.indexOf('}', close)
+          close = end === -1 ? text.length : end
+        }
+        let closing = 0
+        while (text[close + closing] === '}' && closing < (raw ? dollars : 1)) closing += 1
+        index = close + closing
+        continue
+      }
+      index += 1
+    }
+    blank(textFrom, text.length, textFrom === at ? keep : '')
+    return text.length
+  }
+
+  code(0, () => false)
+  return out.join('')
+}
+
+const DEFERRED_WORK = new Set(['async', 'await', 'yield', 'Task', 'ValueTask', 'Lazy', 'Thread', 'ThreadPool',
+  'Timer', 'ContinueWith', 'Parallel', 'SynchronizationContext', 'TaskFactory', 'CancellationToken',
+  // Security review S28: callbacks that run after Main's last transaction, on its thread or another.
+  'AppDomain', 'AppContext', 'ProcessExit', 'UnhandledException', 'CancelKeyPress', 'PosixSignalRegistration'])
+// The transaction's own check names the two task types it refuses.
+const DEFERRED_WORK_CHECK = 'src/Library.Commons/StatementStores.cs'
+const REFLECTION = new Set(['UnsafeAccessor', 'UnsafeAccessorAttribute', 'Activator', 'BindingFlags', 'InvokeMember',
+  'GetField', 'GetFields', 'GetMethod', 'GetMethods', 'GetProperty', 'GetProperties', 'GetMember', 'GetMembers',
+  'GetConstructor', 'GetConstructors', 'JsonSerializer', 'JsonSerializerOptions', 'JsonTypeInfo',
+  // Security review S22: the reflection serializer's extension methods name no JsonSerializer.
+  'Deserialize', 'DeserializeAsync', 'Serialize', 'SerializeAsync', 'SerializeToElement', 'SerializeToDocument',
+  'SerializeToNode', 'SerializeToUtf8Bytes'])
+const SQL_TEXT = new Set(['SqlText', 'AppendLiteral', 'AppendFormatted'])
+// Security review S4: exemptions name files, not the Commons directory.
+const SQL_TEXT_FILES = new Set(['src/Library.Commons/SqlText.cs', 'src/Library.Commons/OwnerSql.cs'])
+const DRIVER_FILE = 'src/Library.Commons/SqliteDatabase.cs'
+// Security review S3: a module's factory is exactly src/Library.<Module>/<Module>Database.cs.
+const FACTORY = /^src\/Library\.([A-Za-z]+)\/\1Database\.cs$/
+
+/**
+ * Where a C# word may stand, by file (relative to apps/dotnet). Until the C# extractor (P9-6) holds G2 and
+ * G4 for the .NET port, these rules keep the SQL capability the only way from a module's code to its
+ * tables: the driver only in Commons' SqliteDatabase.cs, SqlText only in its own files, and Exec, Prepare
+ * and Open only in a module's factory, Exec and Prepare each with one plain string literal.
+ */
+export function checkCSharpPlacement(file: string, text: string): Array<{ line: number; message: string }> {
+  const production = file.startsWith('src/')
+  const factory = FACTORY.test(file) && !file.startsWith('src/Library.Commons/')
+  const findings: Array<{ offset: number; message: string }> = []
+  const formats: number[] = []
+  const view = codeView(text, formats)
+  // Security review S15: a format clause is culture-dependent and was where the lexer and Roslyn parted.
+  if (production) {
+    for (const offset of formats) {
+      findings.push({ offset, message: 'format specifier in an interpolation hole: write value.ToString(format, CultureInfo.InvariantCulture) (P9-2 security review S15)' })
+    }
+  }
+  // Security review S25 and S26, as the Node scanner does (imports.ts): Roslyn also ends a line at a lone
+  // CR and at U+0085, U+2028 and U+2029, and takes \v, \f and U+001A as white space, where the gate's
+  // views do not. None of them belongs in source.
+  const oddSpace = /\r(?!\n)|[\u0085\u2028\u2029\v\f\u001a]/.exec(text)
+  if (oddSpace !== null) {
+    findings.push({ offset: oddSpace.index, message: `character U+${oddSpace[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}: a line break or white space the compiler reads differently from the gate (P9-2 security review S25, S26)` })
+  }
+  // Security review S16: a directive's text (#region @") or an inactive #if section is not code to Roslyn.
+  for (const line of view.matchAll(/^[ \t\ufeff]*#/gm)) {
+    findings.push({ offset: line.index + line[0].length - 1, message: 'preprocessor directive: not allowed in apps/dotnet, its text and inactive sections hide code from the gates (P9-2 security review S16)' })
+  }
+  // Security review S17: a backslash left in code is an escape in a name, inside a hole too.
+  const backslash = view.indexOf('\\')
+  if (backslash !== -1) {
+    findings.push({ offset: backslash, message: 'backslash in code: a Unicode escape in a name hides it, also inside an interpolation hole (P9-2 security review S17)' })
+  }
+  // Security review S2: Roslyn drops Unicode formatting characters inside a name, which would split it
+  // into harmless words here. Outside comments and literal text, code is ASCII (a leading BOM aside).
+  for (let index = 0; index < view.length; index += 1) {
+    const unit = view.charCodeAt(index)
+    if (unit > 0x7e && !(index === 0 && unit === 0xfeff)) {
+      findings.push({ offset: index, message: `character U+${unit.toString(16).toUpperCase().padStart(4, '0')}: code outside comments and literal text is ASCII (P9-2 security review S2)` })
+      break
+    }
+  }
+  // Security review S18: @Exec is the name Exec.
+  const tokens = csTokens(view.replace(/@(?=[A-Za-z_])/g, ' '))
+  tokens.forEach((token, index) => {
+    if (!token.word) return
+    const value = token.value
+    const previous = tokens[index - 1]?.value
+    const member = previous === '.' || previous === '?.'
+    if (DEFERRED_WORK.has(value) && !(file === DEFERRED_WORK_CHECK && (value === 'Task' || value === 'ValueTask'))) {
+      findings.push({ offset: token.offset, message: `${value}: the app is synchronous, as the Node port is, and work deferred past a transaction would run after its COMMIT (P9-2 reviews D6, S5)` })
+    } else if (REFLECTION.has(value)) {
+      findings.push({ offset: token.offset, message: `${value}: reflection, and the reflection serializer, are refused (P9-2 reviews D5, S6)` })
+    } else if (production && SQL_TEXT.has(value) && !SQL_TEXT_FILES.has(file)) {
+      findings.push({ offset: token.offset, message: `${value}: SqlText belongs to SqlText.cs and OwnerSql.cs; write SQL as capability.Sql($"...") (P9-2 reviews D3, S4)` })
+    } else if (production && file !== DRIVER_FILE && (value.startsWith('SQLitePCL') || (value.startsWith('Sqlite') && value !== 'SqliteDatabase'))) {
+      findings.push({ offset: token.offset, message: `${value}: the SQLite driver belongs to Library.Commons/SqliteDatabase.cs; a module reaches its database through SqliteDatabase in its factory (P9-2 reviews D5, S4)` })
+    } else if (production && file !== DRIVER_FILE && (value === 'SqliteDatabase' || (member && (value === 'Exec' || value === 'Prepare' || value === 'Open')))) {
+      if (!factory) {
+        findings.push({ offset: token.offset, message: `${value}: only a module's database factory (src/Library.<Module>/<Module>Database.cs) opens its database, runs its schema and prepares statements, as G4 limits db.exec and db.prepare to database.ts (P9-2 reviews D5, S3)` })
+      } else if (member && value !== 'Open' && (tokens[index + 1]?.value !== '(' || tokens[index + 2]?.value !== '0' || tokens[index + 3]?.value !== ')')) {
+        findings.push({ offset: token.offset, message: `${value}: the factory passes one plain string literal, which G4's C# half can read (P9-2 security review S3)` })
+      }
+    }
+  })
+  return findings
+    .sort((left, right) => left.offset - right.offset)
+    .map((finding) => ({ line: lineAt(text, finding.offset), message: finding.message }))
+}
+
 // ---------------------------------------------------------------- project files (C8)
 
 const TAG = /<(\/?)([A-Za-z_][\w.-]*)((?:\s+[A-Za-z_][\w.:-]*\s*=\s*"[^"<>]*")*)\s*(\/?)>/y
@@ -517,7 +744,12 @@ export function checkDotnetTree(root: string, pins: Readonly<Record<string, stri
       violations.push({ file, line: 1, message: 'only the pinned build files, C# sources (.cs) and Markdown (.md) may be in apps/dotnet; a new project or build file is the lead\'s, with its pin' })
     }
     if (file.endsWith('.cs')) {
-      for (const finding of checkCSharp(readFileSync(full, 'utf8'))) violations.push({ file, ...finding })
+      const source = readFileSync(full, 'utf8')
+      for (const finding of checkCSharp(source)) violations.push({ file, ...finding })
+      // A pinned file (the MTP entry point) is the lead's, reviewed with its pin.
+      if (!isPinned(pins, file)) {
+        for (const finding of checkCSharpPlacement(file, source)) violations.push({ file, ...finding })
+      }
     }
   }
   return violations.sort((left, right) => (left.file === right.file ? left.line - right.line : left.file < right.file ? -1 : 1))

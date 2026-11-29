@@ -96,6 +96,7 @@ never pushed. What the drafts could not show until then:
 | FR3 | sqlite-jdbc is the named module `org.xerial.sqlitejdbc` and requires `java.sql.rowset`, so no Java test could start | Owner ruling D32; done at P10 prep with a fresh review |
 | FR4 | A Java test in the same package as its module is a split package on the class path, and javac refuses it | P10 layout: tests in their own package (or a reviewed change to the runner) |
 | FR5 | Three drafted fixtures did not compile (a span across `await`, an MSTest analyzer rule) | Fixed in the fixtures |
+| FR9 | P9-2's outbox stores JSON, and `System.Text.Json` was not on the assembly allow-list | Runner r8 adds it (D36). Host: scan fixtures 75/75, smoke suite passed; VM runner hash equal to the host's; verify-live 57/57 (2026-11-29). A direct `SqliteConnection.Dispose()` binds to `System.ComponentModel.Primitives`, which stays refused: Commons disposes through `IDisposable` |
 
 Results with the fixed runner: the .NET accepting control passes, and all 22 .NET refusing fixtures (the 14
 drafted ones and eight new ones) are refused by the scan before any test runs, with the repository gate removed.
