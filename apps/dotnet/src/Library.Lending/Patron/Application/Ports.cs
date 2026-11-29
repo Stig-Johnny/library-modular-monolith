@@ -1,11 +1,10 @@
 using Library.Catalogue;
 using Library.Commons;
-using Library.Lending.Book;
 
 namespace Library.Lending.Patron;
 
 // ports.ts: the patron component talks to the outside only through these ports.
-public interface Patrons
+internal interface Patrons
 {
     LendingPatron? Find(PatronId patronId);
 
@@ -14,9 +13,15 @@ public interface Patrons
     void Save(LendingPatron patron, long expectedVersion);
 }
 
+internal delegate BookForHold? FindAvailableBook(BookId bookId);
+
+internal delegate BookForHold? FindBookOnHold(BookId bookId, PatronId patronId);
+
+internal delegate BookForHold? FindCheckedOutBook(BookId bookId, PatronId patronId);
+
 internal sealed record ApplicationPorts(
     Patrons Patrons,
-    Func<BookId, BookForHold?> FindAvailableBook,
+    FindAvailableBook FindAvailableBook,
     Publisher Publish,
     Clock Clock,
     IdGenerator Ids);

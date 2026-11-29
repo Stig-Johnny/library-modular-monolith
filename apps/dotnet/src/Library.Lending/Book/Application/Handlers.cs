@@ -57,7 +57,7 @@ internal static class BookHandlers
 
     private static void OnBookPlacedOnHold(DomainEvent @event, ApplicationPorts ports)
     {
-        BookPlacedOnHoldFields placed = PatronEventFields.ParseBookPlacedOnHold(@event);
+        BookPlacedOnHold placed = PatronEventFields.ParseBookPlacedOnHold(@event);
         ApplyToBook(ports, placed.BookId, book =>
         {
             // S18: a hold by another patron identifies the first holder; the book stays with them.

@@ -11,3 +11,12 @@ public sealed record BookPlacedOnHold(
     BookId BookId,
     LibraryBranchId LibraryBranchId,
     long? Till);
+
+internal sealed record MaximumNumberOfHoldsReached(PatronId PatronId, int NumberOfHolds);
+
+// A missing book has no branch, so the failure carries the branch only when one is known.
+internal sealed record BookHoldFailed(
+    PatronId PatronId,
+    BookId BookId,
+    LibraryBranchId? LibraryBranchId,
+    string Reason);

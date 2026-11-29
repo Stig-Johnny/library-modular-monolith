@@ -4,7 +4,7 @@ using Library.Lending.Patron;
 namespace Library.Lending.DailySheet;
 
 // ports.ts: the daily sheet only stores rows; it has no clock and publishes nothing.
-public interface Sheet
+internal interface Sheet
 {
     void SaveHold(SheetHold hold);
 

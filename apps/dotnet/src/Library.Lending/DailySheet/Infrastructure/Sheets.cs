@@ -13,7 +13,7 @@ public interface DailysheetQueries
     IReadOnlyList<SheetCheckout> SheetCheckouts();
 }
 
-public sealed class SheetQueriesAdapter : DailysheetQueries
+internal sealed class SheetQueriesAdapter : DailysheetQueries
 {
     private readonly OwnerSql _db;
 
@@ -26,14 +26,15 @@ public sealed class SheetQueriesAdapter : DailysheetQueries
     {
         List<SheetHold> holds = new List<SheetHold>();
         foreach (IReadOnlyDictionary<string, object?> row in _db.Sql(
-            $"SELECT book_id, patron_id, library_branch_id, till, status FROM dailysheet_holds").Rows)
+            $"SELECT book_id, patron_id, library_branch_id, till, status FROM dailysheet_holds ORDER BY book_id, patron_id").Rows)
         {
+            (BookId bookId, PatronId patronId, LibraryBranchId libraryBranchId) = IdentityOf(row);
             holds.Add(new SheetHold(
-                Results.ValueOrThrow(BookId.Of(Rows.ReadText(row, "book_id"))),
-                Results.ValueOrThrow(PatronId.Of(Rows.ReadText(row, "patron_id"))),
-                Results.ValueOrThrow(LibraryBranchId.Of(Rows.ReadText(row, "library_branch_id"))),
+                bookId,
+                patronId,
+                libraryBranchId,
                 Rows.ReadNullableInteger(row, "till"),
-                HoldStatus.Parse(Rows.ReadText(row, "status"))));
+                HoldStatusOf(row)));
         }
 
         return holds;
@@ -43,16 +44,45 @@ public sealed class SheetQueriesAdapter : DailysheetQueries
     {
         List<SheetCheckout> checkouts = new List<SheetCheckout>();
         foreach (IReadOnlyDictionary<string, object?> row in _db.Sql(
-            $"SELECT book_id, patron_id, library_branch_id, status FROM dailysheet_checkouts").Rows)
+            $"SELECT book_id, patron_id, library_branch_id, status FROM dailysheet_checkouts ORDER BY book_id, patron_id").Rows)
         {
+            (BookId bookId, PatronId patronId, LibraryBranchId libraryBranchId) = IdentityOf(row);
             checkouts.Add(new SheetCheckout(
-                Results.ValueOrThrow(BookId.Of(Rows.ReadText(row, "book_id"))),
-                Results.ValueOrThrow(PatronId.Of(Rows.ReadText(row, "patron_id"))),
-                Results.ValueOrThrow(LibraryBranchId.Of(Rows.ReadText(row, "library_branch_id"))),
-                CheckoutStatus.Parse(Rows.ReadText(row, "status"))));
+                bookId,
+                patronId,
+                libraryBranchId,
+                CheckoutStatusOf(row)));
         }
 
         return checkouts;
+    }
+
+    private static (BookId BookId, PatronId PatronId, LibraryBranchId LibraryBranchId) IdentityOf(
+        IReadOnlyDictionary<string, object?> row)
+    {
+        return (
+            Results.ValueOrThrow(BookId.Of(Rows.ReadText(row, "book_id"))),
+            Results.ValueOrThrow(PatronId.Of(Rows.ReadText(row, "patron_id"))),
+            Results.ValueOrThrow(LibraryBranchId.Of(Rows.ReadText(row, "library_branch_id"))));
+    }
+
+    private static HoldStatus HoldStatusOf(IReadOnlyDictionary<string, object?> row)
+    {
+        string status = Rows.ReadText(row, "status");
+        if (status == HoldStatus.Active.Value) return HoldStatus.Active;
+        if (status == HoldStatus.Canceled.Value) return HoldStatus.Canceled;
+        if (status == HoldStatus.Expired.Value) return HoldStatus.Expired;
+        if (status == HoldStatus.CheckedOut.Value) return HoldStatus.CheckedOut;
+        throw new RowShapeError("status", "a hold status", status, false);
+    }
+
+    private static CheckoutStatus CheckoutStatusOf(IReadOnlyDictionary<string, object?> row)
+    {
+        string status = Rows.ReadText(row, "status");
+        if (status == CheckoutStatus.CheckedOut.Value) return CheckoutStatus.CheckedOut;
+        if (status == CheckoutStatus.Returned.Value) return CheckoutStatus.Returned;
+        if (status == CheckoutStatus.Overdue.Value) return CheckoutStatus.Overdue;
+        throw new RowShapeError("status", "a checkout status", status, false);
     }
 }
 
@@ -68,18 +98,11 @@ internal sealed class SheetsAdapter : Sheet
     public void SaveHold(SheetHold hold)
     {
         _db.Sql(
-            $"INSERT OR REPLACE INTO dailysheet_holds (book_id, patron_id, library_branch_id, till, status) VALUES ({hold.BookId.Value}, {hold.PatronId.Value}, {hold.LibraryBranchId.Value}, {hold.Till}, {hold.Status.Value})");
+            $"INSERT INTO dailysheet_holds (book_id, patron_id, library_branch_id, till, status) VALUES ({hold.BookId.Value}, {hold.PatronId.Value}, {hold.LibraryBranchId.Value}, {hold.Till}, {hold.Status.Value}) ON CONFLICT (book_id, patron_id) DO UPDATE SET library_branch_id = excluded.library_branch_id, till = excluded.till, status = excluded.status");
     }
 
     public void ChangeHoldStatus(BookId bookId, PatronId patronId, HoldStatus status)
     {
-        if (status != HoldStatus.Canceled
-            && status != HoldStatus.Expired
-            && status != HoldStatus.CheckedOut)
-        {
-            throw new InvalidOperationException("a hold moves only to Canceled, Expired or CheckedOut");
-        }
-
         _db.Sql(
             $"UPDATE dailysheet_holds SET status = {status.Value} WHERE book_id = {bookId.Value} AND patron_id = {patronId.Value} AND status = {HoldStatus.Active.Value}");
     }
@@ -87,7 +110,7 @@ internal sealed class SheetsAdapter : Sheet
     public void SaveCheckout(SheetCheckout checkout)
     {
         _db.Sql(
-            $"INSERT OR REPLACE INTO dailysheet_checkouts (book_id, patron_id, library_branch_id, status) VALUES ({checkout.BookId.Value}, {checkout.PatronId.Value}, {checkout.LibraryBranchId.Value}, {checkout.Status.Value})");
+            $"INSERT INTO dailysheet_checkouts (book_id, patron_id, library_branch_id, status) VALUES ({checkout.BookId.Value}, {checkout.PatronId.Value}, {checkout.LibraryBranchId.Value}, {checkout.Status.Value}) ON CONFLICT (book_id, patron_id) DO UPDATE SET library_branch_id = excluded.library_branch_id, status = excluded.status");
     }
 
     public void ChangeCheckoutStatus(BookId bookId, PatronId patronId, CheckoutStatus status)
@@ -99,12 +122,7 @@ internal sealed class SheetsAdapter : Sheet
             return;
         }
 
-        if (status != CheckoutStatus.Returned)
-        {
-            throw new InvalidOperationException("a checkout moves only to Returned or Overdue");
-        }
-
         _db.Sql(
-            $"UPDATE dailysheet_checkouts SET status = {status.Value} WHERE book_id = {bookId.Value} AND patron_id = {patronId.Value} AND (status = {CheckoutStatus.CheckedOut.Value} OR status = {CheckoutStatus.Overdue.Value})");
+            $"UPDATE dailysheet_checkouts SET status = {status.Value} WHERE book_id = {bookId.Value} AND patron_id = {patronId.Value} AND status IN ({CheckoutStatus.CheckedOut.Value}, {CheckoutStatus.Overdue.Value})");
     }
 }

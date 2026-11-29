@@ -1,3 +1,4 @@
+using Library.Catalogue;
 using Library.Commons;
 using Library.Lending.Book;
 using Library.Lending.DailySheet;
@@ -12,7 +13,7 @@ public sealed record LendingDependencies(
     Clock Clock,
     IdGenerator Ids);
 
-public interface LendingFacade
+public interface LendingFacade : BookQueries, PatronQueries
 {
     PatronCreated CreatePatron(CreatePatronInput input);
 
@@ -75,11 +76,12 @@ public static class LendingModule
     public static LendingFacade CreateLending(LendingDependencies dependencies)
     {
         LendingDatabase lending = dependencies.Lending;
-        BookQueriesAdapter queries = new BookQueriesAdapter(lending.Book);
+        BookQueries bookQueries = new BookQueriesAdapter(lending.Book);
+        PatronQueries patronQueries = new PatronQueriesAdapter(lending.Patron);
         DailysheetQueries sheet = new SheetQueriesAdapter(lending.Dailysheet);
         Patron.ApplicationPorts patronPorts = new Patron.ApplicationPorts(
             new PatronsAdapter(lending.Patron),
-            queries.FindAvailableBook,
+            bookQueries.FindAvailableBook,
             dependencies.Bus.PublisherFor("lending", "patron"),
             dependencies.Clock,
             dependencies.Ids);
@@ -88,21 +90,27 @@ public static class LendingModule
         DailysheetHandlers.Register(lending.Dailysheet, dependencies.Bus);
         PatronHandlers.Register(patronPorts, dependencies.Bus);
 
-        return new LendingFacadeImplementation(lending, sheet, patronPorts);
+        return new LendingFacadeImplementation(lending, bookQueries, patronQueries, sheet, patronPorts);
     }
 
     private sealed class LendingFacadeImplementation : LendingFacade
     {
         private readonly LendingDatabase _lending;
+        private readonly BookQueries _books;
+        private readonly PatronQueries _patrons;
         private readonly DailysheetQueries _sheet;
         private readonly Patron.ApplicationPorts _patron;
 
         public LendingFacadeImplementation(
             LendingDatabase lending,
+            BookQueries books,
+            PatronQueries patrons,
             DailysheetQueries sheet,
             Patron.ApplicationPorts patron)
         {
             _lending = lending;
+            _books = books;
+            _patrons = patrons;
             _sheet = sheet;
             _patron = patron;
         }
@@ -125,6 +133,26 @@ public static class LendingModule
         public IReadOnlyList<SheetCheckout> SheetCheckouts()
         {
             return _sheet.SheetCheckouts();
+        }
+
+        public BookForHold? FindAvailableBook(BookId bookId)
+        {
+            return _books.FindAvailableBook(bookId);
+        }
+
+        public BookForHold? FindBookOnHold(BookId bookId, PatronId patronId)
+        {
+            return _books.FindBookOnHold(bookId, patronId);
+        }
+
+        public BookForHold? FindCheckedOutBook(BookId bookId, PatronId patronId)
+        {
+            return _books.FindCheckedOutBook(bookId, patronId);
+        }
+
+        public IReadOnlyList<Hold> PatronHolds(PatronId patronId)
+        {
+            return _patrons.PatronHolds(patronId);
         }
     }
 }

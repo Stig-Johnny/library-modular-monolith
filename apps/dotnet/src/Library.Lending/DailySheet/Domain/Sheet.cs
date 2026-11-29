@@ -23,15 +23,6 @@ public sealed record HoldStatus
 
     public static HoldStatus CheckedOut { get; } = new HoldStatus("CheckedOut");
 
-    public static HoldStatus Parse(string status)
-    {
-        if (status == Active.Value) return Active;
-        if (status == Canceled.Value) return Canceled;
-        if (status == Expired.Value) return Expired;
-        if (status == CheckedOut.Value) return CheckedOut;
-        throw new RowShapeError("status", "a hold status", status, false);
-    }
-
     public override string ToString() => Value;
 }
 
@@ -49,14 +40,6 @@ public sealed record CheckoutStatus
     public static CheckoutStatus Returned { get; } = new CheckoutStatus("Returned");
 
     public static CheckoutStatus Overdue { get; } = new CheckoutStatus("Overdue");
-
-    public static CheckoutStatus Parse(string status)
-    {
-        if (status == CheckedOut.Value) return CheckedOut;
-        if (status == Returned.Value) return Returned;
-        if (status == Overdue.Value) return Overdue;
-        throw new RowShapeError("status", "a checkout status", status, false);
-    }
 
     public override string ToString() => Value;
 }

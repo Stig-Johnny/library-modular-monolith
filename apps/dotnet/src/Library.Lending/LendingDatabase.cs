@@ -34,11 +34,6 @@ public sealed class LendingDatabase : IDisposable
     // this named wrapper instead of naming Open from another file.
     internal static LendingDatabase OpenLending(string path, Manifest manifest)
     {
-        return Open(path, manifest);
-    }
-
-    private static LendingDatabase Open(string path, Manifest manifest)
-    {
         SqliteDatabase database = SqliteDatabase.Open(path);
 
         database.Exec("CREATE TABLE IF NOT EXISTS patrons (patron_id TEXT PRIMARY KEY, patron_type TEXT NOT NULL, version INTEGER NOT NULL)");

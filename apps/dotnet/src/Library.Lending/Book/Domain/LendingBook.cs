@@ -6,7 +6,7 @@ namespace Library.Lending.Book;
 
 // book.ts: the book union. An unchanged transition returns the same instance, so the handler knows
 // there is nothing to save.
-public abstract record LendingBook(
+internal abstract record LendingBook(
     BookId BookId,
     BookType BookType,
     LibraryBranchId LibraryBranchId,
@@ -75,7 +75,7 @@ public abstract record LendingBook(
     }
 }
 
-public sealed record AvailableBook(
+internal sealed record AvailableBook(
     BookId BookId,
     BookType BookType,
     LibraryBranchId LibraryBranchId,
@@ -84,7 +84,7 @@ public sealed record AvailableBook(
     public override string State => "Available";
 }
 
-public sealed record BookOnHold(
+internal sealed record BookOnHold(
     BookId BookId,
     BookType BookType,
     LibraryBranchId LibraryBranchId,
@@ -95,7 +95,7 @@ public sealed record BookOnHold(
     public override string State => "OnHold";
 }
 
-public sealed record CheckedOutBook(
+internal sealed record CheckedOutBook(
     BookId BookId,
     BookType BookType,
     LibraryBranchId LibraryBranchId,

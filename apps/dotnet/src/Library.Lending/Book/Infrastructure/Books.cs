@@ -32,7 +32,7 @@ internal static class BookRows
             return new CheckedOutBook(bookId, bookType, libraryBranchId, version, byPatron);
         }
 
-        if (state != "Available") throw new InvalidOperationException("unknown book state: " + state);
+        if (state != "Available") throw new RowShapeError("state", "a book state", state, false);
         return new AvailableBook(bookId, bookType, libraryBranchId, version);
     }
 
@@ -50,7 +50,7 @@ internal static class BookRows
 }
 
 // books.ts: reads and writes only the book owner's table through the capability.
-public sealed class BooksAdapter : Books
+internal sealed class BooksAdapter : Books
 {
     private readonly OwnerSql _db;
 
@@ -94,7 +94,7 @@ public interface BookQueries
     BookForHold? FindCheckedOutBook(BookId bookId, PatronId patronId);
 }
 
-public sealed class BookQueriesAdapter : BookQueries
+internal sealed class BookQueriesAdapter : BookQueries
 {
     private readonly BooksAdapter _books;
 

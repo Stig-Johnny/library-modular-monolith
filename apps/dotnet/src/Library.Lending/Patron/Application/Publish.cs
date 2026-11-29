@@ -1,100 +1,96 @@
+using Library.Catalogue;
 using Library.Commons;
 
 namespace Library.Lending.Patron;
 
-// The patron component's events, built only from values its ports supply. A command event uses its own
-// id as the correlation id; a handler event carries the cause's correlation and causation ids.
+// publish.ts: one builder for every patron event. The command takes its correlation id first; a
+// handler event carries the cause's correlation and causation ids.
 internal static class PatronPublish
 {
-    public static DomainEvent PatronCreated(ApplicationPorts ports, LendingPatron patron)
+    public static void PatronCreated(
+        ApplicationPorts ports,
+        LendingPatron patron,
+        string correlationId)
     {
-        string eventId = ports.Ids.Next();
-        return Events.NewEvent(
+        PublishPatronEvent(
+            ports,
             "PatronCreated",
-            patron.PatronId.Value,
             new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["patronId"] = patron.PatronId.Value,
                 ["patronType"] = patron.PatronType.Value,
             },
-            eventId,
-            ports.Clock.Now(),
-            eventId,
+            patron.PatronId,
+            correlationId,
             null);
     }
 
-    public static DomainEvent BookPlacedOnHold(ApplicationPorts ports, PatronId patronId, Hold hold)
+    public static void BookPlacedOnHold(
+        ApplicationPorts ports,
+        BookPlacedOnHold placed,
+        string correlationId)
     {
-        string eventId = ports.Ids.Next();
-        return Events.NewEvent(
+        PublishPatronEvent(
+            ports,
             "BookPlacedOnHold",
-            hold.BookId.Value,
             new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["patronId"] = patronId.Value,
-                ["bookId"] = hold.BookId.Value,
-                ["libraryBranchId"] = hold.LibraryBranchId.Value,
-                ["till"] = hold.Till,
+                ["patronId"] = placed.PatronId.Value,
+                ["bookId"] = placed.BookId.Value,
+                ["libraryBranchId"] = placed.LibraryBranchId.Value,
+                ["till"] = placed.Till,
             },
-            eventId,
-            ports.Clock.Now(),
-            eventId,
+            placed.PatronId,
+            correlationId,
             null);
     }
 
-    public static DomainEvent MaximumNumberOfHoldsReached(
+    public static void MaximumNumberOfHoldsReached(
         ApplicationPorts ports,
-        PatronId patronId,
-        int numberOfHolds)
+        MaximumNumberOfHoldsReached maximum,
+        string correlationId)
     {
-        string eventId = ports.Ids.Next();
-        return Events.NewEvent(
+        PublishPatronEvent(
+            ports,
             "MaximumNumberOfHoldsReached",
-            patronId.Value,
             new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["patronId"] = patronId.Value,
-                ["numberOfHolds"] = (long)numberOfHolds,
+                ["patronId"] = maximum.PatronId.Value,
+                ["numberOfHolds"] = (long)maximum.NumberOfHolds,
             },
-            eventId,
-            ports.Clock.Now(),
-            eventId,
+            maximum.PatronId,
+            correlationId,
             null);
     }
 
-    public static DomainEvent BookHoldFailed(
+    public static void BookHoldFailed(
         ApplicationPorts ports,
-        PatronId patronId,
-        Library.Catalogue.BookId bookId,
-        string? libraryBranchId,
-        string reason)
+        BookHoldFailed failed,
+        string correlationId)
     {
-        string eventId = ports.Ids.Next();
-        return Events.NewEvent(
+        PublishPatronEvent(
+            ports,
             "BookHoldFailed",
-            patronId.Value,
             new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["patronId"] = patronId.Value,
-                ["bookId"] = bookId.Value,
-                ["libraryBranchId"] = libraryBranchId,
-                ["reason"] = reason,
+                ["patronId"] = failed.PatronId.Value,
+                ["bookId"] = failed.BookId.Value,
+                ["libraryBranchId"] = failed.LibraryBranchId?.Value,
+                ["reason"] = failed.Reason,
             },
-            eventId,
-            ports.Clock.Now(),
-            eventId,
+            failed.PatronId,
+            correlationId,
             null);
     }
 
-    public static DomainEvent BookHoldCanceled(
+    public static void BookHoldCanceled(
         ApplicationPorts ports,
         CancelledHold cancelled,
         DomainEvent cause)
     {
-        string eventId = ports.Ids.Next();
-        return Events.NewEvent(
+        PublishPatronEvent(
+            ports,
             "BookHoldCanceled",
-            cancelled.Patron.PatronId.Value,
             new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["patronId"] = cancelled.Patron.PatronId.Value,
@@ -102,9 +98,26 @@ internal static class PatronPublish
                 ["libraryBranchId"] = cancelled.Hold.LibraryBranchId.Value,
                 ["reason"] = "duplicate",
             },
-            eventId,
-            ports.Clock.Now(),
+            cancelled.Patron.PatronId,
             cause.CorrelationId,
             cause.EventId);
+    }
+
+    private static void PublishPatronEvent(
+        ApplicationPorts ports,
+        string eventType,
+        IReadOnlyDictionary<string, object?> payload,
+        PatronId patronId,
+        string correlationId,
+        string? causationId)
+    {
+        ports.Publish(Events.NewEvent(
+            eventType,
+            patronId.Value,
+            payload,
+            ports.Ids.Next(),
+            ports.Clock.Now(),
+            correlationId,
+            causationId));
     }
 }

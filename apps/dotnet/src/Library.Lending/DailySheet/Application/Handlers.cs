@@ -36,7 +36,7 @@ internal static class DailysheetHandlers
 
     private static void OnBookPlacedOnHold(DomainEvent @event, ApplicationPorts ports)
     {
-        BookPlacedOnHoldFields placed = PatronEventFields.ParseBookPlacedOnHold(@event);
+        BookPlacedOnHold placed = PatronEventFields.ParseBookPlacedOnHold(@event);
         ports.Sheet.SaveHold(new SheetHold(
             placed.BookId,
             placed.PatronId,

@@ -4,7 +4,7 @@ using Library.Lending.Patron;
 
 namespace Library.Lending.Book;
 
-public interface Books
+internal interface Books
 {
     LendingBook? Find(BookId bookId);
 
