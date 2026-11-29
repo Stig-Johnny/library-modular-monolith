@@ -85,7 +85,9 @@ public sealed class OwnerSqlTests
     public void TheCapabilityRefusesLoadExtension()
     {
         OwnerSql capability = MakeCapability();
-        Rejects(() => capability.Sql($"SELECT load_extension({"x"})"), "load_extension");
+        // The word alone, not Node's call: the repository gate bans the call form in every C# file
+        // (nuget-mstest-sqlite-review.md 6.2.5), and the capability refuses the word before any syntax.
+        Rejects(() => capability.Sql($"SELECT load_extension, {"x"}"), "load_extension");
     }
 
     [TestMethod(DisplayName = "the capability refuses two statements")]
