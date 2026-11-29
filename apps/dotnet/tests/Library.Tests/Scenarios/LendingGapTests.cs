@@ -21,7 +21,6 @@ namespace Library.Tests.Scenarios;
 public sealed class LendingGapTests
 {
     private const long Day = 86_400_000;
-    private const long MaxSafeInteger = 9007199254740991;
     private const string Ann = "patron-ann";
     private const string Bob = "patron-bob";
 
@@ -315,6 +314,34 @@ public sealed class LendingGapTests
         Assert.AreEqual("bookId", error.Field);
     }
 
+    [TestMethod(DisplayName = "Q3/C1: a BookPlacedOnHold is parsed bookId first, then patronId")]
+    public void Q3C1ABookPlacedOnHoldIsParsedBookIdFirstThenPatronId()
+    {
+        // Node: patron/application/events.ts:47-53, bookId is the first field read.
+        App app = CreateApp();
+        RegisteredHandler? handler = null;
+        foreach (RegisteredHandler candidate in app.Bus.HandlersFor("BookPlacedOnHold"))
+        {
+            if (handler is null && candidate.Module == "lending" && candidate.Component == "book") handler = candidate;
+        }
+
+        Assert.IsNotNull(handler);
+        Dictionary<string, object?> payload = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["libraryBranchId"] = "branch-1",
+            ["till"] = 5000L,
+        };
+        MalformedEvent error = Assert.ThrowsExactly<MalformedEvent>(() => handler.Handler(Events.NewEvent(
+            "BookPlacedOnHold",
+            "book-1",
+            payload,
+            "hold-no-ids",
+            1000,
+            "correlation-hold-no-ids",
+            null)));
+        Assert.AreEqual("bookId", error.Field);
+    }
+
     // G6
 
     [TestMethod(DisplayName = "S22/R3: a hold placed again after a cancel is active again with the new till and branch")]
@@ -545,13 +572,13 @@ public sealed class LendingGapTests
         AddBook(app.Opened, "book-2");
 
         // The clock starts at 1000, so the largest hold keeps 1000 + days * Day within 2^53 - 1.
-        long largest = (MaxSafeInteger - 1000) / Day;
+        long largest = (Events.MaxSafeInteger - 1000) / Day;
         Result<BookPlacedOnHold, PlaceOnHoldRejection> longest = app.Lending.PlaceOnHold(
             new PlaceOnHoldInput(patron.PatronId, BookIdOf("book-1"), largest));
         Assert.IsTrue(longest.IsOk, "expected the longest hold to be placed");
         Assert.AreEqual(1000 + largest * Day, longest.Value.Till);
 
-        foreach (double holdDays in new double[] { largest + 1, 1e15, MaxSafeInteger })
+        foreach (double holdDays in new double[] { largest + 1, 1e15, Events.MaxSafeInteger })
         {
             Result<BookPlacedOnHold, PlaceOnHoldRejection> result = app.Lending.PlaceOnHold(
                 new PlaceOnHoldInput(patron.PatronId, BookIdOf("book-2"), holdDays));
@@ -635,7 +662,7 @@ public sealed class LendingGapTests
         }
 
         // Review S-1: a handler that throws leaves its row unsent; "nothing changed" must not pass then.
-        Assert.AreEqual(0, app.Opened.Ports.Outbox.Due(MaxSafeInteger).Count);
+        Assert.AreEqual(0, app.Opened.Ports.Outbox.Due(Events.MaxSafeInteger).Count);
     }
 
     // Publishes as the patron component, as LendingDailySheetTests does for events no command makes yet.
