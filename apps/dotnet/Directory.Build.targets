@@ -1,0 +1,3 @@
+<!-- Empty on purpose: MSBuild's search for the nearest Directory.Build.targets stops here
+     (dotnet-sdk-review.md 3.6 and C8). Protected build file (ADR 0005). -->
+<Project />

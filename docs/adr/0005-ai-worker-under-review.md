@@ -21,8 +21,10 @@ date: 2026-11-26
 - **Data boundary:** the worker sees only this repo (public MIT port plus our design). Never customer
   data, secrets or private infrastructure. The model is chosen by data class: personal data would go
   only to a provider with an EU data processing agreement and no training, or a self-hosted model.
-- **Protected paths:** a patch touching `docs/architecture/**`, `tools/verify/**` or a ported test's
-  expected values needs the owner's approval.
+- **Protected paths:** a patch touching `docs/architecture/**`, `tools/verify/**`, a .NET build file in
+  `apps/dotnet` (every file `tools/verify/dotnet-build-files.ts` pins: `global.json`, `NuGet.Config`,
+  `Directory.Build.*`, `.editorconfig`, `.gitignore`, each `.csproj` with its `packages.lock.json`, and the
+  test entry point `Program.cs`) or a ported test's expected values needs the owner's approval.
 
 ## Consequences
 

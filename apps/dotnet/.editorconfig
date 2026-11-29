@@ -1,0 +1,3 @@
+# Protected build file (ADR 0005). root = true ends Roslyn's .editorconfig search here, so no file above
+# the build copy is read (round 3 of the sandbox review, R15). No analyzer settings: the defaults hold.
+root = true

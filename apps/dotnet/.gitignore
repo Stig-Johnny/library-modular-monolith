@@ -1,0 +1,5 @@
+# Protected build file (D31): the only dotfiles in apps/dotnet are this one and .editorconfig.
+bin/
+obj/
+artifacts/
+TestResults/

@@ -1,0 +1,20 @@
+<!-- Protected build file (ADR 0005). nuget-mstest-sqlite-review.md 6.1.1 and 6.1.4: exactly
+     MSTest.TestFramework and MSTest.TestAdapter 4.5.3, built as a Microsoft.Testing.Platform executable with
+     the hand-written Main in Program.cs (6.1.8), so telemetry is off in code as well as by environment. It
+     runs only with `dotnet exec`, never `dotnet test`. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+    <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
+    <RootNamespace>Library.Tests</RootNamespace>
+    <AssemblyName>Library.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />
+    <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Library/Library.csproj" />
+  </ItemGroup>
+</Project>

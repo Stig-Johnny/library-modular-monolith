@@ -1,0 +1,14 @@
+<!-- Protected build file (ADR 0005). The production project; P9 may split it per module, each project
+     a pinned build file with its own packages.lock.json. nuget-mstest-sqlite-review.md 6.2.1:
+     Microsoft.Data.Sqlite 10.0.15 and a direct pin of SQLitePCLRaw.bundle_e_sqlite3 2.1.14, which lifts
+     SQLitePCLRaw off 2.1.13 and its SQLite 3.53.3. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Library</RootNamespace>
+    <AssemblyName>Library</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
+  </ItemGroup>
+</Project>
