@@ -109,9 +109,15 @@ No package is unlisted; none has registry vulnerability data.
 > `packages.lock.json` records as `contentHash`. That is wrong for signed packages, which all 15 are: NuGet's
 > `contentHash` is the SHA-512 (base64) of the package without its `.signature.p7s` entry. The first locked
 > restore refused hand-made lock files built from this table (NU1403). The committed lock files are the ones
-> NuGet wrote in the worker VM from the 15 feed files checked against this table; the lead computed the 15
-> content hashes again from the same files with an independent script, and they match. They are pinned in
-> `REVIEWED_CONTENT` in `tools/verify/dotnet-build-files.ts`, which the conditions below now refer to.
+> NuGet wrote in the worker VM from the 15 feed files checked against this table. The lead computed the 15
+> content hashes again from the same files with a script of their own, which reads bytes only: SHA-512 over
+> the archive up to the signature's local header, then every other central-directory record unchanged, then
+> an end-of-central-directory record with one entry fewer, the smaller directory size and the signature's
+> offset as the directory's start, then the archive comment. All 15 match NuGet's values. They are pinned in
+> `REVIEWED_CONTENT` in `tools/verify/dotnet-build-files.ts`, which the conditions below now refer to. That
+> gate checks that every package in a lock file is one of the 15 at its reviewed content hash; that each lock
+> file lists exactly its set (6 for `Library`; 15 for `Library.Tests`, the 9 of §2.1 plus the 6 it gets
+> through its project reference) is fixed by the SHA-256 pin of the whole lock file in the same gate.
 
 ### 2.1 Set A: MSTest 4.5.3 (net10.0)
 
@@ -338,8 +344,9 @@ has no published repository advisory affecting 4.5.3 (none returned by the advis
    `MSTest.Sdk`, not `Microsoft.NET.Test.Sdk`, no other MTP extension.
 2. **Lock file and feed:** `RestorePackagesWithLockFile=true` in the locked root
    `Directory.Build.props`; `packages.lock.json` committed and protected; restore with `--locked-mode`;
-   the lock file lists exactly the 9 packages of §2.1, each with its reviewed content hash (amendment in §2;
-   `tools/verify/dotnet-build-files.ts` checks this); the local feed holds exactly those 9 files.
+   the lock file lists exactly the 9 packages of §2.1 (plus Set B's 6 when the test project references the
+   production project), each with its reviewed content hash (amendment in §2: the gate checks each package
+   and hash, and its pin of the whole lock file fixes the set); the local feed holds exactly those files.
 3. **NuGet.Config** as in §5 (`<clear/>`, one local source, source mapping, `signatureValidationMode=require`,
    trusted signers). Keep `-p:NuGetAudit=false` (audit is done by this review; the feed has no
    vulnerability data).
@@ -365,7 +372,8 @@ has no published repository advisory affecting 4.5.3 (none returned by the advis
 1. **Direct references:** `Microsoft.Data.Sqlite` 10.0.15 **and** `SQLitePCLRaw.bundle_e_sqlite3`
    **2.1.14** (the second one exists only to lift SQLitePCLRaw off 2.1.13). (Equivalent and one package
    smaller: `Microsoft.Data.Sqlite.Core` 10.0.15 + `SQLitePCLRaw.bundle_e_sqlite3` 2.1.14.)
-2. **Lock file:** exactly the 6 packages of §2.2, each with its reviewed content hash (amendment in §2); any
+2. **Lock file:** exactly the 6 packages of §2.2, each with its reviewed content hash (amendment in §2: the
+   gate checks each package and hash, and its pin of the whole lock file fixes the set); any
    `SQLitePCLRaw.*` at 2.1.13 in the lock file fails the gate.
 3. **Same NuGet.Config, feed and signature policy** as A; the trusted repository signer must list
    owners `ericsink;SQLitePCLRaw` (they have no author signature).
