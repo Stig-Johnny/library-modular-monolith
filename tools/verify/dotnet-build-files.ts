@@ -42,23 +42,23 @@ const REVIEWED_PACKAGES = new Set([
  * 15 hash-checked feed files with a script of their own and they equal what NuGet wrote in the worker VM
  * (#50, review F2). Every package a lock file lists must be one of these, with this hash (6.1.2, 6.2.2).
  */
-const REVIEWED_CONTENT: Readonly<Record<string, string>> = {
-  'Microsoft.ApplicationInsights@2.23.0': 'nWArUZTdU7iqZLycLKWe0TDms48KKGE6pONH2terYNa8REXiqixrMOkf1sk5DHGMaUTqONU2YkS4SAXBhLStgw==',
-  'Microsoft.Data.Sqlite@10.0.15': 'PtnNCUloQOLAXhB09id+0CL2c9yd+9/wi0QHCHPa+zrTKEJTdu07jlUgblFjorYhKnwcHN1VS0z75jN8vFruuQ==',
-  'Microsoft.Data.Sqlite.Core@10.0.15': 'mjDz/zleAF78J1KRN9FludN2bzbsMWoXYSLVcawADle7RBhZYpFZYivGRvbvlH/RtXT/gjO0yhG99tzdFiET+A==',
-  'Microsoft.Testing.Extensions.Telemetry@2.5.3': '5BGGnfS4MRiftGjOhq7WAJqwf6NIpR8WbHidSFzxoJLMzLwERLDPsWO56VNeuKdhmwPrSSNrlNIXiRj40AeXTQ==',
-  'Microsoft.Testing.Extensions.TrxReport.Abstractions@2.5.3': 'Z/7g5CX3v4lk60s+QT52PS8SRiu9zNJ7KkICSAOea6UqIzDeGg6blXZO35LF1HKLwa8nITNKKRwHjEFBDBUD4g==',
-  'Microsoft.Testing.Platform@2.5.3': 'JG78yapjF3r3GUj5UWv3m6r4L5hhdusumlhSoO+bkUakMW4kAInn4q3ulnNy1tqNLiwfumFoukdd+NVGbC3A7g==',
-  'Microsoft.Testing.Platform.MSBuild@2.5.3': 'HmA8NReM+qPtk+CaYVT1WF24r0r0Xs1AXYItMZnjHysmv/5wtWvDamrIE8DCr/gCr4ZjptsmuV0ELoWHwY4l9w==',
-  'Microsoft.TestPlatform.ObjectModel@18.10.2': 'UkVMcQm9l0HT+bZ41v8gtqD6U5QedrDLT4JdNLMTIOo3tR8a6YR9lJ6U6nGz1CYIhS4FHrz/dRL2Vpy7tXjmIA==',
-  'MSTest.Analyzers@4.5.3': '2d9suQBg9VeZ9pAStOXLz6l7Co9olPnrb6PpMBadiOZ6ggQpDkKxYXV1Z86Z/7xRij/3/QnzmBEUJ5YgtR6WeQ==',
-  'MSTest.TestAdapter@4.5.3': 'FQuJKWlMwcrrVObQ0GcD1A0w9QRRiSlYZ1xLo9Rlt4IO2150A9aoQp1XepTsOgpMYB+UUeMgQsl+GCafzbZbEw==',
-  'MSTest.TestFramework@4.5.3': 'i3Ghn0z+fjW65MJ+7De1j38SxdqiN17IEFZFsLOsxoMsf/TLgMoU1v9WiXJHc0Erwd3Vf/dON6a2ArAEs4P1xQ==',
-  'SQLitePCLRaw.bundle_e_sqlite3@2.1.14': 'Y6K7m+7ODFmGwAC/ApJY3c68Rq4WPgoIj4GOceagaTow5tLzaJwD9invSWzU8bSMTcKOR101a1ZaU0LQ5SoX/Q==',
-  'SQLitePCLRaw.core@2.1.14': 'LqyPmc38sTnZGivatrJ918DhnohR4SUg+I+9ps+nYrh3VC1sRakjpbJfiRLHRstRT7O9l+BOP/zser8vw+qPPw==',
-  'SQLitePCLRaw.lib.e_sqlite3@2.1.14': 'h32f78UhMGzr3l2kO8t1+qp7ItqfbmyAFTLjBHqL13/kNeKOR6K6FhOQe/gOzlHnUSFAYNUt3JoVPAEjFRIB9g==',
-  'SQLitePCLRaw.provider.e_sqlite3@2.1.14': '53lrHTKoz5jCmwUjiiYD/mZUr34XCAk+Cd2T5fBrCGs7zI956cBSouWoX5owO67QA45YlzsWKSUJE/Ajc5h1bQ==',
-}
+const REVIEWED_CONTENT: ReadonlyMap<string, string> = new Map(([
+  ['Microsoft.ApplicationInsights', '2.23.0', 'nWArUZTdU7iqZLycLKWe0TDms48KKGE6pONH2terYNa8REXiqixrMOkf1sk5DHGMaUTqONU2YkS4SAXBhLStgw=='],
+  ['Microsoft.Data.Sqlite', '10.0.15', 'PtnNCUloQOLAXhB09id+0CL2c9yd+9/wi0QHCHPa+zrTKEJTdu07jlUgblFjorYhKnwcHN1VS0z75jN8vFruuQ=='],
+  ['Microsoft.Data.Sqlite.Core', '10.0.15', 'mjDz/zleAF78J1KRN9FludN2bzbsMWoXYSLVcawADle7RBhZYpFZYivGRvbvlH/RtXT/gjO0yhG99tzdFiET+A=='],
+  ['Microsoft.Testing.Extensions.Telemetry', '2.5.3', '5BGGnfS4MRiftGjOhq7WAJqwf6NIpR8WbHidSFzxoJLMzLwERLDPsWO56VNeuKdhmwPrSSNrlNIXiRj40AeXTQ=='],
+  ['Microsoft.Testing.Extensions.TrxReport.Abstractions', '2.5.3', 'Z/7g5CX3v4lk60s+QT52PS8SRiu9zNJ7KkICSAOea6UqIzDeGg6blXZO35LF1HKLwa8nITNKKRwHjEFBDBUD4g=='],
+  ['Microsoft.Testing.Platform', '2.5.3', 'JG78yapjF3r3GUj5UWv3m6r4L5hhdusumlhSoO+bkUakMW4kAInn4q3ulnNy1tqNLiwfumFoukdd+NVGbC3A7g=='],
+  ['Microsoft.Testing.Platform.MSBuild', '2.5.3', 'HmA8NReM+qPtk+CaYVT1WF24r0r0Xs1AXYItMZnjHysmv/5wtWvDamrIE8DCr/gCr4ZjptsmuV0ELoWHwY4l9w=='],
+  ['Microsoft.TestPlatform.ObjectModel', '18.10.2', 'UkVMcQm9l0HT+bZ41v8gtqD6U5QedrDLT4JdNLMTIOo3tR8a6YR9lJ6U6nGz1CYIhS4FHrz/dRL2Vpy7tXjmIA=='],
+  ['MSTest.Analyzers', '4.5.3', '2d9suQBg9VeZ9pAStOXLz6l7Co9olPnrb6PpMBadiOZ6ggQpDkKxYXV1Z86Z/7xRij/3/QnzmBEUJ5YgtR6WeQ=='],
+  ['MSTest.TestAdapter', '4.5.3', 'FQuJKWlMwcrrVObQ0GcD1A0w9QRRiSlYZ1xLo9Rlt4IO2150A9aoQp1XepTsOgpMYB+UUeMgQsl+GCafzbZbEw=='],
+  ['MSTest.TestFramework', '4.5.3', 'i3Ghn0z+fjW65MJ+7De1j38SxdqiN17IEFZFsLOsxoMsf/TLgMoU1v9WiXJHc0Erwd3Vf/dON6a2ArAEs4P1xQ=='],
+  ['SQLitePCLRaw.bundle_e_sqlite3', '2.1.14', 'Y6K7m+7ODFmGwAC/ApJY3c68Rq4WPgoIj4GOceagaTow5tLzaJwD9invSWzU8bSMTcKOR101a1ZaU0LQ5SoX/Q=='],
+  ['SQLitePCLRaw.core', '2.1.14', 'LqyPmc38sTnZGivatrJ918DhnohR4SUg+I+9ps+nYrh3VC1sRakjpbJfiRLHRstRT7O9l+BOP/zser8vw+qPPw=='],
+  ['SQLitePCLRaw.lib.e_sqlite3', '2.1.14', 'h32f78UhMGzr3l2kO8t1+qp7ItqfbmyAFTLjBHqL13/kNeKOR6K6FhOQe/gOzlHnUSFAYNUt3JoVPAEjFRIB9g=='],
+  ['SQLitePCLRaw.provider.e_sqlite3', '2.1.14', '53lrHTKoz5jCmwUjiiYD/mZUr34XCAk+Cd2T5fBrCGs7zI956cBSouWoX5owO67QA45YlzsWKSUJE/Ajc5h1bQ=='],
+] as const).map(([id, version, hash]): [string, string] => [`${id}@${version}`, hash]))
 
 /** The properties a project file may set (C8's allow-list; the rest are in the pinned Directory.Build.props). */
 const PROJECT_PROPERTIES = new Set([
@@ -401,8 +401,8 @@ export function checkLockFile(text: string): string[] {
   for (const [id, entry] of Object.entries(parsed.dependencies?.['net10.0'] ?? {})) {
     if (entry.type === 'Project') continue
     const key = `${id}@${String(entry.resolved)}`
-    if (!Object.hasOwn(REVIEWED_CONTENT, key)) problems.push(`${key} is not a reviewed package at its reviewed version`)
-    else if (entry.contentHash !== REVIEWED_CONTENT[key]) problems.push(`${key} has a contentHash other than the reviewed package's`)
+    if (!REVIEWED_CONTENT.has(key)) problems.push(`${key} is not a reviewed package at its reviewed version`)
+    else if (entry.contentHash !== REVIEWED_CONTENT.get(key)) problems.push(`${key} has a contentHash other than the reviewed package's`)
   }
   return problems
 }
