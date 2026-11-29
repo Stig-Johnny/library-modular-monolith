@@ -308,7 +308,7 @@ test('deferred work, reflection and the reflection serializer are refused in eve
     'var back = JsonSerializer.Deserialize<Row>(json);',
   ].join('\n')
   assert.deepEqual(placed('tests/Library.Tests/Commons/X.cs', text), [
-    '1: async', '2: await', '3: yield', '4: Task', '5: Lazy', '6: GetField', '7: UnsafeAccessor', '9: ContinueWith', '10: JsonSerializer',
+    '1: async', '2: await', '3: yield', '4: Task', '5: Lazy', '6: GetField', '7: UnsafeAccessor', '9: ContinueWith', '10: JsonSerializer', '10: Deserialize',
   ])
   // The transaction's own check may name the task types it refuses, and only those.
   assert.deepEqual(placed('src/Library.Commons/StatementStores.cs', 'Task or ValueTask => true,\nawait x;'), ['2: await'])

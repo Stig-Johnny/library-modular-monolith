@@ -415,6 +415,8 @@ export function codeView(text: string, formats: number[] = []): string {
         const codeStart = index + run
         blank(textFrom, codeStart, textFrom === at ? keep : '')
         let close = hole(codeStart)
+        // The text after the hole starts at its closing `}`, or at the `:` of its format clause.
+        textFrom = close
         if (text[close] === ':') {
           // The format clause is text up to the next `}`, as in Roslyn's ScanFormatSpecifier.
           formats.push(close)
@@ -423,7 +425,6 @@ export function codeView(text: string, formats: number[] = []): string {
         }
         let closing = 0
         while (text[close + closing] === '}' && closing < (raw ? dollars : 1)) closing += 1
-        textFrom = close
         index = close + closing
         continue
       }
