@@ -160,7 +160,8 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | J06-R-B | #24 | 81 (six rounds) | 1.481 | six rounds | Fresh-review findings in lending and main.ts, as briefed; removed the one G6 exception its fix made stale (protected file, accepted) | G8 (stricter) |
 | J06-R-C | #24 | 45 (three rounds) | 0.790 | three rounds; stopped with a type error in a file it had emptied (the lead deleted it) | Second-review findings as briefed; its report (not the tests) said which change would make each new test fail | - |
 | J06-R-D | #24 | 20 (two rounds) | 0.160 | two rounds | Third-review nits N-1 and N-5 as briefed | - |
-| P9-1a build | #64 | 25 (two rounds) | 0.356 | two rounds; the first .NET job; round 1 used all 15 steps | Lead read: none left. A missing event field threw the wrong exception in round 1; the ported Node test caught it and the worker fixed it before hand-over | The .NET check (its ported tests) |
+| P9-1a build | #64 | 25 (two rounds) | 0.356 | two rounds; the first .NET job; round 1 used all 15 steps | Lead read: none. Fresh review: an id type that `default` builds unvalidated, and no stated payload value types (both from the lead's brief), and three small ones | The .NET check: a missing event field threw the wrong exception in round 1; a ported Node test caught it and the worker fixed it before hand-over |
+| P9-1a fix | #64 | 10 | 0.030 | one round | The review's two P2s and three P3s, as briefed | - |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 
@@ -183,7 +184,7 @@ fix commits.
 | J06-Q3 | 520 | 0 | 0 | 0 | - |
 | J06-Q4, Q4b, Q4c | about 300 | 2 (a speculative generic validator; a dangling import) | about 0.7 | 0 | Big lists split by file; "the smallest change, no generic function" in the brief; G6 exceptions for shared shape without shared knowledge |
 | J06-D | 482 | 3 (D1-D3; D1 caused by the brief) | 0.6 (0.4 from the worker alone) | 0 (lead wrote the tests first: 249 lines) | Remaining kinds are judgement (a silent skip boxed in by the brief, knowledge repeated below G6's threshold, unnamed numbers), not the copy, cast, face and test patterns of C1 and C2 |
-| P9-1a | 388 | 0 | 0 | 0 | A port with the Node tests ported first: the one slip (a missing field) failed a ported test in the worker's own run, before the lead read |
+| P9-1a | 388 | 2 (both caused by the lead's brief) | 0.5 (0 from the worker alone) | 1 (the test count) | A struct shape and unstated payload types in the brief (now rules in the brief template: ids are sealed record classes; payload values are string, long or null). The worker's own slip, a missing field, failed a ported test in its own run |
 
 So far the worker fixes everything a precise list names, and repeats the same patterns when the
 list is absent. J06-D is the first job built under the new gates and brief.
