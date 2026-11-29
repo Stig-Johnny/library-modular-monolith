@@ -27,7 +27,9 @@ public sealed record OutboxEntry(DomainEvent Event, PublisherIdentity Publisher)
 
 public static class Events
 {
-    private const long MaxSafeInteger = 9007199254740991;
+    // JavaScript's Number.MAX_SAFE_INTEGER: the one bound for a number the three apps all carry exactly
+    // (P9-4 review R7: one home, used by the payload rule, the row readers and lending's hold end).
+    public const long MaxSafeInteger = 9007199254740991;
 
     public static DomainEvent NewEvent(
         string type,
