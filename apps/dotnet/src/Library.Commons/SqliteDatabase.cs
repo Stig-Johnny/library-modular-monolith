@@ -60,7 +60,10 @@ public sealed class SqliteDatabase : IDisposable
     {
         _current?.Dispose();
         _current = null;
-        _connection.Dispose();
+        // Through IDisposable: SqliteConnection.Dispose binds to Component in
+        // System.ComponentModel.Primitives, an assembly the worker VM does not allow.
+        IDisposable connection = _connection;
+        connection.Dispose();
     }
 
     private sealed class Transactions : TransactionControls
@@ -171,21 +174,22 @@ internal sealed class SqliteStatement : Statement
 
     private SqliteCommand Command(object?[] values)
     {
+        for (int index = 0; index < values.Length; index += 1)
+        {
+            if (values[index] is not (null or string or long))
+            {
+                throw new ArgumentException($"value {index + 1} must be a string, a long or null", nameof(values));
+            }
+        }
+
         SqliteCommand command = _connection.CreateCommand();
         command.CommandText = _sql;
         for (int index = 0; index < values.Length; index += 1)
         {
-            object? value = values[index];
-            if (value is not (null or string or long))
-            {
-                command.Dispose();
-                throw new ArgumentException($"value {index + 1} must be a string, a long or null", nameof(values));
-            }
-
             // The driver refuses a parameter whose Value is null; DBNull binds SQL NULL.
             command.Parameters.AddWithValue(
                 "?" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                value ?? DBNull.Value);
+                values[index] ?? DBNull.Value);
         }
 
         return command;
