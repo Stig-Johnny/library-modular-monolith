@@ -301,6 +301,48 @@ export function checkCSharp(text: string): Array<{ line: number; message: string
     .map((finding) => ({ line: lineAt(text, finding.offset), message: finding.message }))
 }
 
+// ---------------------------------------------------------------- C# placement (P9-2 design review)
+
+const DEFERRED_WORK = new Set(['async', 'await', 'yield', 'Task', 'ValueTask', 'Lazy'])
+// The transaction's own check names the two task types it refuses.
+const DEFERRED_WORK_CHECK = 'src/Library.Commons/StatementStores.cs'
+const REFLECTION = new Set(['UnsafeAccessor', 'UnsafeAccessorAttribute', 'Activator', 'BindingFlags', 'InvokeMember',
+  'GetField', 'GetFields', 'GetMethod', 'GetMethods', 'GetProperty', 'GetProperties', 'GetMember', 'GetMembers',
+  'GetConstructor', 'GetConstructors'])
+const SQL_TEXT = new Set(['SqlText', 'AppendLiteral', 'AppendFormatted'])
+
+/**
+ * Where a C# word may stand, by file (relative to apps/dotnet). Until the C# extractor (P9-6) holds G2 and
+ * G4 for the .NET port, these words keep the SQL capability the only way from a module's code to its
+ * tables: the driver, SqlText built by hand, and Exec and Prepare outside a module's database factory.
+ */
+export function checkCSharpPlacement(file: string, text: string): Array<{ line: number; message: string }> {
+  const production = file.startsWith('src/')
+  const commons = file.startsWith('src/Library.Commons/')
+  const factory = production && !commons && file.endsWith('Database.cs')
+  const findings: Array<{ offset: number; message: string }> = []
+  const tokens = csTokens(blankLiterals(text))
+  tokens.forEach((token, index) => {
+    if (!token.word) return
+    const value = token.value
+    const member = tokens[index - 1]?.value === '.'
+    if (DEFERRED_WORK.has(value) && !(file === DEFERRED_WORK_CHECK && (value === 'Task' || value === 'ValueTask'))) {
+      findings.push({ offset: token.offset, message: `${value}: the app is synchronous, as the Node port is, and work deferred past a transaction would run after its COMMIT (P9-2 design review D6)` })
+    } else if (REFLECTION.has(value)) {
+      findings.push({ offset: token.offset, message: `${value}: reflection is refused; it reaches past a module's face and the capability (P9-2 design review D5)` })
+    } else if (production && !commons && SQL_TEXT.has(value)) {
+      findings.push({ offset: token.offset, message: `${value}: SqlText belongs to Library.Commons; write SQL as capability.Sql($"...") (P9-2 design review D3)` })
+    } else if (production && !commons && (value.startsWith('SQLitePCL') || (value.startsWith('Sqlite') && value !== 'SqliteDatabase'))) {
+      findings.push({ offset: token.offset, message: `${value}: the SQLite driver belongs to Library.Commons; a module reaches its database through SqliteDatabase in its factory (P9-2 design review D5)` })
+    } else if (production && !commons && !factory && (value === 'SqliteDatabase' || (member && (value === 'Exec' || value === 'Prepare')))) {
+      findings.push({ offset: token.offset, message: `${value}: only a module's database factory (a file named *Database.cs) opens its database, runs its schema and prepares statements, as G4 limits db.exec and db.prepare to database.ts (P9-2 design review D5)` })
+    }
+  })
+  return findings
+    .sort((left, right) => left.offset - right.offset)
+    .map((finding) => ({ line: lineAt(text, finding.offset), message: finding.message }))
+}
+
 // ---------------------------------------------------------------- project files (C8)
 
 const TAG = /<(\/?)([A-Za-z_][\w.-]*)((?:\s+[A-Za-z_][\w.:-]*\s*=\s*"[^"<>]*")*)\s*(\/?)>/y
@@ -517,7 +559,12 @@ export function checkDotnetTree(root: string, pins: Readonly<Record<string, stri
       violations.push({ file, line: 1, message: 'only the pinned build files, C# sources (.cs) and Markdown (.md) may be in apps/dotnet; a new project or build file is the lead\'s, with its pin' })
     }
     if (file.endsWith('.cs')) {
-      for (const finding of checkCSharp(readFileSync(full, 'utf8'))) violations.push({ file, ...finding })
+      const source = readFileSync(full, 'utf8')
+      for (const finding of checkCSharp(source)) violations.push({ file, ...finding })
+      // A pinned file (the MTP entry point) is the lead's, reviewed with its pin.
+      if (!isPinned(pins, file)) {
+        for (const finding of checkCSharpPlacement(file, source)) violations.push({ file, ...finding })
+      }
     }
   }
   return violations.sort((left, right) => (left.file === right.file ? left.line - right.line : left.file < right.file ? -1 : 1))
