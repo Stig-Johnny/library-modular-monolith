@@ -404,7 +404,8 @@ SHAs on the approved list, with Node 24.22.3 as in the worker VM. It installs th
 with `npm ci --ignore-scripts`, checks `tsc.js` and `_tsc.js` against the hashes the TypeScript review
 pinned, and runs the three stages the VM's `repo-tool check all` runs: the tests, `tools/verify/all.ts`
 (G1-G4, G6 and G8), the .NET build-file gate and `tsc --noEmit --strict`, each under `--disallow-code-generation-from-strings`. A merge
-requires the check once the repository's settings (OpenTofu) name it.
+requires both jobs, `check` and `dotnet`, on a branch up to date with `main` (the repository's OpenTofu settings:
+`check` since 2026-11-28, `dotnet` since 2026-11-29).
 
 A second job, `dotnet` (#45), builds and tests `apps/dotnet` under the conditions of the .NET and NuGet
 reviews: it runs the build-file gate before any `dotnet` command, downloads the SDK 10.0.404 tarball and the
