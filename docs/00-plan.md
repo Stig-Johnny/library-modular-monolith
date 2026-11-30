@@ -68,14 +68,31 @@ then V-1 to V-5, then V-6 and V-7; V-8 waits for its sizing; V-9 goes with the d
 | Step | Who | What | Done when |
 |---|---|---|---|
 | V-1 | lead | Tag every rule in `code-standards.md` and in the gates as `design` (good design for any team) or `worker` (a guard rail for the DeepSeek worker, D19), each `worker` rule with the finding that motivated it | A switch turns the `worker` set off without touching the `design` set; both sets' counts in the README |
-| V-2 | lead | A verification budget: gate lines against app lines, and the gates' runtime, one line per phase in this plan; every new rule names what it catches and its finding. A `worker` rule that has not fired in N jobs is a candidate to drop; `design` and security rules are not dropped for being silent | The budget line is in this plan for P2, P9 and J07 |
+| V-2 | lead | A verification budget: gate lines against app lines, and the gates' runtime, one line per phase in this plan; every new rule names what it catches and its finding. A `worker` rule that has not fired in N jobs is a candidate to drop; `design` and security rules are not dropped for being silent | The budget line is in this plan for P2, P9 and J07. **Done** (below) |
 | V-3 | lead | Every generated file (rendered actuals, the A-2 map) names its commit and the generator's version; rendered actuals already carry the commit (`tools/verify/extract.ts`) | A test fails a generated file without both |
-| V-4 | lead | A worker summary per phase from the ledger: accepted changes, rework rounds, lead lines against worker lines, cost per accepted change, against a baseline | The summary for J07 is in the README's evidence section |
+| V-4 | lead | A worker summary per phase from the ledger: accepted changes, rework rounds, lead lines against worker lines, cost per accepted change, against a baseline | The summary for J07 is in the README's evidence section. **Done** ([worker page](worker.md#summary-per-phase)) |
 | V-5 | lead | Gitleaks (CI's pinned 8.18.4) on every push in CI, and one README line on main's protection (required `check` and `dotnet`, a review, no force-push) | A CI job fails on a planted fake secret (negative control) |
 | V-6 | lead, then worker | G1-G4's TypeScript side on the TypeScript compiler API (`typescript` 6.0.3, already approved and run as `tsc`) instead of the hand-written import parser; the text scanners stay as defence in depth (D37) | The same actual model and gate results on the real tree and every fixture; `imports.ts` mostly gone |
 | V-7 | lead | Split `tools/verify` into an engine (contract grammar, extractors, comparer, gates) and a per-repo config (layout, modules, allowed built-ins), inside this repository; no published package until a second repository needs it | The gates read every app-specific name from the config |
 | V-8 | lead | Size the C# extractor on Roslyn (the reviewed SDK ships `Microsoft.CodeAnalysis.CSharp.dll`), which needs a C# tool built before the gates under the build-file rules (D30); planned only after the sizing | A sizing note with the cost and the build-order change |
 | V-9 | lead | The observed-runtime view: the deployed demo's recorded flows compared with the diagrams, and the README names the version observed (with D-3/D-4) | The demo's flows compared, version named |
+
+### Verification budget (V-2)
+
+Updated by hand, 2026-11-30, by the lead, from the commits named (line counts of `tools/verify/*.ts`
+against `src` and tests; runtime from the VM's `repo-tool check all` at 72625bb). The budget asks
+whether the gates stay smaller than what they check, and cheap to run.
+
+| Phase end | Commit | Gate code | Gate tests | App code | App tests | Gate code / app code |
+|---|---|---|---|---|---|---|
+| P2 (J06, Node only) | 8c7f02f | 3,615 | 2,202 | 3,742 | 4,292 | 0.97 |
+| P9 (C# port, gates for both) | 8bebc4b | 5,524 | 3,554 | 8,403 | 10,377 | 0.66 |
+| J07 (to J07-4) | 58c3ac3 | 6,268 | 4,192 | 9,119 | 10,890 | 0.69 |
+
+Runtime is not the cost: the gates' own stage takes 0.5 s, the type check 0.8 s and the flow compare
+0.1 s; the Node tests with the gates' tests take 6.0 s, and the .NET build 7.2 s. The cost is lines to
+read and keep: every new rule names what it catches and its finding (V-1's register), and V-6 is
+expected to cut the largest single file (`imports.ts`, 1,059 lines).
 
 ## The demo on Cloudflare (D41-D48)
 
