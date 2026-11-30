@@ -39,15 +39,15 @@ public static class CatalogueModule
             dependencies.Bus.PublisherFor("catalogue", "catalogue"),
             dependencies.Clock,
             dependencies.Ids);
-        return new CatalogueFacadeImplementation(catalogue, ports);
+        return new TransactionalCatalogue(catalogue, ports);
     }
 
-    private sealed class CatalogueFacadeImplementation : CatalogueFacade
+    private sealed class TransactionalCatalogue : CatalogueFacade
     {
         private readonly CatalogueDatabase _catalogue;
         private readonly ApplicationPorts _ports;
 
-        public CatalogueFacadeImplementation(CatalogueDatabase catalogue, ApplicationPorts ports)
+        public TransactionalCatalogue(CatalogueDatabase catalogue, ApplicationPorts ports)
         {
             _catalogue = catalogue;
             _ports = ports;

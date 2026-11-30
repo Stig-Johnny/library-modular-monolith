@@ -55,3 +55,11 @@ public sealed record BookType
 public sealed record Book(BookId Id, Isbn Isbn, string Title, string Author);
 
 public sealed record BookInstance(BookId Id, Isbn Isbn, BookType BookType, LibraryBranchId LibraryBranchId);
+
+// book.ts's bookTitleOf and authorOf: the one home of the title and author rules (P9-3 review L2).
+internal static class BookDetails
+{
+    public static Result<string, ValidationError> TitleOf(string input) => Results.TrimmedNonEmpty("title", input);
+
+    public static Result<string, ValidationError> AuthorOf(string input) => Results.TrimmedNonEmpty("author", input);
+}

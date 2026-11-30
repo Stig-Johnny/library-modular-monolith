@@ -13,15 +13,11 @@ public sealed record LendingDependencies(
     Clock Clock,
     IdGenerator Ids);
 
-public interface LendingFacade : BookQueries, PatronQueries
+public interface LendingFacade : BookQueries, PatronQueries, DailysheetQueries
 {
     PatronCreated CreatePatron(CreatePatronInput input);
 
     Result<BookPlacedOnHold, PlaceOnHoldRejection> PlaceOnHold(PlaceOnHoldInput input);
-
-    IReadOnlyList<SheetHold> SheetHolds();
-
-    IReadOnlyList<SheetCheckout> SheetCheckouts();
 }
 
 public static class LendingModule
@@ -90,10 +86,10 @@ public static class LendingModule
         DailysheetHandlers.Register(lending.Dailysheet, dependencies.Bus);
         PatronHandlers.Register(patronPorts, dependencies.Bus);
 
-        return new LendingFacadeImplementation(lending, bookQueries, patronQueries, sheet, patronPorts);
+        return new TransactionalLending(lending, bookQueries, patronQueries, sheet, patronPorts);
     }
 
-    private sealed class LendingFacadeImplementation : LendingFacade
+    private sealed class TransactionalLending : LendingFacade
     {
         private readonly LendingDatabase _lending;
         private readonly BookQueries _books;
@@ -101,7 +97,7 @@ public static class LendingModule
         private readonly DailysheetQueries _sheet;
         private readonly Patron.ApplicationPorts _patron;
 
-        public LendingFacadeImplementation(
+        public TransactionalLending(
             LendingDatabase lending,
             BookQueries books,
             PatronQueries patrons,

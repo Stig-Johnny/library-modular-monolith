@@ -6,6 +6,7 @@ using Library.Lending.Patron;
 using Library.Tests.Support;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Library.Tests.Support.TestIds;
+using static Library.Tests.Support.TestTime;
 // Aliases, not `using Library.Catalogue;`: Catalogue's own Books and BooksAdapter would clash with the
 // lending book's if Catalogue ever grants its internals to the tests (D38).
 using BookId = Library.Catalogue.BookId;
@@ -20,7 +21,6 @@ namespace Library.Tests.Scenarios;
 [TestClass]
 public sealed class LendingGapTests
 {
-    private const long Day = 86_400_000;
     private const string Ann = "patron-ann";
     private const string Bob = "patron-bob";
 

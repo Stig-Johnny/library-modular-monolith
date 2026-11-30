@@ -2,7 +2,7 @@ using Library.Commons;
 
 namespace Library.Catalogue;
 
-// add-book-instance.ts: validate, find the book, store the copy, append the one event that announces it.
+// add-book-instance.ts, step for step: the copy and the one event that announces it must land together.
 internal static class AddBookInstanceUseCase
 {
     public static Result<BookInstance, AddBookInstanceRejection> Run(
@@ -10,7 +10,10 @@ internal static class AddBookInstanceUseCase
         ApplicationPorts ports)
     {
         Result<Isbn, ValidationError> isbn = Isbn.Of(input.Isbn);
-        if (!isbn.IsOk) return Result<BookInstance, AddBookInstanceRejection>.Err(new RejectedInput(isbn.Error));
+        if (!isbn.IsOk)
+        {
+            return Result<BookInstance, AddBookInstanceRejection>.Err(new RejectedInput(isbn.Error));
+        }
 
         Result<BookType, ValidationError> bookType = BookType.Of(input.BookType);
         if (!bookType.IsOk)

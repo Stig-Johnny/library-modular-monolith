@@ -23,8 +23,8 @@ internal sealed class BooksAdapter : Books
         return new Book(
             Results.ValueOrThrow(BookId.Of(Rows.ReadText(row, "id"))),
             Results.ValueOrThrow(Isbn.Of(Rows.ReadText(row, "isbn"))),
-            Results.ValueOrThrow(Results.TrimmedNonEmpty("title", Rows.ReadText(row, "title"))),
-            Results.ValueOrThrow(Results.TrimmedNonEmpty("author", Rows.ReadText(row, "author"))));
+            Results.ValueOrThrow(BookDetails.TitleOf(Rows.ReadText(row, "title"))),
+            Results.ValueOrThrow(BookDetails.AuthorOf(Rows.ReadText(row, "author"))));
     }
 
     public void AddBook(Book book)
