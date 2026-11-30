@@ -176,6 +176,7 @@ Updated by hand after each job. Cost is what the gateway accounted for the job's
 | P9-4 fix 2 | #82 | 12 | 0.060 | one round | The confirming review's C1 (P2: a parse order the fix had changed) against the lead's new test, and five P3s | - |
 | P9-5 build | #88 | 11 | 0.123 | one round (11 of 15 steps); all 227 tests green | Lead read: W1-W4 (P3: two comments, a database left open when an open or a close fails, as in Node). Fresh review: APPROVE, Main.cs step by step and the 8 ported tests value by value as Node; R1-R3 P3, five test gaps that Node shares | - |
 | P9 P3 sweep | #95 | 19 (two rounds) | 0.251 | two rounds; round 1 used all 15 steps with item 9 and the checks left, round 2 four steps; 227 green | Lead read: none above P3. Fresh review: APPROVE; S1-S7 P3 (S1, S3 comment fixes by the lead), test gaps G1-G2 | The P9-6 extractor: none |
+| C# layers fix | #94 | 10 | 0.084 | one round; 227 green, DOTNET 0 against the lead's real-tree target of 0 | Lead read: none. Fresh review: the worker's fix correct and minimal | The new C# G2 found the three layer violations the job fixed |
 
 **J02 totals:** 38 worker requests, USD 0.31; 2 accepted worker patches (build, fix) plus 1 reviewer commit (5 fixtures, 1 fix). Follow-ups: #9 (type-checking for G7), #10 (G5 comparison rule).
 
@@ -205,6 +206,7 @@ fix commits.
 | P9-4 | 1,496 | 10 above P3: seven P2 at the lead's read (W1, W2, W4, W5, W9, W10, W11), one P1 and two P2 at the fresh review (R1, R2, R3); 16 P3 | 0.7 | 0 (the lead's tests: 1,665 lines first, 849 more for the gaps; both drafted by fresh Claude Opus agents and read by the lead) | Behaviour the lead's tests did not pin (policy order, ids and correlation, query order, a Regular-only limit): the worker filled each gap with its own reading of the Node code. Now: the brief's API spec names the order of every step, and a review lists the test gaps before the fix job |
 | P9-5 | 147 | 0 above P3 (W1-W4, R1-R3 are P3 follow-ups) | 0 | 0 (the lead wrote the 8 tests first: 247 lines) | The brief gave every type, member, step order, constant and message; nothing was left to the worker's reading of the Node code |
 | P9 P3 sweep | 283 | 0 above P3 (S1: a comment deleted that the brief did not ask for; S2: CreateLibrary's cleanup without a finally) | 0 | 6 (two comments) | The brief named every change and its comment; the worker kept to it |
+| C# layers fix | 26 | 0 | 0 | 0 (the lead set the target test first) | A brief naming each file, signature and move |
 
 So far the worker fixes everything a precise list names, and repeats the same patterns when the
 list is absent. J06-D is the first job built under the new gates and brief.

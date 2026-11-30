@@ -26,13 +26,4 @@ public sealed record CreatePatronInput(PatronType PatronType);
 
 public sealed record PlaceOnHoldInput(PatronId PatronId, BookId BookId, double? HoldDays);
 
-public abstract record PlaceOnHoldRejection
-{
-    private protected PlaceOnHoldRejection()
-    {
-    }
-}
-
-public sealed record HoldRejection(string Reason) : PlaceOnHoldRejection;
-
 public sealed record RejectedHoldInput(ValidationError Error) : PlaceOnHoldRejection;
