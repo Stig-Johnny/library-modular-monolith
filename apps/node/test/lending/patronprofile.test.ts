@@ -101,7 +101,7 @@ test('J07-3: an unknown route returns 404 and another method on the holds route 
 
 test('J07-3: only a request on a route is recorded, from the request on', () => {
   const { library, flowLogDir } = openTestLibrary()
-  const copy = addCopy(library, { isbn: '0321125215', bookType: 'Restricted', libraryBranchId: 'branch-1' })
+  addCopy(library, { isbn: '0321125215', bookType: 'Restricted', libraryBranchId: 'branch-1' })
   library.drain()
   const { patronId } = library.lending.createPatron({ patronType: 'Regular' })
 
