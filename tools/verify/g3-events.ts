@@ -152,7 +152,7 @@ function parseManifest(tokens: Token[]): Manifest {
   return { publishes, handles }
 }
 
-/** Read and parse one module's manifest, rejecting the same shapes G3 rejects (`read`: see gate.ts). */
+/** Read and parse one module's manifest, rejecting the same shapes G3 rejects. */
 export function readManifest(file: string): Manifest {
   const source = readFileSync(file, 'utf8')
   const backtick = source.indexOf('`')

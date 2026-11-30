@@ -88,18 +88,19 @@ whether the gates stay smaller than what they check, and cheap to run.
 | P2 (J06, Node only) | 8c7f02f | 3,615 | 2,202 | 3,742 | 4,292 | 0.97 |
 | P9 (C# port, gates for both) | 8bebc4b | 5,524 | 3,554 | 8,403 | 10,377 | 0.66 |
 | J07 (to J07-4) | 58c3ac3 | 6,268 | 4,192 | 9,119 | 10,890 | 0.69 |
-| V-1 to V-6 (the parser) | this PR | 6,479 | 4,743 | 9,119 | 10,890 | 0.71 |
+| V-1 to V-6 (the parser) | 21246cb | 6,479 | 4,743 | 9,119 | 10,890 | 0.71 |
 
 V-6 did not shrink the gates much: the scanner went from 1,059 lines (`imports.ts`) to 935 (`imports.ts` 266,
 `source.ts` 538, `scanned.ts` 131), not the 400 fewer the design estimated, and V-1, V-3, V-5 and the lockfile
 check added rules, so gate code grew by 211 lines since J07. Its gain is correctness: a real parser decides what
-the code says, which closed two holes the hand lexer had (an import behind a spread, #144; a decorated import
-declaration), and the test stage went from 6.0 s to about 9.3 s.
+the code says, which closed a hole the hand lexer had (an import behind a spread, #144) and, before the switch,
+one the first tree reader had (a decorated import declaration), and the test stage went from 6.0 s to 9 to 12 s.
 
-Runtime is not the cost: the gates' own stage takes 0.5 s, the type check 0.8 s and the flow compare
-0.1 s; the Node tests with the gates' tests take 6.0 s, and the .NET build 7.2 s. The cost is lines to
-read and keep: every new rule names what it catches and its finding (V-1's register), and V-6 is
-expected to cut the largest single file (`imports.ts`, 1,059 lines).
+Runtime is still not the cost: at J07 the gates' own stage took 0.5 s, the type check 0.8 s and the flow
+compare 0.1 s, the Node tests with the gates' tests 6.0 s, and the .NET build 7.2 s; after V-6 (VM check at
+f2feaaf) the gates took 1.1 s, the type check 1.7 s and the tests 12.0 s (9.3 s in another run), since every
+gate now parses each file. The cost is lines to read and keep: every new rule names what it catches and its finding (V-1's
+register).
 
 ## The demo on Cloudflare (D41-D48)
 

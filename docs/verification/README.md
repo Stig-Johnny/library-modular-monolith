@@ -104,7 +104,7 @@ spelled on disk, through no symlink (Node resolves a specifier as a URL, the gat
 ADR 0002), a path that leaves `src/`, a missing file. The old hand lexer was retired in V-6 step 5, after an
 equivalence test had compared it with the parser's path on every file and fixture the gates read (each difference
 listed with its reason: the parser was the same or stricter). One known difference outside that corpus: a type-only
-`typeof import('./db.ts').prepare` outside a database factory no longer trips G4 (a type position, with no runtime
+`typeof import('./db.ts').prepare` (or `.exec`, `.sql`) outside a database factory no longer trips G4 (a type position, with no runtime
 path to SQL; step 4 review P3-1).
 
 **No loading behind the scanner's back.** G1 fails on the identifiers `process`, `globalThis`,
