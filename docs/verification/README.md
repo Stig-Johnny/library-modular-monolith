@@ -1,6 +1,6 @@
 ---
 title: Verification
-status: updated by hand 2026-11-30 (J07-4, the lead's half) — G1, G2, G3, G4 (static and runtime halves), G6, G8, G7's type check, the C# extractor with test-name parity, G5's comparer, Node's recorder and the compare step built; G5's C# recorder in progress (J07-4: D50's gate, the C# test rule, the C# recorder tests and the .NET compare step are in, the recorder is the worker's); the rest of G7 designed
+status: updated by hand 2026-11-30 (J07-4, the lead's half) — G1, G2, G3, G4 (static and runtime halves), G6, G8, G7's type check, the C# extractor with test-name parity, G5's comparer, Node's recorder and the compare step built; G5's C# recorder and the .NET compare step (J07-4); the rest of G7 designed
 ---
 
 # Verification
@@ -12,7 +12,7 @@ message; `node --test` checks that), the static parts of G3 and G4, G3's start-u
 `seal()`, J05), G4's runtime half (the per-owner SQL capability, J06), and G7's type check
 (`tsc --noEmit --strict` with TypeScript 6.0.3 in the worker VM; a deliberate type error fails it).
 G6 (clones) and G8 (code standards) run on the real repository (D19). G5's comparer (J07-1) and
-Node's recorder (J07-2) and the compare step (J07-5) are built; the C# recorder is in progress (J07-4), and G7's coverage
+Node's recorder (J07-2) and the compare step (J07-5) are built; the C# recorder (J07-4) are built, and G7's coverage
 and mutation parts are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
 
 ## Gates
@@ -23,7 +23,7 @@ and mutation parts are designed below and not built. A gate counts as working on
 | **G2 Layers** | [layers.md](../architecture/layers.md) | An import between layers is not an edge; a layer uses a built-in it is not allowed; outside the layers, any built-in except `node:sqlite` in a module's `database.ts` and `node:fs` in `main.ts` (D46: only main.ts writes the flow logs) |
 | **G3 Events** | [events.md](../architecture/events.md) | A manifest or a registered handler differs from the diagram, in either direction; a publish the manifest does not allow for the publisher it names |
 | **G4 Data** | [data.md](../architecture/data.md) | `node:sqlite`, `.exec(` or `.prepare(` outside a module's factory; SQL naming another owner's table; `ATTACH`; SQL the gate cannot analyse |
-| **G5 Flows** | [flows/](../architecture/flows/) | A recorded flow differs from its diagram (rules below); a pilot flow has no log in an app; a log names no designed flow or records nothing; a final-state assertion fails. The comparer (J07-1), Node's recorder (J07-2) and the compare step (J07-5; the .NET job's with J07-4) are built; the C# recorder is J07-4, in progress |
+| **G5 Flows** | [flows/](../architecture/flows/) | A recorded flow differs from its diagram (rules below); a pilot flow has no log in an app; a log names no designed flow or records nothing; a final-state assertion fails. The comparer (J07-1), Node's recorder (J07-2) and the compare step (J07-5; the .NET job's with J07-4) and the C# recorder (J07-4) are built |
 | **G6 Clones** | — | A clone of 60 or more normalised tokens (names and literals replaced; import and re-export statements left out) in `src/` or `tools/verify` (not tests or fixtures), unless `tools/verify/duplicates-baseline.json` waives that one clone by its fingerprint, with an owner, a rationale and an expiry. An expired exception fails, and so does one that matches no clone any more. Built (D19) |
 | **G7 Types and tests** | — | `tsc --noEmit --strict` fails (built); a test fails; a domain file under 90 % line coverage, counting files no test loads as 0 %; a policy mutant survives |
 | **.NET build files** | — | Before any `dotnet` command, in the VM and in CI: a file in `apps/dotnet` that is not a pinned build file (`tools/verify/dotnet-build-files.ts` holds their SHA-256), a C# source or Markdown; a pinned file that differs or is missing; a lock-file package that is not one of the 15 reviewed ones at its reviewed content hash; a build file (`Directory.*`, `global.json`, `NuGet.Config`, `.editorconfig`, `.globalconfig`, `*.rsp`) in the repository root or `apps/`, where a build below would find it; a dotfile other than `.editorconfig` and `.gitignore` (D31); a name outside A-Z a-z 0-9 `_ . -`; a project file element outside the allow-list of dotnet-sdk-review.md C8; SQLite extension loading; and, by D30, `MemoryMarshal`, `Unsafe`, `CollectionsMarshal`, `unsafe`, `[InlineArray]`, `params` span parameters, collection expressions and the common calls that bind to a `params` span overload. Since P9-2 (#75) also the C# placement rules, which keep the SQL capability the only way from module code to its tables (since P9-6, #91, the C# extractor below holds G4's data and factory halves for C#, and since #94 G2's layer and built-in rules): outside its named Commons files, production code may not name the SQLite driver or build a `SqlText`; `Exec` and `Prepare` appear only in a module's `<Module>Database.cs`, each with one plain string literal; `async`, `await`, `yield`, tasks, threads, timers, exit callbacks, reflection and the reflection serializer, preprocessor directives, a backslash in code, non-ASCII code and line breaks or spaces the compiler reads differently are refused; code inside interpolation holes is read as code. A text scanner is a detector: a bypass that needs deliberately obfuscated C# is a follow-up (D37). The VM's own pins and its scan of the built assemblies stay the hard control. Built (#45, #75) |
@@ -272,20 +272,22 @@ step after all app tests. The flow tests write their logs to one shared director
 keeps a private directory); CI's Node job proves the checkout unchanged after the tests, then runs
 `flows.ts --logs <dir> --app node=full`; the VM runner (r9) empties the directory when a check
 starts, keeps it across stages, and ends with a `flows` stage whose apps and modes come from its
-root-owned `apps.json`, so the checkout cannot switch the comparison off. **J07-4 (in progress):** the
-lead's half is in (D50's gate, the C# test rule, the C# recorder's tests, and the .NET job's `Flows (G5)`
-step, which proves the checkout unchanged as the Node job does, the job's own package feed its one
-untracked entry, then runs `flows.ts --logs "$RUNNER_TEMP/tmp/library-flow-logs" --app dotnet=from-use-case`);
-the recorder itself is the worker's, built against those tests.
+root-owned `apps.json`, so the checkout cannot switch the comparison off. **J07-4** adds C#: the .NET
+job's `Flows (G5)` step proves the checkout unchanged as the Node job does (the job's own package feed
+its one untracked entry), then runs `flows.ts --logs "$RUNNER_TEMP/tmp/library-flow-logs" --app
+dotnet=from-use-case`; the VM runner (r10) runs the .NET tests with the temp directory the flows stage
+reads, and its `apps.json` adds `"dotnet": "from-use-case"`.
 
-**C#'s recorder (J07-4, the API the lead's tests use).** In `Library.Commons`: `FlowMessage(Sender,
+**C#'s recorder (J07-4).** In `Library.Commons`: `FlowMessage(Sender,
 Receiver, Kind, Name, Publication)`, the port `FlowRecorder { void Record(FlowMessage message); }` and
 `FlowRecorders.None`; `DispatcherOptions` takes an optional `FlowRecorder? Recorder` (null records
 nothing). `LibraryDependencies` takes an optional `FlowLogDirectory`; `LibraryApp.RecordFlow(flow)` throws
 `InvalidOperationException` without one and `ArgumentException` for a name that is not `^[a-z][a-z0-9-]*$`,
 and otherwise starts `<dir>/dotnet/<flow>.jsonl`, created empty at once, one line per record with exactly
-`FlowRecord`'s keys in its order. It records at Node's four places, with the diagrams' names. The writer is
-private in `Library/Main.cs` (D50). C# does not compare inline: the three flow tests open the library with
+`FlowRecord`'s keys in its order. It records at Node's four places, with the diagrams' names;
+`CatalogueDependencies` and `LendingDependencies` take an optional recorder (the composition root always
+passes its one). The writer is private in `Library/Main.cs` (D50); Commons formats the line
+(`FlowRecords.JsonLine`, through OutboxJson's one JSON writer), since `Main.cs` may name no JSON type. C# does not compare inline: the three flow tests open the library with
 the shared directory (`OpenTestLibrary(sharedFlowLogs: true)`) and call `RecordFlow` right before the
 scenario, place-on-hold through the use case (`from-use-case`, D41); the `Flows (G5)` step compares.
 
