@@ -9,6 +9,15 @@ export function onBookDuplicateHoldFound(
   ports: ApplicationPorts,
 ): void {
   const { bookId, secondPatronId } = parseBookDuplicateHoldFound(event)
+  // G5: the policy issues CancelDuplicateHold to patron itself (duplicate-hold.md), even when it
+  // then finds nothing to cancel; the dispatcher logged the delivery before this handler ran.
+  ports.recorder.record({
+    sender: 'patron',
+    receiver: 'patron',
+    kind: 'call',
+    name: 'CancelDuplicateHold',
+    publication: null,
+  })
   const patron = ports.patrons.find(secondPatronId)
   if (patron === undefined) return
 

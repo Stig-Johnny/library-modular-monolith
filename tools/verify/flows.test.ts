@@ -14,7 +14,9 @@ import {
   parseFlowArgs,
   readFlowLog,
   type FlowMode,
+  type FlowRecord,
 } from './flows.ts'
+import type { FlowRecorder } from '../../apps/node/src/commons/index.ts'
 
 const architectureDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const designed = loadFlows(architectureDir)
@@ -356,4 +358,17 @@ test('G5: the command line takes --logs once and each app once with a mode', () 
   ]) {
     assert.throws(() => parseFlowArgs(args), (error: unknown) => error instanceof Error && error.message === usage, args.join(' '))
   }
+})
+
+// Node's recorder declares its message in commons, since src may not import tools/ (G1: "import
+// leaves src"). The type check (G7) holds the two equal: a key added, removed or retyped on either
+// side makes this constant's type `false`, and assigning `true` to it fails.
+type SameShape<A, B> = [A, keyof A] extends [B, keyof B]
+  ? [B, keyof B] extends [A, keyof A] ? true : false
+  : false
+type NodeFlowMessage = Parameters<FlowRecorder['record']>[0]
+const nodeMessageIsRecordWithoutFlowAndSeq: SameShape<NodeFlowMessage, Omit<FlowRecord, 'flow' | 'seq'>> = true
+
+test("G5: the Node recorder's message is a flow record without flow and seq", () => {
+  assert.equal(nodeMessageIsRecordWithoutFlowAndSeq, true)
 })

@@ -9,6 +9,7 @@ import {
   libraryBranchIdOf,
   MalformedEvent,
   newEvent,
+  noFlowRecorder,
   type Bus,
 } from '../../src/commons/index.ts'
 import { createLending, openLending } from '../../src/lending/index.ts'
@@ -35,7 +36,7 @@ function createApp(): {
     },
   }
   const bus = createBus({ modules: { lending: opened.ports } })
-  createLending({ lending: opened, bus, clock, ids })
+  createLending({ lending: opened, bus, clock, ids, recorder: noFlowRecorder })
   bus.seal()
   return { opened, bus, clock }
 }

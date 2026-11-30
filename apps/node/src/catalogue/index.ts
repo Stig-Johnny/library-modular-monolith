@@ -13,6 +13,7 @@ import type { Book, BookInstance } from './domain/index.ts'
 import type {
   Bus,
   Clock,
+  FlowRecorder,
   IdGenerator,
   Result,
   ValidationError,
@@ -33,6 +34,8 @@ type CatalogueDependencies = {
   bus: Bus
   clock: Clock
   ids: IdGenerator
+  // Required, as in lending: a module wired without one could not appear in a flow's log.
+  recorder: FlowRecorder
 }
 
 export function openCatalogue(path: string): CatalogueDatabase {
@@ -42,7 +45,7 @@ export function openCatalogue(path: string): CatalogueDatabase {
 export function createCatalogue(
   dependencies: CatalogueDependencies,
 ): Catalogue {
-  const { catalogue, bus, clock, ids } = dependencies
+  const { catalogue, bus, clock, ids, recorder } = dependencies
   const ports: ApplicationPorts = {
     books: createBooks(catalogue.capability),
     publish: bus.publisherFor('catalogue', 'catalogue'),
@@ -50,11 +53,27 @@ export function createCatalogue(
     ids,
   }
 
+  // G5: a command from outside is recorded as it arrives at the face, before its transaction, so
+  // a rejected command is still in the flow's log.
   return {
     addBook(input) {
+      recorder.record({
+        sender: 'actor',
+        receiver: 'catalogue',
+        kind: 'call',
+        name: 'AddBook',
+        publication: null,
+      })
       return catalogue.ports.transaction(() => addBook(input, ports))
     },
     addBookInstance(input) {
+      recorder.record({
+        sender: 'actor',
+        receiver: 'catalogue',
+        kind: 'call',
+        name: 'AddBookInstance',
+        publication: null,
+      })
       return catalogue.ports.transaction(() =>
         addBookInstance(input, ports),
       )

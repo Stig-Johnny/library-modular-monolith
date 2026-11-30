@@ -8,6 +8,7 @@ import {
   type Bus,
   type Clock,
   type DomainEvent,
+  type FlowRecorder,
   type Manifest,
   type OutboxEntry,
   type OutboxRow,
@@ -1016,4 +1017,67 @@ test('a receipt whose has() missed once still delivers once and marks the row se
   assert.deepEqual(sentRow.attempts, {})
   assert.ok(outbox.isSent('event-1'))
   assert.ok(receipts.has('event-1', 'recorder'))
+})
+
+// Review R5: the flow tests show the recorder working on the happy path only. These are the
+// dispatcher's own rules: a delivery is recorded before its handler runs, a retried delivery is
+// recorded again, and a delivery the receipt skips or an event no handler takes records nothing.
+test('G5: the dispatcher records a delivery before its handler, again on a retry, and nothing for a held receipt or an unhandled event', () => {
+  const manifests: Record<string, Manifest> = {
+    lending: {
+      publishes: { patron: ['BookPlacedOnHold', 'PatronCreated'] },
+      handles: {},
+    },
+    book: {
+      publishes: {},
+      handles: { book: ['BookPlacedOnHold'] },
+    },
+  }
+  const lending = createMemoryModule(manifests.lending)
+  const book = createMemoryModule(manifests.book)
+  const clock = new FakeClock()
+  const bus = createBus({ modules: { lending, book } })
+  const seen: string[] = []
+  let calls = 0
+
+  bus.subscribe(
+    {
+      handlerId: 'flaky',
+      module: 'book',
+      component: 'book',
+      type: 'BookPlacedOnHold',
+    },
+    (event) => {
+      calls += 1
+      seen.push(`handler ${event.eventId}`)
+      if (calls === 1) throw new Error('temporary failure')
+    },
+  )
+  bus.seal()
+
+  const recorder: FlowRecorder = {
+    record(message) {
+      seen.push(`${message.sender} ${message.receiver} ${message.kind} ${message.name} ${message.publication}`)
+    },
+  }
+  const dispatcher = createDispatcher({ bus, clock, maxAttempts: 5, recorder })
+
+  append(lending.outbox, makeEvent('BookPlacedOnHold', 'event-1', 'aggregate-1'))
+  append(lending.outbox, makeEvent('PatronCreated', 'event-2', 'aggregate-2'))
+  append(lending.outbox, makeEvent('BookPlacedOnHold', 'event-3', 'aggregate-3'))
+  // event-3 was delivered before a crash: its receipt exists, so the delivery is skipped.
+  book.receipts.record('event-3', 'flaky')
+
+  assert.equal(dispatcher.dispatchOnce(), 1)
+  clock.advance(100)
+  assert.equal(dispatcher.dispatchOnce(), 1)
+
+  assert.deepEqual(seen, [
+    'patron book event BookPlacedOnHold event-1',
+    'handler event-1',
+    'patron book event BookPlacedOnHold event-1',
+    'handler event-1',
+  ])
+  assert.ok(lending.outbox.isSent('event-2'))
+  assert.ok(lending.outbox.isSent('event-3'))
 })

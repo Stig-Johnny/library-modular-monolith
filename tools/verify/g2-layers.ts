@@ -24,6 +24,8 @@ function builtinViolation(
   }
 
   if (where.role === 'factory' && target === 'node:sqlite') return null
+  // D46: main.ts alone writes the flow logs (G5), so it alone may use node:fs.
+  if (where.role === 'main' && target === 'node:fs') return null
   return `built-in not allowed in ${where.role}: ${target}`
 }
 

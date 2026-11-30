@@ -1,6 +1,7 @@
 import type {
   Bus,
   Clock,
+  FlowRecorder,
   IdGenerator,
   OwnerSql,
   Result,
@@ -53,6 +54,7 @@ type PatronDependencies = {
   clock: Clock
   ids: IdGenerator
   findAvailableBook: FindAvailableBook
+  recorder: FlowRecorder
 }
 
 export type PatronApplication = {
@@ -66,13 +68,14 @@ export type PatronApplication = {
 export function createPatronApplication(
   dependencies: PatronDependencies,
 ): PatronApplication {
-  const { capability, bus, clock, ids } = dependencies
+  const { capability, bus, clock, ids, recorder } = dependencies
   const ports: ApplicationPorts = {
     patrons: createPatrons(capability),
     findAvailableBook: dependencies.findAvailableBook,
     publish: bus.publisherFor('lending', 'patron'),
     clock,
     ids,
+    recorder,
   }
 
   return {

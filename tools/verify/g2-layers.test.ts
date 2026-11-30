@@ -62,12 +62,22 @@ test('B: each broken fixture reports exactly one violation', () => {
       },
     },
     {
+      // D46: line 1 imports node:fs, which main.ts may; line 2 any other built-in, which it may not.
       name: 'main-uses-builtin',
       expected: {
         gate: 'G2',
         file: 'main.ts',
+        line: 2,
+        message: 'built-in not allowed in main: node:child_process',
+      },
+    },
+    {
+      name: 'commons-uses-fs',
+      expected: {
+        gate: 'G2',
+        file: 'commons/a.ts',
         line: 1,
-        message: 'built-in not allowed in main: node:fs',
+        message: 'built-in not allowed in commons: node:fs',
       },
     },
     {

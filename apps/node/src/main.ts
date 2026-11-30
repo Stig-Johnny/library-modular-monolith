@@ -1,8 +1,12 @@
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+
 import {
   createBus,
   createDispatcher,
+  noFlowRecorder,
   type Clock,
   type Dispatcher,
+  type FlowRecorder,
   type IdGenerator,
   type OutboxStore,
 } from './commons/index.ts'
@@ -15,10 +19,15 @@ import { createLending, openLending } from './lending/index.ts'
 
 const MAXIMUM_DELIVERY_ATTEMPTS = 5
 const MAXIMUM_DRAIN_PASSES = 100
+// The flow names tools/verify/contracts.ts accepts (FLOW_NAME); src may not import tools/, and a
+// name with "/" or ".." would put the log outside its directory.
+const FLOW_NAME = new RegExp('^[a-z][a-z0-9-]*$')
 
 export type Library = {
   catalogue: Catalogue
   lending: ReturnType<typeof createLending>
+  /** Starts the log of one flow (G5); every message from here on is written to it. */
+  recordFlow(flow: string): void
   drain(): void
   close(): void
 }
@@ -28,6 +37,39 @@ type LibraryDependencies = {
   lendingDatabase: string
   clock: Clock
   ids: IdGenerator
+  /** Where flow logs go (G5): `<dir>/node/<flow>.jsonl`. Without it, recordFlow throws. */
+  flowLog?: { dir: string }
+}
+
+/**
+ * The flow log writer (G5). Not exported, and G8 refuses a test that imports it: the recorder,
+ * not the test, writes the evidence (D46).
+ */
+function openFlowLog(dir: string, flow: string): FlowRecorder {
+  // node:path is refused in src (G2, D46), so the path is joined by hand; FLOW_NAME keeps "/" out.
+  const appDir = `${dir}/node`
+  const file = `${appDir}/${flow}.jsonl`
+  mkdirSync(appDir, { recursive: true })
+  // Created empty at once, overwriting an earlier run: a flow that records nothing leaves an
+  // empty log, which G5 fails (review F5).
+  writeFileSync(file, '')
+  let seq = 0
+  return {
+    record(message) {
+      seq += 1
+      // Exactly the keys flows.ts reads; seq is the record's line in the log.
+      const record = {
+        flow,
+        seq,
+        sender: message.sender,
+        receiver: message.receiver,
+        kind: message.kind,
+        name: message.name,
+        publication: message.publication,
+      }
+      appendFileSync(file, `${JSON.stringify(record)}\n`)
+    },
+  }
 }
 
 export function drainUntilSettled(
@@ -57,7 +99,15 @@ export function drainUntilSettled(
 }
 
 export function createLibrary(dependencies: LibraryDependencies): Library {
-  const { catalogueDatabase, lendingDatabase, clock, ids } = dependencies
+  const { catalogueDatabase, lendingDatabase, clock, ids, flowLog } =
+    dependencies
+  // One recorder for the whole app, pointed at the current flow's log by recordFlow.
+  let flowRecorder: FlowRecorder = noFlowRecorder
+  const recorder: FlowRecorder = {
+    record(message) {
+      flowRecorder.record(message)
+    },
+  }
   const catalogueModule = openCatalogue(catalogueDatabase)
   const lendingModule = openLending(lendingDatabase)
   const bus = createBus({
@@ -71,19 +121,35 @@ export function createLibrary(dependencies: LibraryDependencies): Library {
     bus,
     clock,
     ids,
+    recorder,
   })
-  const lending = createLending({ lending: lendingModule, bus, clock, ids })
+  const lending = createLending({
+    lending: lendingModule,
+    bus,
+    clock,
+    ids,
+    recorder,
+  })
 
   bus.seal()
   const dispatcher = createDispatcher({
     bus,
     clock,
     maxAttempts: MAXIMUM_DELIVERY_ATTEMPTS,
+    recorder,
   })
 
   return {
     catalogue,
     lending,
+    recordFlow(flow) {
+      // A flow test that silently recorded nothing would prove nothing.
+      if (flowLog === undefined) {
+        throw new Error('recordFlow needs createLibrary({ flowLog })')
+      }
+      if (!FLOW_NAME.test(flow)) throw new Error(`not a flow name: ${flow}`)
+      flowRecorder = openFlowLog(flowLog.dir, flow)
+    },
     drain() {
       drainUntilSettled(
         dispatcher,
@@ -92,6 +158,7 @@ export function createLibrary(dependencies: LibraryDependencies): Library {
       )
     },
     close() {
+      flowRecorder = noFlowRecorder
       lendingModule.close()
       catalogueModule.close()
     },
