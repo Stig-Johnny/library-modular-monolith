@@ -87,7 +87,7 @@ test('E: rendered actuals are not contracts and carry the commit and the generat
 
 test('V-3: a generated line never passes off a missing or partial commit as one', () => {
   for (const commit of [undefined, '', 'working tree', '0123456', 'HEAD', '0123456789ABCDEF0123456789ABCDEF01234567']) {
-    assert.ok(generatedLine('tools/verify/x.ts', commit).includes('from an uncommitted working tree.'), String(commit))
+    assert.ok(generatedLine('tools/verify/x.ts', commit).includes('from an unnamed revision (no full commit id was given).'), String(commit))
   }
 })
 
