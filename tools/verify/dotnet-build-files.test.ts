@@ -95,7 +95,7 @@ test('a pinned project outside the allow-list is still refused, with its line', 
   const { root, pins } = tree({ 'src/A/A.csproj': project })
   const repinned = { ...pins, 'src/A/A.csproj': createHash('sha256').update(project).digest('hex') }
   assert.deepEqual(checkDotnetTree(root, repinned), [
-    { file: 'src/A/A.csproj', line: 2, message: '<Import> is not allowed in a project file (C8)' },
+    { rule: 'NET-project', file: 'src/A/A.csproj', line: 2, message: '<Import> is not allowed in a project file (C8)' },
   ])
 })
 

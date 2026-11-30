@@ -22,7 +22,8 @@ import path from 'node:path'
 import { scanFailure } from './gate.ts'
 import { RELATIVE_SPECIFIER, tokenize, type Token } from './imports.ts'
 
-export type StandardsViolation = { file: string; line: number; message: string }
+/** `rule` is the id in tools/verify/rules.ts (D52). */
+export type StandardsViolation = { rule: string; file: string; line: number; message: string }
 
 type Source = { file: string; absolute: string; text: string; tokens: Token[] }
 
@@ -49,6 +50,7 @@ function unreadTestEntries(testDir: string, base: string): StandardsViolation[] 
   return readdirSync(testDir, { withFileTypes: true, recursive: true })
     .filter((entry) => !entry.isDirectory() && !(entry.isFile() && entry.name.endsWith('.ts')))
     .map((entry) => ({
+      rule: 'G8-test-reads-only',
       file: path.relative(base, path.join(entry.parentPath, entry.name)),
       line: 1,
       message: 'a test file is a regular .ts file: G8 does not read any other, and it could write the flow log itself',
@@ -111,6 +113,7 @@ function castsWithoutReason(source: Source): StandardsViolation[] {
     const above = lines[token.line - 2]?.trim() ?? ''
     if (!above.startsWith('//')) {
       violations.push({
+        rule: 'G8-cast-reason',
         file: source.file,
         line: token.line,
         message: 'a cast (`as`) needs a one-line reason in a comment on the line above',
@@ -150,6 +153,7 @@ function assertionsInsideIf(source: Source): StandardsViolation[] {
       if (!isIdentifier(candidate, 'assert') || isPunctuation(tokens[at - 1], '.')) continue
       if (isPunctuation(tokens[at + 1], '.') && isIdentifier(tokens[at + 2], 'fail')) continue
       violations.push({
+        rule: 'G8-assert-in-if',
         file: source.file,
         line: candidate?.line ?? token.line,
         message: 'an assertion inside an `if` can be skipped; assert the condition, then the value',
@@ -331,6 +335,7 @@ function unusedExports(sources: Source[], exporters: Source[], everyone: Source[
       // Review N-d: the exemption needs at least one reference somewhere (src/ or tests).
       if (errorClasses(source.tokens).has(name) && everyone.some((other) => other !== source && other.tokens.some((token) => token.type === 'identifier' && token.value === name))) continue
       violations.push({
+        rule: 'G8-unused-export',
         file: source.file,
         line,
         message: isFace
@@ -353,6 +358,7 @@ function flowLogWriterImports(source: Source, mainFile: string): StandardsViolat
       return statement.names === 'all' || statement.names.some((pair) => pair.local === FLOW_LOG_WRITER)
     })
     .map((statement) => ({
+      rule: 'G8-flow-log-writer',
       file: source.file,
       line: statement.line,
       message: `a test may not import main.ts's flow log writer (\`${FLOW_LOG_WRITER}\`, or main.ts with \`*\`): the recorder, not the test, writes the evidence`,
@@ -410,7 +416,7 @@ function testBuiltins(source: Source, dirs: TestDirs): StandardsViolation[] {
   const relative = path.relative(dirs.testDir, source.absolute).split(path.sep).join('/')
   const fsNames = new Set([...TEST_FS_NAMES, ...(TEST_FS_EXTRA.get(relative) ?? [])])
   const fail = (line: number, message: string): void => {
-    violations.push({ file: source.file, line, message: `${message}: a test that can write files can write the flow log itself` })
+    violations.push({ rule: 'G8-test-reads-only', file: source.file, line, message: `${message}: a test that can write files can write the flow log itself` })
   }
   const { tokens } = source
   for (const [index, token] of tokens.entries()) {
@@ -454,7 +460,7 @@ function testBuiltins(source: Source, dirs: TestDirs): StandardsViolation[] {
       }
       // node:test's default export also carries run(), which runs any file: the binding may only be
       // called, `test(...)`, never read, cast or passed on (review P2-H).
-      violations.push(...bindingNotCalled(source, binding.value, index + 1).map((line) => ({ file: source.file, line, message: `a test may only call \`${binding.value}(...)\` from node:test (review P2-H): a test that can write files can write the flow log itself` })))
+      violations.push(...bindingNotCalled(source, binding.value, index + 1).map((line) => ({ rule: 'G8-test-reads-only', file: source.file, line, message: `a test may only call \`${binding.value}(...)\` from node:test (review P2-H): a test that can write files can write the flow log itself` })))
       continue
     }
     if (specifier !== 'node:fs') continue
@@ -478,7 +484,7 @@ export function checkStandards(srcDir: string, testDir: string, base: string): S
     src = load(srcDir, base, false)
     tests = load(testDir, base, true)
   } catch (error) {
-    return [scanFailure(error, base)]
+    return [{ rule: 'G8-scan', ...scanFailure(error, base) }]
   }
   // main.ts is the composition root: what it exports is the program's entry, used by nothing.
   const exporters = src.filter((source) => source.file !== path.join(path.relative(base, srcDir), 'main.ts'))

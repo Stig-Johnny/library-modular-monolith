@@ -7,7 +7,12 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
-export type BuildFileViolation = { file: string; line: number; message: string }
+/** `rule` is the id in tools/verify/rules.ts (D52). */
+export type BuildFileViolation = { rule: string; file: string; line: number; message: string }
+
+/** A finding in one file's text, at its offset; the checks return it at its line. */
+type Finding = { offset: number; rule: string; message: string }
+type LineFinding = { line: number; rule: string; message: string }
 
 /**
  * The protected build files of apps/dotnet (ADR 0005) and their SHA-256. Only the lead changes a build file,
@@ -254,36 +259,44 @@ function argumentCount(tokens: CsToken[], open: number): number {
   return count
 }
 
+/** Findings in source order, each at its line. */
+function byLine(text: string, findings: Finding[]): LineFinding[] {
+  return findings
+    .sort((left, right) => left.offset - right.offset)
+    .map((finding) => ({ line: lineAt(text, finding.offset), rule: finding.rule, message: finding.message }))
+}
+
 const STRICT = 'the VM\'s strict assembly scan refuses MemoryMarshal, Unsafe and CollectionsMarshal (D30)'
 
-/** D30 and 6.2.5 on one C# file: each finding with its line and a message the worker can act on. */
-export function checkCSharp(text: string): Array<{ line: number; message: string }> {
-  const findings: Array<{ offset: number; message: string }> = []
+/** D30 and 6.2.5 on one C# file: each finding with its line, its rule and a message the worker can act on. */
+export function checkCSharp(text: string): LineFinding[] {
+  const findings: Finding[] = []
   const loading = EXTENSION_LOADING.exec(text)
   if (loading !== null) {
-    findings.push({ offset: loading.index, message: 'SQLite extension loading is banned (nuget-mstest-sqlite-review.md 6.2.5)' })
+    findings.push({ offset: loading.index, rule: 'CS-sqlite-extension', message: 'SQLite extension loading is banned (nuget-mstest-sqlite-review.md 6.2.5)' })
   }
   const code = blankLiterals(text)
   // Review F4: outside literals a backslash can only be a Unicode escape in a name (M\u0065moryMarshal),
   // which would hide a name from every rule below.
   const escape = code.indexOf('\\')
   if (escape !== -1) {
-    findings.push({ offset: escape, message: 'a Unicode escape outside a string or character literal is not allowed: write the name plainly (D30)' })
+    findings.push({ offset: escape, rule: 'CS-unsafe', message: 'a Unicode escape outside a string or character literal is not allowed: write the name plainly (D30)' })
   }
   const tokens = csTokens(code)
   tokens.forEach((token, index) => {
     const after = tokens[index + 1]
     if (token.word && ['MemoryMarshal', 'Unsafe', 'CollectionsMarshal'].includes(token.value)) {
-      findings.push({ offset: token.offset, message: `${token.value}: ${STRICT}` })
+      findings.push({ offset: token.offset, rule: 'CS-unsafe', message: `${token.value}: ${STRICT}` })
     } else if (token.value === 'unsafe') {
-      findings.push({ offset: token.offset, message: 'unsafe code is refused: the VM refuses UnverifiableCodeAttribute (D30)' })
+      findings.push({ offset: token.offset, rule: 'CS-unsafe', message: 'unsafe code is refused: the VM refuses UnverifiableCodeAttribute (D30)' })
     } else if (token.value === 'InlineArray' || token.value === 'InlineArrayAttribute') {
-      findings.push({ offset: token.offset, message: `[InlineArray] types are lowered with Unsafe: ${STRICT}` })
+      findings.push({ offset: token.offset, rule: 'CS-unsafe', message: `[InlineArray] types are lowered with Unsafe: ${STRICT}` })
     } else if (token.value === 'params' && after !== undefined && (after.value === 'Span' || after.value === 'ReadOnlySpan')) {
-      findings.push({ offset: token.offset, message: `a params span parameter: callers are lowered with an inline array, and ${STRICT}; take an array` })
+      findings.push({ offset: token.offset, rule: 'CS-params-span', message: `a params span parameter: callers are lowered with an inline array, and ${STRICT}; take an array` })
     } else if (token.value === '[' && isCollectionExpression(tokens, index)) {
       findings.push({
         offset: token.offset,
+        rule: 'CS-collection-expressions',
         message: `a collection expression: depending on its target type the compiler lowers it with these helpers, and ${STRICT}; write new T[] { ... }, Array.Empty<T>() or new List<T> { ... }`,
       })
     } else if (token.value === '.' && after !== undefined && tokens[index + 2]?.value === '(') {
@@ -291,14 +304,13 @@ export function checkCSharp(text: string): Array<{ line: number; message: string
       if (call !== undefined && argumentCount(tokens, index + 2) >= call.from) {
         findings.push({
           offset: token.offset,
+          rule: 'CS-params-span',
           message: `${tokens[index - 1]?.value}.${call.name} with ${call.from} or more arguments binds to its params ReadOnlySpan overload, and ${STRICT}; ${call.instead}`,
         })
       }
     }
   })
-  return findings
-    .sort((left, right) => left.offset - right.offset)
-    .map((finding) => ({ line: lineAt(text, finding.offset), message: finding.message }))
+  return byLine(text, findings)
 }
 
 // ---------------------------------------------------------------- C# placement (P9-2 reviews)
@@ -466,16 +478,16 @@ const FACTORY = /^src\/Library\.([A-Za-z]+)\/\1Database\.cs$/
  * literal through g4-data.ts's checkStatement and refuses any factory literal that is not a plain "...".
  * G2 (layers) has no C# counterpart yet.
  */
-export function checkCSharpPlacement(file: string, text: string): Array<{ line: number; message: string }> {
+export function checkCSharpPlacement(file: string, text: string): LineFinding[] {
   const production = file.startsWith('src/')
   const factory = FACTORY.test(file) && !file.startsWith('src/Library.Commons/')
-  const findings: Array<{ offset: number; message: string }> = []
+  const findings: Finding[] = []
   const formats: number[] = []
   const view = codeView(text, formats)
   // Security review S15: a format clause is culture-dependent and was where the lexer and Roslyn parted.
   if (production) {
     for (const offset of formats) {
-      findings.push({ offset, message: 'format specifier in an interpolation hole: write value.ToString(format, CultureInfo.InvariantCulture) (P9-2 security review S15)' })
+      findings.push({ offset, rule: 'CS-unreadable-code', message: 'format specifier in an interpolation hole: write value.ToString(format, CultureInfo.InvariantCulture) (P9-2 security review S15)' })
     }
   }
   // Security review S25 and S26, as the Node scanner does (imports.ts): Roslyn also ends a line at a lone
@@ -483,23 +495,23 @@ export function checkCSharpPlacement(file: string, text: string): Array<{ line: 
   // views do not. None of them belongs in source.
   const oddSpace = /\r(?!\n)|[\u0085\u2028\u2029\v\f\u001a]/.exec(text)
   if (oddSpace !== null) {
-    findings.push({ offset: oddSpace.index, message: `character U+${oddSpace[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}: a line break or white space the compiler reads differently from the gate (P9-2 security review S25, S26)` })
+    findings.push({ offset: oddSpace.index, rule: 'CS-unreadable-code', message: `character U+${oddSpace[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}: a line break or white space the compiler reads differently from the gate (P9-2 security review S25, S26)` })
   }
   // Security review S16: a directive's text (#region @") or an inactive #if section is not code to Roslyn.
   for (const line of view.matchAll(/^[ \t\ufeff]*#/gm)) {
-    findings.push({ offset: line.index + line[0].length - 1, message: 'preprocessor directive: not allowed in apps/dotnet, its text and inactive sections hide code from the gates (P9-2 security review S16)' })
+    findings.push({ offset: line.index + line[0].length - 1, rule: 'CS-unreadable-code', message: 'preprocessor directive: not allowed in apps/dotnet, its text and inactive sections hide code from the gates (P9-2 security review S16)' })
   }
   // Security review S17: a backslash left in code is an escape in a name, inside a hole too.
   const backslash = view.indexOf('\\')
   if (backslash !== -1) {
-    findings.push({ offset: backslash, message: 'backslash in code: a Unicode escape in a name hides it, also inside an interpolation hole (P9-2 security review S17)' })
+    findings.push({ offset: backslash, rule: 'CS-unreadable-code', message: 'backslash in code: a Unicode escape in a name hides it, also inside an interpolation hole (P9-2 security review S17)' })
   }
   // Security review S2: Roslyn drops Unicode formatting characters inside a name, which would split it
   // into harmless words here. Outside comments and literal text, code is ASCII (a leading BOM aside).
   for (let index = 0; index < view.length; index += 1) {
     const unit = view.charCodeAt(index)
     if (unit > 0x7e && !(index === 0 && unit === 0xfeff)) {
-      findings.push({ offset: index, message: `character U+${unit.toString(16).toUpperCase().padStart(4, '0')}: code outside comments and literal text is ASCII (P9-2 security review S2)` })
+      findings.push({ offset: index, rule: 'CS-unreadable-code', message: `character U+${unit.toString(16).toUpperCase().padStart(4, '0')}: code outside comments and literal text is ASCII (P9-2 security review S2)` })
       break
     }
   }
@@ -509,7 +521,7 @@ export function checkCSharpPlacement(file: string, text: string): Array<{ line: 
     // The view keeps offsets, so the raw text at the same place must be exactly the one grant.
     const granted = text.startsWith('InternalsVisibleTo("Library.Tests")]', match.index) && text.slice(0, match.index).trimEnd().endsWith('[assembly:')
     if (!testAccess || !granted) {
-      findings.push({ offset: match.index, message: 'InternalsVisibleTo: only src/Library.<Module>/TestAccess.cs may grant internals, and only as [assembly: InternalsVisibleTo("Library.Tests")], never in Library.Commons (D38)' })
+      findings.push({ offset: match.index, rule: 'CS-internals', message: 'InternalsVisibleTo: only src/Library.<Module>/TestAccess.cs may grant internals, and only as [assembly: InternalsVisibleTo("Library.Tests")], never in Library.Commons (D38)' })
     }
   }
   // Security review S18: @Exec is the name Exec.
@@ -520,24 +532,22 @@ export function checkCSharpPlacement(file: string, text: string): Array<{ line: 
     const previous = tokens[index - 1]?.value
     const member = previous === '.' || previous === '?.'
     if (DEFERRED_WORK.has(value) && !(file === DEFERRED_WORK_CHECK && (value === 'Task' || value === 'ValueTask'))) {
-      findings.push({ offset: token.offset, message: `${value}: the app is synchronous, as the Node port is, and work deferred past a transaction would run after its COMMIT (P9-2 reviews D6, S5)` })
+      findings.push({ offset: token.offset, rule: 'CS-synchronous', message: `${value}: the app is synchronous, as the Node port is, and work deferred past a transaction would run after its COMMIT (P9-2 reviews D6, S5)` })
     } else if (REFLECTION.has(value)) {
-      findings.push({ offset: token.offset, message: `${value}: reflection, and the reflection serializer, are refused (P9-2 reviews D5, S6)` })
+      findings.push({ offset: token.offset, rule: 'CS-reflection', message: `${value}: reflection, and the reflection serializer, are refused (P9-2 reviews D5, S6)` })
     } else if (production && SQL_TEXT.has(value) && !SQL_TEXT_FILES.has(file)) {
-      findings.push({ offset: token.offset, message: `${value}: SqlText belongs to SqlText.cs and OwnerSql.cs; write SQL as capability.Sql($"...") (P9-2 reviews D3, S4)` })
+      findings.push({ offset: token.offset, rule: 'CS-sql-placement', message: `${value}: SqlText belongs to SqlText.cs and OwnerSql.cs; write SQL as capability.Sql($"...") (P9-2 reviews D3, S4)` })
     } else if (production && file !== DRIVER_FILE && (value.startsWith('SQLitePCL') || (value.startsWith('Sqlite') && value !== 'SqliteDatabase'))) {
-      findings.push({ offset: token.offset, message: `${value}: the SQLite driver belongs to Library.Commons/SqliteDatabase.cs; a module reaches its database through SqliteDatabase in its factory (P9-2 reviews D5, S4)` })
+      findings.push({ offset: token.offset, rule: 'CS-sql-placement', message: `${value}: the SQLite driver belongs to Library.Commons/SqliteDatabase.cs; a module reaches its database through SqliteDatabase in its factory (P9-2 reviews D5, S4)` })
     } else if (production && file !== DRIVER_FILE && (value === 'SqliteDatabase' || (member && (value === 'Exec' || value === 'Prepare' || value === 'Open')))) {
       if (!factory) {
-        findings.push({ offset: token.offset, message: `${value}: only a module's database factory (src/Library.<Module>/<Module>Database.cs) opens its database, runs its schema and prepares statements, as G4 limits db.exec and db.prepare to database.ts (P9-2 reviews D5, S3)` })
+        findings.push({ offset: token.offset, rule: 'CS-sql-placement', message: `${value}: only a module's database factory (src/Library.<Module>/<Module>Database.cs) opens its database, runs its schema and prepares statements, as G4 limits db.exec and db.prepare to database.ts (P9-2 reviews D5, S3)` })
       } else if (member && value !== 'Open' && (tokens[index + 1]?.value !== '(' || tokens[index + 2]?.value !== '0' || tokens[index + 3]?.value !== ')')) {
-        findings.push({ offset: token.offset, message: `${value}: the factory passes one plain string literal, which G4's C# half can read (P9-2 security review S3)` })
+        findings.push({ offset: token.offset, rule: 'CS-sql-placement', message: `${value}: the factory passes one plain string literal, which G4's C# half can read (P9-2 security review S3)` })
       }
     }
   })
-  return findings
-    .sort((left, right) => left.offset - right.offset)
-    .map((finding) => ({ line: lineAt(text, finding.offset), message: finding.message }))
+  return byLine(text, findings)
 }
 
 // ---------------------------------------------------------------- project files (C8)
@@ -668,6 +678,7 @@ export function checkAncestors(repo: string): BuildFileViolation[] {
       const low = name.toLowerCase()
       if (ANCESTOR_BUILD_FILES.has(low) || low.endsWith('.globalconfig') || low.endsWith('.rsp')) {
         violations.push({
+          rule: 'NET-ancestor',
           file: directory === '' ? name : `${directory}/${name}`,
           line: 1,
           message: 'a .NET build file above apps/dotnet: the build would read it, so only apps/dotnet may hold build files (review F1)',
@@ -690,6 +701,7 @@ function walk(root: string, relative: string, files: string[], violations: Build
     const stats = lstatSync(path.join(root, rel))
     if (!SAFE_NAME.test(entry.name) && !isPinned(pins, rel)) {
       violations.push({
+        rule: 'NET-tree',
         file: rel,
         line: 1,
         message: entry.name.startsWith('.')
@@ -697,10 +709,10 @@ function walk(root: string, relative: string, files: string[], violations: Build
           : 'name not allowed: only A-Z a-z 0-9 _ . - (the VM refuses others, review R35)',
       })
     } else if (stats.isSymbolicLink() || !(stats.isFile() || stats.isDirectory())) {
-      violations.push({ file: rel, line: 1, message: 'not a regular file or directory' })
+      violations.push({ rule: 'NET-tree', file: rel, line: 1, message: 'not a regular file or directory' })
     } else if (stats.isDirectory()) {
       if (FORBIDDEN_DIRECTORIES.has(entry.name.toLowerCase())) {
-        violations.push({ file: rel, line: 1, message: 'this directory is not allowed in apps/dotnet (build output or tool settings)' })
+        violations.push({ rule: 'NET-tree', file: rel, line: 1, message: 'this directory is not allowed in apps/dotnet (build output or tool settings)' })
       } else {
         walk(root, rel, files, violations, pins)
       }
@@ -730,7 +742,7 @@ export function checkDotnetTree(root: string, pins: Readonly<Record<string, stri
   walk(root, '', files, violations, pins)
   const present = new Set(files)
   for (const pinned of Object.keys(pins)) {
-    if (!present.has(pinned)) violations.push({ file: pinned, line: 1, message: 'a pinned build file is missing' })
+    if (!present.has(pinned)) violations.push({ rule: 'NET-pin', file: pinned, line: 1, message: 'a pinned build file is missing' })
   }
   const referenceOk = (from: string) => (include: string): boolean => {
     const target = insideTree(from, include)
@@ -741,19 +753,20 @@ export function checkDotnetTree(root: string, pins: Readonly<Record<string, stri
     if (isPinned(pins, file)) {
       if (sha256(full) !== pins[file]) {
         violations.push({
+          rule: 'NET-pin',
           file,
           line: 1,
           message: 'a protected build file (ADR 0005) differs from its pinned SHA-256: only the lead changes it, with tools/verify/dotnet-build-files.ts and the VM pins',
         })
       }
       if (file.endsWith('.csproj')) {
-        for (const finding of checkProject(readFileSync(full, 'utf8'), referenceOk(file))) violations.push({ file, ...finding })
+        for (const finding of checkProject(readFileSync(full, 'utf8'), referenceOk(file))) violations.push({ rule: 'NET-project', file, ...finding })
       }
       if (file.endsWith('packages.lock.json')) {
-        for (const message of checkLockFile(readFileSync(full, 'utf8'))) violations.push({ file, line: 1, message })
+        for (const message of checkLockFile(readFileSync(full, 'utf8'))) violations.push({ rule: 'NET-lock', file, line: 1, message })
       }
     } else if (!/\.(cs|md)$/.test(file)) {
-      violations.push({ file, line: 1, message: 'only the pinned build files, C# sources (.cs) and Markdown (.md) may be in apps/dotnet; a new project or build file is the lead\'s, with its pin' })
+      violations.push({ rule: 'NET-tree', file, line: 1, message: 'only the pinned build files, C# sources (.cs) and Markdown (.md) may be in apps/dotnet; a new project or build file is the lead\'s, with its pin' })
     }
     if (file.endsWith('.cs')) {
       const source = readFileSync(full, 'utf8')
