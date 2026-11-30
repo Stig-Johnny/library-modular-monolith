@@ -1,11 +1,13 @@
 import type { Bus } from './bus.ts'
 import { DuplicateReceiptError } from './errors.ts'
 import type { Clock, OutboxRow } from './event.ts'
+import { noFlowRecorder, type FlowRecorder } from './flow-recorder.ts'
 
 type DispatcherOptions = {
   bus: Bus
   clock: Clock
   maxAttempts: number
+  recorder?: FlowRecorder
 }
 
 export type Dispatcher = {
@@ -16,6 +18,7 @@ export function createDispatcher({
   bus,
   clock,
   maxAttempts,
+  recorder = noFlowRecorder,
 }: DispatcherOptions): Dispatcher {
   if (!bus.isSealed()) throw new Error('bus is not sealed')
 
@@ -56,6 +59,15 @@ export function createDispatcher({
               transaction(() => {
                 if (receiptStore.has(row.event.eventId, handler.handlerId)) return
                 runs += 1
+                // G5: recorded before the handler runs, so a call the handler makes is logged after
+                // the delivery that caused it; a retried delivery is logged again (evidence, not noise).
+                recorder.record({
+                  sender: row.publisher.component,
+                  receiver: handler.component,
+                  kind: 'event',
+                  name: row.event.type,
+                  publication: row.event.eventId,
+                })
                 handler.handler(row.event)
                 receiptStore.record(row.event.eventId, handler.handlerId)
               })

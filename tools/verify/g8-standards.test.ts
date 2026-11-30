@@ -13,8 +13,11 @@ function check(name: string): string[] {
   )
 }
 
-test('casts without a reason, unused exports (a same-named local and a test-only use do not count) and skippable assertions each fail', () => {
+test('casts without a reason, unused exports (a same-named local and a test-only use do not count), skippable assertions and a test reaching the flow log writer each fail', () => {
   assert.deepEqual(check('bad'), [
+    "checks/flow-checks.ts:1: a test may not import main.ts's flow log writer (`openFlowLog`, or main.ts with `*`): the recorder, not the test, writes the evidence",
+    "checks/flow-checks.ts:2: a test may not import main.ts's flow log writer (`openFlowLog`, or main.ts with `*`): the recorder, not the test, writes the evidence",
+    "checks/flow-checks.ts:3: a test may not import main.ts's flow log writer (`openFlowLog`, or main.ts with `*`): the recorder, not the test, writes the evidence",
     'checks/price-checks.ts:6: an assertion inside an `if` can be skipped; assert the condition, then the value',
     'checks/price-checks.ts:8: an assertion inside an `if` can be skipped; assert the condition, then the value',
     'src/shop/domain/price.ts:1: `Price` is exported but no other src/ file imports it',
@@ -26,6 +29,6 @@ test('casts without a reason, unused exports (a same-named local and a test-only
   ])
 })
 
-test('a cast with its reason, `as const`, renames, used exports and assert.fail pass', () => {
+test('a cast with its reason, `as const`, renames, used exports, assert.fail and a test importing another name from main.ts pass', () => {
   assert.deepEqual(check('clean'), [])
 })

@@ -138,10 +138,12 @@ test('P9-6 review R6: test forms the gate cannot read are each a violation', () 
   assert.deepEqual(result.violations, [`${NODE_TEST}:3: a test form the parity gate cannot read: describe(...)`])
 })
 
-test('P9-6: the listed exceptions are the closing test and S-10', () => {
+test("P9-6: the listed exceptions are the closing test, S-10 and the Node recorder's two tests until J07-4", () => {
   assert.deepEqual(PARITY_EXCEPTIONS.map((exception) => exception.title), [
     'the contract databases are closed when done',
     "S-10: commons' table list matches the data contract",
+    "G5/F5: recordFlow creates its flow's log empty at once, and empties it again when the flow is recorded again",
+    'G5: recordFlow throws without a flowLog, and for a name that is not a flow name',
   ])
 })
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import {
@@ -6,7 +7,9 @@ import {
   type OutboxRow,
   type OutboxStore,
 } from '../src/commons/index.ts'
-import { drainUntilSettled } from '../src/main.ts'
+import { createLibrary, drainUntilSettled } from '../src/main.ts'
+import { addBook, flowLogFile, openTestLibrary } from './support/library.ts'
+import { FakeClock } from './support/memory.ts'
 
 function dueRow(type: string, eventId: string): OutboxRow {
   return {
@@ -77,4 +80,39 @@ test('S-2: drain returns when nothing is due', () => {
 
   drainUntilSettled(dispatcher, [outbox], 3)
   assert.equal(calls, 1)
+})
+
+test("G5/F5: recordFlow creates its flow's log empty at once, and empties it again when the flow is recorded again", () => {
+  const { library, flowLogDir } = openTestLibrary()
+  const file = flowLogFile(flowLogDir, 'add-book-instance')
+
+  library.recordFlow('add-book-instance')
+  assert.equal(existsSync(file), true)
+  assert.equal(readFileSync(file, 'utf8'), '')
+
+  // A recorded command is one line in exactly the format flows.ts reads.
+  addBook(library, '0321125215')
+  assert.equal(
+    readFileSync(file, 'utf8'),
+    '{"flow":"add-book-instance","seq":1,"sender":"actor","receiver":"catalogue","kind":"call","name":"AddBook","publication":null}\n',
+  )
+
+  library.recordFlow('add-book-instance')
+  assert.equal(readFileSync(file, 'utf8'), '')
+  library.close()
+})
+
+test('G5: recordFlow throws without a flowLog, and for a name that is not a flow name', () => {
+  const unlogged = createLibrary({
+    catalogueDatabase: ':memory:',
+    lendingDatabase: ':memory:',
+    clock: new FakeClock(),
+    ids: { next: (): string => 'id-1' },
+  })
+  assert.throws(() => unlogged.recordFlow('add-book-instance'), /recordFlow needs createLibrary\(\{ flowLog \}\)/)
+  unlogged.close()
+
+  const { library } = openTestLibrary()
+  assert.throws(() => library.recordFlow('../add-book-instance'), /not a flow name: \.\.\/add-book-instance/)
+  library.close()
 })

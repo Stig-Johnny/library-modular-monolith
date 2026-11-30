@@ -1,6 +1,7 @@
 import type {
   Bus,
   Clock,
+  FlowRecorder,
   IdGenerator,
   OwnerSql,
   Result,
@@ -26,6 +27,10 @@ import type {
 } from './domain/index.ts'
 
 export { patronIdOf } from './domain/index.ts'
+// The lending root may not import commons (lending-components has no root -> commons edge), so
+// the recorder reaches it through patron's face, the component that records its own command.
+export { noFlowRecorder } from '../../commons/index.ts'
+export type { FlowRecorder } from '../../commons/index.ts'
 export { createPatronQueries } from './infrastructure/patrons.ts'
 export type { PatronQueries } from './infrastructure/patrons.ts'
 export {
@@ -53,6 +58,7 @@ type PatronDependencies = {
   clock: Clock
   ids: IdGenerator
   findAvailableBook: FindAvailableBook
+  recorder: FlowRecorder
 }
 
 export type PatronApplication = {
@@ -66,13 +72,14 @@ export type PatronApplication = {
 export function createPatronApplication(
   dependencies: PatronDependencies,
 ): PatronApplication {
-  const { capability, bus, clock, ids } = dependencies
+  const { capability, bus, clock, ids, recorder } = dependencies
   const ports: ApplicationPorts = {
     patrons: createPatrons(capability),
     findAvailableBook: dependencies.findAvailableBook,
     publish: bus.publisherFor('lending', 'patron'),
     clock,
     ids,
+    recorder,
   }
 
   return {

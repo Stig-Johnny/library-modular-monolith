@@ -56,7 +56,7 @@ Asked by the owner on 2026-11-30. Each step lands as its own reviewed PR, diagra
 | Step | Who | What | Done when |
 |---|---|---|---|
 | J07-1 | lead | The G5 comparer `tools/verify/flows.ts` and its tests: one log format (D21), the comparison rules (D10, D12), the `full` and `from-use-case` modes (D41), the command line (D45); flow diagrams name their flow (`%% test: <flow-name>`). **Done** (#103) | The comparer proven able to fail by `flows.test.ts` |
-| J07-2 | lead, then worker | Node's recorder and flow logs: the three pilot flow tests write `<logs>/node/<flow-name>.jsonl` | The Node logs pass `flows.ts --app node=full` |
+| J07-2 | lead, then worker | Node's recorder and flow logs: the three pilot flow tests write `<logs>/node/<flow-name>.jsonl`. **Done** (#105): add-book-instance and duplicate-hold record and compare inline (D45); place-on-hold's log comes with its HTTP start (J07-3), and one log directory for `flows.ts` with J07-5 | The Node logs pass `flows.ts --app node=full` |
 | J07-3 | lead, then worker | Node's patron-profile HTTP endpoint (`node:http`), recorded from the request on | place-on-hold's Node log starts at `POST /profiles/{patronId}/holds` |
 | J07-4 | lead, then worker | The C# recorder and flow logs, from the use case on (D41) | The C# logs pass `flows.ts --app dotnet=from-use-case` |
 | J07-5 | lead | Runner r9 and the CI step: after all app tests, `flows.ts` compares every log (D45) | `design vs tests: <app> flows` lines for Node and C# in the VM and CI; a broken log fails both |

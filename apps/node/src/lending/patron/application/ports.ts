@@ -1,6 +1,7 @@
 import type { BookId } from '../../../catalogue/index.ts'
 import type {
   Clock,
+  FlowRecorder,
   IdGenerator,
   Publisher,
 } from '../../../commons/index.ts'
@@ -32,4 +33,5 @@ export type ApplicationPorts = {
   publish: Publisher
   clock: Clock
   ids: IdGenerator
+  recorder: FlowRecorder
 }

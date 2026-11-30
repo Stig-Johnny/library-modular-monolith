@@ -5,6 +5,8 @@
 //    (`assert.fail` is the exception: it is how a test narrows a result).
 // 3. No unused export in src/: another src/ file imports it (tests do not count), and a name a
 //    face (`index.ts`) exports is imported from outside the face's own directory.
+// 4. No test imports main.ts's flow log writer, by name or with `*`: the recorder, not the test,
+//    writes the evidence (G5, D46).
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
@@ -14,6 +16,9 @@ import { tokenize, type Token } from './imports.ts'
 export type StandardsViolation = { file: string; line: number; message: string }
 
 type Source = { file: string; absolute: string; text: string; tokens: Token[] }
+
+/** main.ts's non-exported flow log writer; the name is refused in a test even if it is exported later. */
+const FLOW_LOG_WRITER = 'openFlowLog'
 
 function typeScriptFiles(root: string): string[] {
   if (!existsSync(root)) return []
@@ -143,8 +148,8 @@ function exportedNames(tokens: Token[]): { name: string; line: number }[] {
 }
 
 type ModuleStatement =
-  | { kind: 'import'; target: string; names: string[] | 'all' }
-  | { kind: 'reexport'; target: string; names: { local: string; exported: string }[] | 'all' }
+  | { kind: 'import'; line: number; target: string; names: string[] | 'all' }
+  | { kind: 'reexport'; line: number; target: string; names: { local: string; exported: string }[] | 'all' }
 
 /** Where an `export * from` or `export [type] { ... } from` statement ends (its specifier), or -1. */
 function reexportSpecifier(tokens: Token[], index: number): number {
@@ -196,7 +201,7 @@ function moduleStatements(source: Source): ModuleStatement[] {
     const target = path.resolve(path.dirname(source.absolute), specifier.value)
     const body = tokens.slice(index + 1, end)
     if (body.some((part) => isPunctuation(part, '*'))) {
-      statements.push(isImport ? { kind: 'import', target, names: 'all' } : { kind: 'reexport', target, names: 'all' })
+      statements.push(isImport ? { kind: 'import', line: token.line, target, names: 'all' } : { kind: 'reexport', line: token.line, target, names: 'all' })
       continue
     }
     const pairs: { local: string; exported: string }[] = []
@@ -207,7 +212,7 @@ function moduleStatements(source: Source): ModuleStatement[] {
       const renamed = isIdentifier(body[at + 1], 'as') ? body[at + 2] : undefined
       pairs.push({ local: name.value, exported: renamed?.type === 'identifier' ? renamed.value : name.value })
     }
-    statements.push(isImport ? { kind: 'import', target, names: pairs.map((pair) => pair.local) } : { kind: 'reexport', target, names: pairs })
+    statements.push(isImport ? { kind: 'import', line: token.line, target, names: pairs.map((pair) => pair.local) } : { kind: 'reexport', line: token.line, target, names: pairs })
   }
   return statements
 }
@@ -276,7 +281,24 @@ function unusedExports(sources: Source[], exporters: Source[], everyone: Source[
   return violations
 }
 
-/** G8 over src/ (casts, unused exports) and test/ (assertions inside `if`). */
+/** A test's imports and re-exports of main.ts that reach the flow log writer (rule 4). */
+function flowLogWriterImports(source: Source, mainFile: string): StandardsViolation[] {
+  return moduleStatements(source)
+    .filter((statement) => {
+      if (statement.target !== mainFile) return false
+      if (statement.kind === 'import') {
+        return statement.names === 'all' || statement.names.includes(FLOW_LOG_WRITER)
+      }
+      return statement.names === 'all' || statement.names.some((pair) => pair.local === FLOW_LOG_WRITER)
+    })
+    .map((statement) => ({
+      file: source.file,
+      line: statement.line,
+      message: `a test may not import main.ts's flow log writer (\`${FLOW_LOG_WRITER}\`, or main.ts with \`*\`): the recorder, not the test, writes the evidence`,
+    }))
+}
+
+/** G8 over src/ (casts, unused exports) and test/ (assertions inside `if`, the flow log writer). */
 export function checkStandards(srcDir: string, testDir: string, base: string): StandardsViolation[] {
   let src: Source[]
   let tests: Source[]
@@ -288,9 +310,11 @@ export function checkStandards(srcDir: string, testDir: string, base: string): S
   }
   // main.ts is the composition root: what it exports is the program's entry, used by nothing.
   const exporters = src.filter((source) => source.file !== path.join(path.relative(base, srcDir), 'main.ts'))
+  const mainFile = path.resolve(srcDir, 'main.ts')
   return [
     ...src.flatMap(castsWithoutReason),
     ...unusedExports(src, exporters, [...src, ...tests]),
     ...tests.flatMap(assertionsInsideIf),
+    ...tests.flatMap((source) => flowLogWriterImports(source, mainFile)),
   ].sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1))
 }
