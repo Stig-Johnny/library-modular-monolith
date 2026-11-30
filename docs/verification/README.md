@@ -1,6 +1,6 @@
 ---
 title: Verification
-status: updated by hand 2026-11-30 (V-1: rule kinds and the --without worker switch; J07-4, the lead's half) — G1, G2, G3, G4 (static and runtime halves), G6, G8, G7's type check, the C# extractor with test-name parity, G5's comparer, Node's recorder and the compare step built; G5's C# recorder and the .NET compare step (J07-4); the rest of G7 designed
+status: updated by hand 2026-11-30 (V-6 step 4: the gates read through TypeScript's parser; V-1: rule kinds and the --without worker switch; J07-4, the lead's half) — G1, G2, G3, G4 (static and runtime halves), G6, G8, G7's type check, the C# extractor with test-name parity, G5's comparer, Node's recorder and the compare step built; G5's C# recorder and the .NET compare step (J07-4); the rest of G7 designed
 ---
 
 # Verification
@@ -26,7 +26,7 @@ of the report and the exit code and prints one line with how many it dropped; CI
 
 | Gate | Contract | Fails when |
 |---|---|---|
-| **G1 Modules** | [modules.md](../architecture/modules.md) | An import is not an edge; an import reaches past an `index.ts`; a cycle. Imports and re-exports are resolved, not pattern-matched |
+| **G1 Modules** | [modules.md](../architecture/modules.md) | An import is not an edge; an import reaches past an `index.ts`; a cycle. Imports and re-exports are read from TypeScript's syntax tree (since V-6 step 4) and resolved, not pattern-matched; an import or `require(` after a spread is read too (#144) |
 | **G2 Layers** | [layers.md](../architecture/layers.md) | An import between layers is not an edge; a layer uses a built-in it is not allowed; outside the layers, any built-in except `node:sqlite` in a module's `database.ts` and `node:fs` in `main.ts` (D46: only main.ts writes the flow logs) |
 | **G3 Events** | [events.md](../architecture/events.md) | A manifest or a registered handler differs from the diagram, in either direction; a publish the manifest does not allow for the publisher it names |
 | **G4 Data** | [data.md](../architecture/data.md) | `node:sqlite`, `.exec(` or `.prepare(` outside a module's factory; SQL naming another owner's table; `ATTACH`; SQL the gate cannot analyse |
@@ -81,19 +81,29 @@ follow the same modules, components and layers in their own language's conventio
 file under `src/` (including a non-`.ts` file, a symlink or a directory named `*.ts`) fails G1
 ("file outside the source layout").
 
-**What the scanner reads.** Files under `src/` are printable ASCII with LF line ends; any other
-character fails (a lone CR, U+2028 or U+2029 ends a `//` comment for JavaScript but not for a simple
-scanner). It tokenizes every file, including the code inside `${ … }` of a template literal;
-comments and the text of strings and templates are skipped. A backslash in code, and a `/` read as
-division but followed by a quote or backtick, fail ("cannot analyse"). Every `from '<spec>'` must
-belong to a recognised import or export; anything else fails rather than dropping the edge. It accepts
-`import … from '<spec>'`, `import '<spec>'`, `import type … from '<spec>'`,
-`export … from '<spec>'` (re-exports count as imports) and `import('<literal>')`. A relative
+**What the scanner reads.** Since V-6 step 4 (D52, D53) a parser reads the code: every gate parses each file
+with TypeScript 6.0.3's own parser (`ts.createSourceFile`, `tools/verify/source.ts`, under the review addendum's
+conditions 6.11-6.14) and reads the imports, the SQL templates and the database calls from its syntax tree. Any
+parse diagnostic fails the file ("cannot analyse file", at the diagnostic's line), so a recovered parse is never
+read. The token stream G3, G6, G8 and the parity gate read comes from the parser's own scanner, guided by the tree
+(so regular expression or division is the parser's decision, not a guess), in the shape the hand lexer gave it.
+Three text checks stay as defence in depth (D37): files under `src/` are printable ASCII with LF line ends, checked
+before the parser runs (a lone CR, U+2028 or U+2029 ends a `//` comment for JavaScript; a non-ASCII letter or space
+could split or disguise a name); a keyword tripwire, by which every `import` token must be one the tree accepted,
+every `from '<spec>'` must belong to an accepted import or export and `require(` fails wherever it is written; and
+the loading hazards below, read on the tokens. A backslash in code still fails ("backslash outside a string").
+It accepts `import … from '<spec>'`, `import '<spec>'`, `import type … from '<spec>'`,
+`export … from '<spec>'` (re-exports count as imports) and `import('<literal>')`, also after a spread
+(`{ ...import('<spec>') }` is an edge, and `{ ...require(x) }` fails; the hand lexer read both as properties,
+#144). It refuses `import x = …`, `import defer`, `import.<name>` other than `import.meta`, and a decorated import
+or export declaration. A relative
 `<spec>` uses only `A-Z a-z 0-9 . _ / -` and must name an existing `.ts` file exactly as it is
 spelled on disk, through no symlink (Node resolves a specifier as a URL, the gate as a path; `%`,
 `\`, `?`, `#`, tabs and newlines would let the two disagree). Type-only imports count for G1 and G2 but not for cycles. Everything else fails G1:
 `require(`, `import(` with a non-literal argument, a bare package name (no dependencies,
-ADR 0002), a path that leaves `src/`, a missing file.
+ADR 0002), a path that leaves `src/`, a missing file. Until V-6 step 5 the old hand lexer stays in
+`tools/verify/imports-legacy.ts`, read only by `scanner-equivalence.test.ts`, which compares it with the parser's
+path on every file and fixture the gates read and lists each difference with its reason.
 
 **No loading behind the scanner's back.** G1 fails on the identifiers `process`, `globalThis`,
 `global`, `eval`, `Function` (also after `...`), `getBuiltinModule`, `createRequire` and `dlopen`,
@@ -107,12 +117,12 @@ when G7 adds it), so
 fails if a check runs without it.
 
 The gates are a **detector, not a sandbox**. Generated code runs only in the worker VM and in CI,
-and every patch is reviewed. The scanner is a tokenizer, not a JavaScript parser: it fails closed
-where it cannot be sure, and the rules above close the routes a model could take by accident and
-the deliberate ones that three independent reviews found, as far as a tokenizer can. Known limit:
-a regex literal that the scanner reads as division can still hide the rest of its line when it is
-deliberately shaped to (`if (ok) /a"/…`). A determined obfuscation like that is for review to
-catch, not the gate.
+and every patch is reviewed. The parser fails closed where the file is not TypeScript, and the rules above close the
+routes a model could take by accident and the deliberate ones that independent reviews found. Since V-6 step 4 the
+old known limit (a regular expression the hand lexer read as division, `if (ok) /a"/…`, could hide the rest of
+its line) is gone: the parser decides. TypeScript's parser and Node's runtime can still disagree at the edges (a
+parser differential); ASCII-only source and G7's `tsc --strict` on the same files narrow that, and a determined
+obfuscation is for review to catch, not the gate.
 
 **G1.** An import between two modules must be an edge of `modules` and must target the other
 module's `index.ts` (`commons/index.ts` for `commons`). Inside `lending`, an import between

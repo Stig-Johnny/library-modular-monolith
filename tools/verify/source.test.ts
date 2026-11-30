@@ -1,12 +1,15 @@
 // V-6 step 1 (D53): the parser loads only as the reviewed typescript, a parse problem fails closed at its line,
-// and source.ts calls nothing outside the review addendum's list (6.11).
+// and source.ts calls nothing outside the review addendum's list (6.11). Steps 3 and 4: the syntax tree reader's
+// refusals, and the holes step 4 closed (review P3-1, issue #144). Since step 4 the gates read through source.ts, so
+// these tests read the parser's path only; scanner-equivalence.test.ts runs every source a tree(...) or
+// refused(...) call here is given through the hand scanner too, and fails on any difference DIVERGENCES does not list.
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
-import { ImportError, scanSource } from './imports.ts'
-import { diagnosticsOf, parse, scanTree } from './source.ts'
+import { ImportError } from './scanned.ts'
+import { diagnosticsOf, parse, refsOf, scanTree, type Keyword, type Located } from './source.ts'
 
 /** The ts.<name> uses review addendum 6.11 allows, as source.ts names them. */
 const ALLOWED = new Set([
@@ -102,75 +105,121 @@ test('V-6: exactly one module loads typescript, by its explicit path (addendum 6
   assert.deepEqual(loaders, ['source.ts'])
 })
 
-/** scanTree on a source text, as the gates would read it once switched: parse, then read the syntax tree. */
+test('V-6 step 4: only the equivalence test imports the hand scanner (imports-legacy.ts)', () => {
+  const importers = verifyFiles().filter((name) =>
+    /\bfrom\s*'\.\/imports-legacy\.ts'/.test(readFileSync(path.join(import.meta.dirname, name), 'utf8')))
+  assert.deepEqual(importers, ['scanner-equivalence.test.ts'])
+})
+
+/** scanTree on a source text, as the gates read it since step 4: parse, then read the syntax tree. */
 function tree(source: string): ReturnType<typeof scanTree> {
   return scanTree(parse(source, 'f.ts'))
 }
 
-/** Both readers refuse the source at the same line with the same message (the hand scanner's words). */
-function sameRefusal(source: string, line: number, message: string): void {
-  for (const read of [() => tree(source), () => scanSource(source, 'f.ts')]) {
-    assert.throws(read, (error: unknown) => {
-      assert.ok(error instanceof ImportError)
-      assert.equal(error.message, `f.ts:${line}: ${message}`)
-      return true
-    })
-  }
+/** The parser's path refuses the source at this line with exactly this message (the hand scanner's words). */
+function refused(source: string, line: number, message: string): void {
+  assert.throws(() => tree(source), (error: unknown) => {
+    assert.ok(error instanceof ImportError)
+    assert.equal(error.message, `f.ts:${line}: ${message}`)
+    return true
+  })
 }
 
 // V-6 step 3: each refusal of the design's list (section 4, step 3) and the rest the hand scanner makes. Every
 // input is valid TypeScript (the parser has no diagnostic for it), so the refusal is the reader's, not the parser's.
 test('V-6 step 3: import x = require(...) and import x = A.B are refused as unrecognised imports', () => {
-  sameRefusal("const a = 1\nimport x = require('./x.ts')", 2, 'unrecognised import')
-  sameRefusal("const a = 1\nimport type T = require('./x.ts')", 2, 'unrecognised import')
-  sameRefusal('const a = 1\nimport x = A.B', 2, 'unrecognised import')
-  sameRefusal("export import x = require('./x.ts')", 1, 'unrecognised import')
+  refused("const a = 1\nimport x = require('./x.ts')", 2, 'unrecognised import')
+  refused("const a = 1\nimport type T = require('./x.ts')", 2, 'unrecognised import')
+  refused('const a = 1\nimport x = A.B', 2, 'unrecognised import')
+  refused("export import x = require('./x.ts')", 1, 'unrecognised import')
 })
 
 test('V-6 step 3: import defer is refused as an unrecognised import', () => {
-  sameRefusal("const a = 1\nimport defer * as ns from './x.ts'", 2, 'unrecognised import')
+  refused("const a = 1\nimport defer * as ns from './x.ts'", 2, 'unrecognised import')
 })
 
 test('V-6 step 3: import.source(...), import.defer(...) and any import.<name> but meta are refused', () => {
-  sameRefusal("const a = 1\nconst m = import.source('./x.ts')", 2, 'unrecognised import')
-  sameRefusal("const m = import.defer('./x.ts')", 1, 'unrecognised import')
-  sameRefusal('const m = import.other', 1, 'unrecognised import')
+  refused("const a = 1\nconst m = import.source('./x.ts')", 2, 'unrecognised import')
+  refused("const m = import.defer('./x.ts')", 1, 'unrecognised import')
+  refused('const m = import.other', 1, 'unrecognised import')
   assert.deepEqual(tree('const d = import.meta.dirname').refs, [])
 })
 
 test('V-6 step 3: a dynamic import is accepted only with exactly one string literal', () => {
-  sameRefusal("const a = 1\nimport('./x.ts', { with: { type: 'json' } })", 2, 'non-literal dynamic import')
-  sameRefusal("import('./x.ts',)", 1, 'non-literal dynamic import')
-  sameRefusal('const a = 1\nimport(name)', 2, 'non-literal dynamic import')
-  sameRefusal('import(`./x.ts`)', 1, 'non-literal dynamic import')
-  sameRefusal("import(('./x.ts'))", 1, 'non-literal dynamic import')
-  sameRefusal("import<T>('./x.ts')", 1, 'unrecognised import')
-  sameRefusal('type T = typeof import(`./x.ts`)', 1, 'non-literal dynamic import')
+  refused("const a = 1\nimport('./x.ts', { with: { type: 'json' } })", 2, 'non-literal dynamic import')
+  refused("import('./x.ts',)", 1, 'non-literal dynamic import')
+  refused('const a = 1\nimport(name)', 2, 'non-literal dynamic import')
+  refused('import(`./x.ts`)', 1, 'non-literal dynamic import')
+  refused("import(('./x.ts'))", 1, 'non-literal dynamic import')
+  refused("import<T>('./x.ts')", 1, 'unrecognised import')
+  refused('type T = typeof import(`./x.ts`)', 1, 'non-literal dynamic import')
   assert.deepEqual(tree("type T = typeof import('./x.ts')").refs, [{ specifier: './x.ts', line: 1, typeOnly: false, kind: 'dynamic' }])
 })
 
 test('V-6 step 3: a string-named namespace re-export is refused; string names inside braces are read, as today', () => {
-  sameRefusal('const a = 1\nexport * as "ns" from \'./x.ts\'', 2, 'unrecognised import or export')
-  const source = "import { 'a' as b, import as c } from './a.ts'\nexport { 'd' as e } from './d.ts'"
-  assert.deepEqual(tree(source), scanSource(source, 'f.ts'))
-  assert.deepEqual(tree(source).refs.map((ref) => [ref.specifier, ref.kind]), [['./a.ts', 'import'], ['./d.ts', 'export']])
+  refused('const a = 1\nexport * as "ns" from \'./x.ts\'', 2, 'unrecognised import or export')
+  assert.deepEqual(
+    tree("import { 'a' as b, import as c } from './a.ts'\nexport { 'd' as e } from './d.ts'").refs.map((ref) => [ref.specifier, ref.kind]),
+    [['./a.ts', 'import'], ['./d.ts', 'export']],
+  )
 })
 
 test('V-6 step 3: the tripwire: an import or from the tree does not account for fails in the hand scanner\'s words', () => {
-  sameRefusal('class A {\n  import(x: string) { return x }\n}', 2, 'non-literal dynamic import')
-  sameRefusal('type T = { import: string }', 1, 'unrecognised import')
-  sameRefusal("let from = 1\nfrom\n'./x.ts'", 2, 'unrecognised import or export')
-  sameRefusal("const a = 1\nconst x = require('./x.ts')", 2, 'require is not allowed')
+  refused('class A {\n  import(x: string) { return x }\n}', 2, 'non-literal dynamic import')
+  refused('type T = { import: string }', 1, 'unrecognised import')
+  refused("let from = 1\nfrom\n'./x.ts'", 2, 'unrecognised import or export')
+  refused("const a = 1\nconst x = require('./x.ts')", 2, 'require is not allowed')
 })
 
-// Design J8 and J9: the tree knows what a pattern over tokens guesses. Outside the corpus the two readers then
-// differ in these ways, each stricter or more exact (the equivalence test shows the corpus has none of them).
+// Design J8 and J9: the tree knows what a pattern over tokens guesses. The hand scanner reads these two otherwise
+// (each a DIVERGENCES row in scanner-equivalence.test.ts): it does not see the tag, and it calls the chained
+// prepare checked.
 test('V-6 step 3: where the tree reads more exactly than the hand scanner (design J8, J9)', () => {
-  // A template tagged through a non-null assertion is a tagged template; the hand scanner does not see the tag.
+  // A template tagged through a non-null assertion is a tagged template.
   assert.deepEqual(tree('db.all!`SELECT 1`').sqlMisuses, [{ line: 1, otherTag: true }])
-  assert.deepEqual(scanSource('db.all!`SELECT 1`', 'f.ts').sqlMisuses, [])
   // J06's checked shape is the whole body of the arrow: a call on its result is not that shape.
-  const chained = '(checkedSql: string) => d.prepare(checkedSql).run()'
-  assert.deepEqual(tree(chained).calls, [{ line: 1, name: 'prepare', arg: null, checked: false }])
-  assert.deepEqual(scanSource(chained, 'f.ts').calls, [{ line: 1, name: 'prepare', arg: null, checked: true }])
+  assert.deepEqual(tree('(checkedSql: string) => d.prepare(checkedSql).run()').calls, [{ line: 1, name: 'prepare', arg: null, checked: false }])
+})
+
+// V-6 step 4, review P3-1: the keyword search once started at the declaration's first position, inside its
+// decorators, so `@d({ import: 0 }, import('./evil.ts')) import { a } from './a.ts'` read only ./a.ts. A decorated
+// import or export declaration is now refused at its own keyword, and a decorator's `import` is read as its own.
+test('V-6 step 4: a decorated import or export declaration is refused (review P3-1)', () => {
+  // The review's shape: the object key `import` fails first, as in the hand scanner; ./evil.ts is never dropped.
+  refused("@d({ import: 0 }, import('./evil.ts')) import { a } from './a.ts'", 1, 'unrecognised import')
+  // The hand scanner read both of these (DIVERGENCES rows).
+  refused("@d(import('./evil.ts'))\nimport { a } from './a.ts'", 2, 'unrecognised import')
+  refused("@d\nexport * from './x.ts'", 2, 'unrecognised import or export')
+})
+
+test('V-6 step 4: a keyword the tree classified that the walk never reaches fails closed (review P3-1)', () => {
+  // import './a.ts' (line 1) and import('./b.ts') (line 2), as tokensOf gives them, with each token's start.
+  const located: Located = {
+    tokens: [
+      { type: 'identifier', value: 'import', line: 1 },
+      { type: 'string', value: './a.ts', line: 1 },
+      { type: 'identifier', value: 'import', line: 2 },
+      { type: 'punctuation', value: '(', line: 2 },
+      { type: 'string', value: './b.ts', line: 2 },
+      { type: 'punctuation', value: ')', line: 2 },
+    ],
+    starts: [0, 7, 16, 22, 23, 31],
+  }
+  const keywords = (skip: number): Map<number, Keyword> => new Map<number, Keyword>([
+    [0, { ref: { specifier: './a.ts', line: 1, typeOnly: false, kind: 'side-effect' }, skip }],
+    [16, { ref: { specifier: './b.ts', line: 2, typeOnly: false, kind: 'dynamic' }, skip: 16 }],
+  ])
+  assert.deepEqual(refsOf('f.ts', located, keywords(15)).map((ref) => ref.specifier), ['./a.ts', './b.ts'])
+  // A skip that runs past the second keyword (as the decorator's range once did) would drop ./b.ts: refused there.
+  importErrorAt(() => refsOf('f.ts', located, keywords(32)), 2, /^f\.ts:2: unrecognised import$/)
+})
+
+// V-6 step 4, issue #144 and review P3-2: the last dot of a spread is not a member access, so an import or require
+// after it is read; the hand scanner took it for a property and read nothing (DIVERGENCES rows).
+test('V-6 step 4: an import or require after a spread is read, not taken for a property (#144)', () => {
+  assert.deepEqual(tree("const m = { ...import('./x.ts') }").refs, [{ specifier: './x.ts', line: 1, typeOnly: false, kind: 'dynamic' }])
+  refused('const a = 1\nconst m = { ...require(x) }', 2, 'require is not allowed')
+  refused('const m = [...import(name)]', 1, 'non-literal dynamic import')
+  // A property is still a property, after "." and after "?.".
+  assert.deepEqual(tree('const m = { ...a.import, ...b?.require(x) }').refs, [])
 })

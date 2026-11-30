@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { loadContracts, requireContract } from './contracts.ts'
-import { handReader, sortViolations, type SourceReader, type Violation } from './gate.ts'
-import { ImportError, type Token } from './imports.ts'
+import { parserReader, sortViolations, type SourceReader, type Violation } from './gate.ts'
+import { ImportError, type Token } from './scanned.ts'
 import { relativeName } from './layout.ts'
 
 type ManifestModule = 'catalogue' | 'lending'
@@ -152,7 +152,7 @@ function parseManifest(tokens: Token[]): Manifest {
 }
 
 /** Read and parse one module's manifest, rejecting the same shapes G3 rejects (`read`: see gate.ts). */
-export function readManifest(file: string, read: SourceReader['tokens'] = handReader.tokens): Manifest {
+export function readManifest(file: string, read: SourceReader['tokens'] = parserReader.tokens): Manifest {
   const source = readFileSync(file, 'utf8')
   const backtick = source.indexOf('`')
   if (backtick !== -1) {
@@ -257,7 +257,7 @@ function compareSection(
 }
 
 /** Check the existing module manifests against the events contract (`reader`: see gate.ts). */
-export function checkEvents(srcDir: string, contractsDir: string, reader: SourceReader = handReader): Violation[] {
+export function checkEvents(srcDir: string, contractsDir: string, reader: SourceReader = parserReader): Violation[] {
   if (!existsSync(srcDir)) return []
 
   const contracts = loadContracts(contractsDir)

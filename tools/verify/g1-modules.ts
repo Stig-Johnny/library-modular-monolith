@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { loadContracts } from './contracts.ts'
 import { elementAt } from './checked.ts'
 import { findCycles } from './imports.ts'
-import { edgeSet, graphOrViolation, handReader, sortViolations, type SourceReader, type Violation } from './gate.ts'
+import { edgeSet, graphOrViolation, parserReader, sortViolations, type SourceReader, type Violation } from './gate.ts'
 import { locate, relativeName, type Location } from './layout.ts'
 
 export type { Violation } from './gate.ts'
@@ -22,7 +22,7 @@ function mayValueImportDatabase(where: Location): boolean {
 }
 
 /** Check the import graph against the modules and lending-components contracts (`reader`: see gate.ts). */
-export function checkModules(srcDir: string, contractsDir: string, reader: SourceReader = handReader): Violation[] {
+export function checkModules(srcDir: string, contractsDir: string, reader: SourceReader = parserReader): Violation[] {
   if (!existsSync(srcDir)) return []
 
   const contracts = loadContracts(contractsDir)

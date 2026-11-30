@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { loadContracts, type Contract } from './contracts.ts'
 import { elementAt } from './checked.ts'
-import { edgeSet, handReader, type SourceReader } from './gate.ts'
+import { edgeSet, parserReader, type SourceReader } from './gate.ts'
 import { MODULES, readManifest } from './g3-events.ts'
 import { buildImportGraph } from './imports.ts'
 import { locate } from './layout.ts'
@@ -58,7 +58,7 @@ export function placeEdges(from: Place, to: Place): { module: string | null; com
 }
 
 /** Extract the module, component and event edges the code has today (`reader`: see gate.ts). */
-export function extractActual(srcDir: string, contractsDir: string, reader: SourceReader = handReader): ExtractResult {
+export function extractActual(srcDir: string, contractsDir: string, reader: SourceReader = parserReader): ExtractResult {
   const contracts = loadContracts(contractsDir)
   const designedModules = contractEdges(contracts, 'modules')
   const designedComponents = contractEdges(contracts, 'lending-components')

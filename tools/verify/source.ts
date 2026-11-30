@@ -1,10 +1,11 @@
-// V-6 step 1 (D52, D53): the one module that loads the TypeScript parser, under the review addendum's conditions
+// V-6 (D52, D53): the one module that loads the TypeScript parser, under the review addendum's conditions
 // 6.11-6.14 (docs/security/typescript-review-addendum-v6.md). It checks the SHA-256 of lib/typescript.js and
 // its package.json before loading them (6.13, in-process: CI and the VM runner check them too), loads the file
 // by its explicit relative path (6.12), refuses any other version, and proves at load that parse diagnostics can
 // be read (6.14). parse() turns one file's text into a syntax tree or throws ImportError, as the scanner does;
 // tokensOf() (step 2) reads that tree's token stream in the hand lexer's shape, and scanTree() (step 3) reads
-// from the tree what the hand scanner's scanSource reads from its tokens. No gate uses any of them yet.
+// from the tree what the hand scanner read from its tokens. Since step 4 every gate reads through them
+// (imports.ts tokenize and scanSource); the hand scanner is kept only for the equivalence test (imports-legacy.ts).
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -14,12 +15,13 @@ import {
   ImportError,
   checkCharacters,
   findHazards,
+  isAfterDot,
   type Call,
   type ImportRef,
   type Scanned,
   type SqlMisuse,
   type Token,
-} from './imports.ts'
+} from './scanned.ts'
 import type * as TS from '../../node_modules/typescript/lib/typescript.js'
 
 const VERSION = '6.0.3'
@@ -148,7 +150,7 @@ const NUMBER_PART = /[0-9A-Za-z_.]/
 const NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/
 
 /** The hand lexer's tokens of a parsed file, and where each one starts in its text (ascending). */
-type Located = { tokens: Token[]; starts: number[] }
+export type Located = { tokens: Token[]; starts: number[] }
 
 /** tokensOf's work, keeping each token's start, which scanTree needs to place tokens in the syntax tree. */
 function readTokens(sourceFile: TS.SourceFile): Located {
@@ -240,13 +242,13 @@ function readTokens(sourceFile: TS.SourceFile): Located {
 }
 
 /**
- * V-6 step 2: the token stream of a parsed file, exactly as the hand lexer (imports.ts tokenize) gives it, read
+ * V-6 step 2: the token stream of a parsed file, exactly as the hand lexer (imports-legacy.ts tokenize) gives it, read
  * by the parser's own scanner (ts.createScanner) and guided by the syntax tree where a scanner cannot decide
  * alone. The hand lexer's shape is kept on purpose, since G6's exception fingerprints hash it: keywords are
  * identifiers, every punctuator is split into single characters, regular expressions and template text give no
  * token, strings are cooked, and numbers are cut where the hand lexer's greedy reader cuts them. A name written
  * with a backslash escape is refused as the hand lexer refuses it. Anything the scanner reports, or any token
- * this function cannot place, is ImportError: the file cannot be analysed. No gate reads it yet (step 4 switches).
+ * this function cannot place, is ImportError: the file cannot be analysed. Every gate reads it (imports.ts tokenize).
  */
 export function tokensOf(sourceFile: TS.SourceFile): Token[] {
   return readTokens(sourceFile).tokens
@@ -298,7 +300,7 @@ function isCheckedPrepare(access: Access): boolean {
  * for import.meta) and the end of the statement part the keyword walk then skips, or a refusal in the hand
  * scanner's words.
  */
-type Keyword = { ref: ImportRef | null; skip: number } | { refusal: string }
+export type Keyword = { ref: ImportRef | null; skip: number } | { refusal: string }
 
 /** The index of the first token that starts at or after `position`; tokens.length when none does. */
 function firstTokenAt(starts: number[], position: number): number {
@@ -320,23 +322,28 @@ function isPunctuation(token: Token | undefined, value: string): boolean {
  * J3: the import and re-export references in source order, from the keywords the syntax tree classified. This
  * walk is also the text tripwire (D37): an `import` the tree did not account for, a `from '<string>'` outside an
  * accepted statement and `require(` each fail in the hand scanner's words, so syntax the reader does not know
- * fails closed. As in the hand scanner, a name after "." is a property, and the clause of an accepted statement
- * (up to its specifier) is skipped.
+ * fails closed. As in the hand scanner, a name after "." is a property and the clause of an accepted statement
+ * (up to its specifier) is skipped; unlike it (step 4, #144), the last dot of a spread is not a member access, so
+ * `...import(` and `...require(` are read. Step 4 (review P3-1): a keyword the tree classified that the walk never
+ * reached (a skip swallowed it, or a dot hid it) fails closed as an unrecognised import, so no reference the tree
+ * found can be dropped. Exported for its test only.
  */
-function refsOf(file: string, located: Located, keywords: Map<number, Keyword>): ImportRef[] {
+export function refsOf(file: string, located: Located, keywords: Map<number, Keyword>): ImportRef[] {
   const { tokens, starts } = located
   const refs: ImportRef[] = []
+  const reached = new Set<number>()
   let skipTo = 0
   for (const [index, token] of tokens.entries()) {
     const start = elementAt(starts, index)
     const next = tokens[index + 1]
-    if (token.type !== 'identifier' || start < skipTo || isPunctuation(tokens[index - 1], '.')) continue
+    if (token.type !== 'identifier' || start < skipTo || isAfterDot(tokens, index)) continue
     if (token.value === 'import' || token.value === 'export') {
       const found = keywords.get(start)
       if (found === undefined && token.value === 'import') {
         throw new ImportError(file, token.line, isPunctuation(next, '(') ? 'non-literal dynamic import' : 'unrecognised import')
       }
       if (found === undefined) continue
+      reached.add(start)
       if ('refusal' in found) throw new ImportError(file, token.line, found.refusal)
       if (found.ref !== null) refs.push(found.ref)
       skipTo = found.skip
@@ -345,6 +352,11 @@ function refsOf(file: string, located: Located, keywords: Map<number, Keyword>):
     } else if (token.value === 'require' && isPunctuation(next, '(')) {
       throw new ImportError(file, token.line, 'require is not allowed')
     }
+  }
+  const missed = [...keywords.keys()].filter((start) => !reached.has(start)).sort((left, right) => left - right)[0]
+  if (missed !== undefined) {
+    const token = tokens[firstTokenAt(starts, missed)]
+    throw new ImportError(file, token?.line ?? 1, 'unrecognised import')
   }
   return refs
 }
@@ -357,14 +369,14 @@ function byStart(left: { start: number }, right: { start: number }): number {
 }
 
 /**
- * V-6 step 3: what scanSource (imports.ts) reads from one file, read from its syntax tree instead, with the same
+ * V-6 step 3: what the hand scanner (imports-legacy.ts scanSource) reads from one file, read from its syntax tree, with the same
  * results, refusals, messages and lines (scanner-equivalence.test.ts holds the two side by side).
  * - Refs (J3): import declarations, `export ... from`, `import('<string>')` and `import('<string>')` types, each
  *   recognised by node kind. Refused by name: `import x = ...` (an import-equals declaration), `import defer`, a
  *   dynamic import with type arguments ("unrecognised import"), one with anything but exactly one string
  *   ("non-literal dynamic import"), and `import.<name>` other than import.meta. `export * as "ns" from` is left
  *   to the tripwire in refsOf, which refuses it as the hand scanner does.
- * - Hazards (J5) stay on the token stream (imports.ts findHazards); the regular expressions (J6) come from the
+ * - Hazards (J5) stay on the token stream (scanned.ts findHazards); the regular expressions (J6) come from the
  *   tree.
  * - SQL (J7, J8): a template tagged by `sql` or `<x>.sql`, without type arguments, is an SQL template (each `${}`
  *   read as "?"); any other tagged template is a misuse (otherTag, at most one per line, as the hand scanner); a
@@ -384,9 +396,12 @@ export function scanTree(sourceFile: TS.SourceFile): Scanned {
   const misuses: Placed<boolean>[] = []
   const calls: Placed<Omit<Call, 'line'>>[] = []
 
-  /** The start of the first `import` or `export` token inside the node: its keyword. */
-  const keywordOf = (node: SyntaxNode, keyword: 'import' | 'export'): number => {
-    for (let index = firstTokenAt(starts, node.pos); index < tokens.length; index += 1) {
+  /**
+   * The start of the first `import` or `export` token inside the node, from `from` on: its keyword. A declaration
+   * passes the end of its modifiers, so a decorator's own `import` is never taken for the keyword (review P3-1).
+   */
+  const keywordOf = (node: SyntaxNode, keyword: 'import' | 'export', from = node.pos): number => {
+    for (let index = firstTokenAt(starts, from); index < tokens.length; index += 1) {
       const start = elementAt(starts, index)
       if (start >= node.end) break
       const token = elementAt(tokens, index)
@@ -399,10 +414,11 @@ export function scanTree(sourceFile: TS.SourceFile): Scanned {
   }
 
   const readImport = (node: Proven<typeof ts.isImportDeclaration>): void => {
-    const start = keywordOf(node, 'import')
+    const start = keywordOf(node, 'import', node.modifiers?.end)
     const specifier = node.moduleSpecifier
     const clause = node.importClause
-    if (!ts.isStringLiteral(specifier) || clause?.phaseModifier === ts.SyntaxKind.DeferKeyword) {
+    // Step 4 (review P3-1): a decorator or any other modifier on an import is not TypeScript the gates accept.
+    if (node.modifiers !== undefined || !ts.isStringLiteral(specifier) || clause?.phaseModifier === ts.SyntaxKind.DeferKeyword) {
       keywords.set(start, { refusal: 'unrecognised import' })
     } else if (clause === undefined) {
       accept(start, specifier.text, false, 'side-effect', specifier.end)
@@ -414,6 +430,11 @@ export function scanTree(sourceFile: TS.SourceFile): Scanned {
     const specifier = node.moduleSpecifier
     const clause = node.exportClause
     const stringName = clause !== undefined && ts.isNamespaceExport(clause) && !ts.isIdentifier(clause.name)
+    if (node.modifiers !== undefined) {
+      // Step 4 (review P3-1): a decorated export declaration, refused as the hand scanner words an unknown form.
+      keywords.set(keywordOf(node, 'export', node.modifiers.end), { refusal: 'unrecognised import or export' })
+      return
+    }
     if (specifier === undefined || !ts.isStringLiteral(specifier) || stringName) return
     const start = keywordOf(node, 'export')
     accept(start, specifier.text, node.isTypeOnly, 'export', specifier.end)
@@ -472,7 +493,7 @@ export function scanTree(sourceFile: TS.SourceFile): Scanned {
 
   const visit = (node: SyntaxNode): void => {
     if (ts.isImportDeclaration(node)) readImport(node)
-    else if (ts.isImportEqualsDeclaration(node)) keywords.set(keywordOf(node, 'import'), { refusal: 'unrecognised import' })
+    else if (ts.isImportEqualsDeclaration(node)) keywords.set(keywordOf(node, 'import', node.modifiers?.end), { refusal: 'unrecognised import' })
     else if (ts.isExportDeclaration(node)) readExport(node)
     else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) readImportCall(node)
     else if (ts.isImportTypeNode(node)) readImportType(node)

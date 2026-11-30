@@ -12,13 +12,13 @@ import path from 'node:path'
 import test from 'node:test'
 
 import {
-  ImportError,
   buildImportGraph,
   findCycles,
   resolveImport,
   scanImports,
   scanSource,
 } from './imports.ts'
+import { ImportError } from './scanned.ts'
 
 const fixtureDir = path.join(import.meta.dirname, 'fixtures/imports')
 
@@ -406,11 +406,12 @@ test('A: an unterminated regex literal cannot be analysed', () => {
 })
 
 // Review addition: the scanner reads the verify tools themselves (they contain regexes with backticks and quotes).
+// V-6 step 4: imports.ts now reads through scanned.ts and source.ts (the file changed, not the reader).
 test('A: the verify tools scan to exactly their imports', () => {
   const specifiers = (name: string): string[] =>
     scanImports(readFileSync(path.join(import.meta.dirname, name), 'utf8'), name).map((ref) => ref.specifier)
   assert.deepEqual(specifiers('contracts.ts'), ['node:fs', 'node:path', './checked.ts'])
-  assert.deepEqual(specifiers('imports.ts'), ['node:fs', 'node:path', './checked.ts'])
+  assert.deepEqual(specifiers('imports.ts'), ['node:fs', 'node:path', './checked.ts', './scanned.ts', './source.ts'])
 })
 
 // Second review additions: each hole the re-review found has a test that fails on the old scanner.
@@ -432,11 +433,13 @@ test('A: an unrecognised from-string fails instead of dropping the edge', () => 
   assert.throws(() => scanSource("export * as \"ns\" from './x.ts'", 'f.ts'), /unrecognised import or export/)
 })
 
-test('A: a division followed by a quote is a missed regex and fails closed', () => {
-  assert.throws(
-    () => scanSource("if (ok) /\"/.test(s); await import('./x.ts') // \"", 'f.ts'),
-    /cannot analyse file/,
-  )
+// V-6 step 4 (DIVERGENCES row for this input in scanner-equivalence.test.ts): the parser knows the "/" after ")"
+// starts a regular expression, so the file is read, with its regex hazard and the import after it. The hand lexer
+// guessed division there and failed closed ("a division followed by a quote").
+test('A: a regular expression after ")" is read: its hazard and the import after it', () => {
+  const scanned = scanSource("if (ok) /\"/.test(s); await import('./x.ts') // \"", 'f.ts')
+  assert.deepEqual(scanned.hazards, [{ name: 'regex literal', line: 1 }])
+  assert.deepEqual(scanned.refs, [{ specifier: './x.ts', line: 1, typeOnly: false, kind: 'dynamic' }])
 })
 
 test('A: spread and constructor keys are hazards', () => {
