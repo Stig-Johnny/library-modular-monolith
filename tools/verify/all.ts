@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 import { loadContracts } from './contracts.ts'
+import { dotnetSummaryLines, extractDotnet } from './dotnet-extract.ts'
 import { extractActual, summaryLines } from './extract.ts'
 import { checkModules } from './g1-modules.ts'
 import { checkLayers } from './g2-layers.ts'
@@ -9,6 +10,7 @@ import { checkEvents } from './g3-events.ts'
 import { checkData } from './g4-data.ts'
 import { checkClones, loadCloneExceptions, type CloneException } from './g6-clones.ts'
 import { checkStandards } from './g8-standards.ts'
+import { checkParity } from './test-parity.ts'
 
 /** The design-vs-code lines, or nothing when the source cannot be extracted (the gates report it). */
 function designLines(srcDir: string, contractsDir: string): string[] {
@@ -97,13 +99,34 @@ export function runAll(
 
 if (import.meta.main) {
   const repo = path.resolve(import.meta.dirname, '../..')
+  const contractsDir = path.join(repo, 'docs/architecture')
   const result = runAll(
     path.join(repo, 'apps/node/src'),
-    path.join(repo, 'docs/architecture'),
+    contractsDir,
     repositoryStandards(repo, new Date().toISOString().slice(0, 10)),
   )
   for (const line of result.lines) {
     console.log(line)
   }
-  process.exitCode = result.exitCode
+  let exitCode = result.exitCode
+
+  // P9-6: the C# app against the same contracts (D39), and a C# test for every Node test.
+  const dotnetSrc = path.join(repo, 'apps/dotnet/src')
+  if (existsSync(dotnetSrc)) {
+    const dotnet = extractDotnet(dotnetSrc, contractsDir)
+    const parity = checkParity(repo)
+    for (const violation of dotnet.violations) {
+      console.log(`DOTNET apps/dotnet/src/${violation.file}:${violation.line}: ${violation.message}`)
+    }
+    for (const violation of parity.violations) {
+      console.log(`PARITY ${violation}`)
+    }
+    console.log(`PARITY skipped ${parity.skipped} Node tests with computed names`)
+    for (const line of dotnetSummaryLines(dotnet)) {
+      console.log(line)
+    }
+    console.log(`DOTNET: ${dotnet.violations.length} violation(s); PARITY: ${parity.violations.length} violation(s)`)
+    if (dotnet.violations.length + parity.violations.length > 0) exitCode = 1
+  }
+  process.exitCode = exitCode
 }

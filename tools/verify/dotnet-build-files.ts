@@ -81,7 +81,7 @@ const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/
 // as in the VM).
 const EXTENSION_LOADING = /EnableExtensions|LoadExtension|load_extension\s*\(/
 
-function lineAt(text: string, offset: number): number {
+export function lineAt(text: string, offset: number): number {
   let line = 1
   for (let index = 0; index < offset && index < text.length; index += 1) {
     if (text[index] === '\n') line += 1
@@ -167,12 +167,12 @@ function stringEnd(text: string, quote: number, verbatim: boolean): number {
   return text.length
 }
 
-type CsToken = { value: string; offset: number; word: boolean }
+export type CsToken = { value: string; offset: number; word: boolean }
 
 const PUNCTUATION = ['??=', '=>', '==', '!=', '<=', '>=', '&&', '||', '??', '?.', '++', '--', '+=', '-=', '*=', '/=',
   '%=', '&=', '|=', '^=', '::', '..', '->']
 
-function csTokens(code: string): CsToken[] {
+export function csTokens(code: string): CsToken[] {
   const tokens: CsToken[] = []
   const pattern = /\s+|([A-Za-z_][A-Za-z0-9_]*|[0-9][A-Za-z0-9_.]*)|./gy
   for (let match = pattern.exec(code); match !== null; match = pattern.exec(code)) {

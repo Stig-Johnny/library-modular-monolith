@@ -1,6 +1,6 @@
 ---
 title: Verification
-status: updated by hand 2026-11-27 — G1, G2, G3, G4 (static and runtime halves), G6, G8 and G7's type check built; G5 and the rest of G7 designed
+status: updated by hand 2026-11-30 by the lead (P9-6) — G1, G2, G3, G4 (static and runtime halves), G6, G8, G7's type check and the C# extractor with test-name parity built; G5 and the rest of G7 designed
 ---
 
 # Verification
@@ -133,6 +133,36 @@ code has them (from the gates' own import graph and the manifests), stamped with
 built but not designed (which the gates reject). Every `all.ts` run ends with one line per diagram,
 for example `design vs code: modules 0/6 edges built`, so progress against the design is visible in
 every check. Generated blocks carry `%% generated: actual` and are never read as contracts.
+
+## The C# app (P9-6)
+
+`tools/verify/dotnet-extract.ts` reads `apps/dotnet/src` as text (comments and literal text blanked,
+nothing compiled or run) and compares it with the same contracts through the same comparer as the
+Node extractor. When `apps/dotnet/src` exists, `all.ts` prints its findings as `DOTNET <file>:<line>`
+lines and one `design vs code: dotnet <diagram>` line per diagram (modules, lending-components,
+events, data).
+
+| Diagram | Read from |
+|---|---|
+| modules | Namespace references: `using` directives, qualified names resolved as C# does, and an ancestor namespace's types named without a using. A project is a module (`Library` is `main`). Not project references: "built" means used, as in Node, and the compiler and the pinned project files already refuse an undeclared reference |
+| lending-components | The same references, from a file in `Library.Lending/<Folder>/` (`Book`, `Patron`, `DailySheet`, `PatronProfile`; the folder's namespace is `Library.Lending.<Folder>`) or from `LendingModule.cs` (`root`). The factory and `TestAccess.cs` are no component. D40: the root's references to Commons and Catalogue are not counted, because C# has no re-exports (Node's root reaches the same types through its components' faces); any other root edge still fails |
+| events | The literal `new Manifest(publishes, handles)` in `CatalogueModule.cs` and `LendingModule.cs`; anything that is not a literal fails closed |
+| data | Each factory `Library.<P>/<P>Database.cs`: `CREATE TABLE` literals and the `CreateOwnerSql` owner lists; a table in no list is the module's (outbox, receipts, dead letters) |
+| data, S-10 | Commons' `Tables.All` must list exactly the data contract's tables, as a literal (Node's S-10 test, which a C# test cannot run because it reads the contract) |
+
+An edge the contracts do not have fails the check, naming its file and line (D39), as G1-G4 do for
+Node; a designed edge not built yet is only counted. So do a namespace that does not match its
+folder (one file-scoped namespace per file; Catalogue and Commons keep one namespace across their
+folders; a file without one may hold assembly attributes only), an unknown project or `Library`
+name, a manifest or owner list that is not literal, and an owner list naming a table never created.
+
+**Test-name parity** (`tools/verify/test-parity.ts`): every literal title of a `test(...)` in
+`apps/node/test` (either quote; a computed title is skipped and counted on a `PARITY skipped` line)
+needs a C# test with the same literal `DisplayName` in `apps/dotnet/tests`, or the check fails with a
+`PARITY` line. C#-only tests are fine. The exceptions list, each with its reason, is
+`the contract databases are closed when done` (C# closes them in `[TestCleanup]`) and S-10 (checked by
+the extractor, above); an exception that
+matches no Node title, or that has a C# test, fails too, so the list cannot go stale.
 
 ## Code shapes G3 and G4 read
 
