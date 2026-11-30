@@ -29,7 +29,7 @@ The owner approves this table before a module is ported. Each Node test names it
 | S8 | same | Overdue checkouts at another branch | Hold allowed |
 | S9 | `lending/patron/model/PatronRequestingOpenEndedHoldTest` | Regular patron, open-ended hold | `BookHoldFailed`: "regular patron cannot place open ended holds" |
 | S10 | same | Researcher, open-ended hold | `BookPlacedOnHold` with no end date |
-| S11 | `lending/patron/model/PatronRequestingCloseEndedHoldTest` | Close-ended hold of N days | Ends N days after it starts |
+| S11 | `lending/patron/model/PatronRequestingCloseEndedHoldTest` | Close-ended hold of N days | Ends N days after it starts; N is a whole number from 1 to 365 (D49: the original has no bound, and a hold of millions of days broke the patron's record) |
 | S12 | `lending/patron/model/PatronRequestingLastPossibleHoldTest` | The hold that makes exactly 5 | `BookPlacedOnHold` plus `MaximumNumberOfHoldsReached(5)` |
 | S13 | `lending/patron/model/PatronCancelingHoldTest` | Cancel own hold / a hold not held | `BookHoldCanceled` / `BookHoldCancelingFailed` |
 | S14 | `lending/patron/model/PatronCheckingOutBookTest` | Check out a book held by the patron / by someone else | `BookCheckedOut` / `BookCheckingOutFailed` |

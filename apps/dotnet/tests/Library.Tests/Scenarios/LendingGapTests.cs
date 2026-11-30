@@ -565,7 +565,8 @@ public sealed class LendingGapTests
     [TestMethod(DisplayName = "S11/R6: a holdDays whose till would leave the safe-integer range is a ValidationError on holdDays")]
     public void S11R6AHoldDaysWhoseTillWouldLeaveTheSafeIntegerRangeIsAValidationError()
     {
-        // Node: place-on-hold.ts:49-52 and :81-84 keep till a double; the C# port refuses it instead of wrapping.
+        // Both ports now refuse these values for one reason, the 365-day bound (D49); this C#-only test
+        // keeps the values that once reached the safe-integer edge.
         App app = CreateApp();
         PatronCreated patron = app.Lending.CreatePatron(new CreatePatronInput(PatronType.Regular));
         AddBook(app.Opened, "book-1");
