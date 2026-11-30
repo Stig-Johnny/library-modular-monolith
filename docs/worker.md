@@ -50,7 +50,11 @@ copy, the .NET build files must equal a root-owned pinned set, and only pinned b
 files with plain ASCII names are allowed in the .NET tree. Between stages the runner kills every leftover
 process in the check's unit and empties its scratch space, except the flow logs (runner r9, J07-5: one
 directory the flow tests write and a last `flows` stage compares with the diagrams, emptied when a check
-starts; which apps it compares is root-owned). Before tests run it scans the built class files and
+starts; which apps it compares is root-owned; r10, J07-4: the .NET tests write there too). Since runner r11
+(V-6, D53, TypeScript review addendum 6.13) every checkout's `node_modules` is a directory holding one link,
+`typescript`, to the root-owned reviewed install, and the runner refuses the verify and test stages unless
+`typescript.js` and its `package.json` resolve to those root-owned files with the pinned hashes (two fresh
+reviews; a fake link is refused). Before tests run it scans the built class files and
 assemblies for banned calls (best-effort, D28). Six fresh security reviews came before the install (ledger:
 [reviews/P9P10-sandbox.md](reviews/P9P10-sandbox.md)). **Verified:** the VM's verifier passes 57 of 57 checks;
 the Node checks still pass under the hardened unit; a probe test showed the unit's process list is readable,
