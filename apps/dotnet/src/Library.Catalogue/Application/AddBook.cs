@@ -2,7 +2,7 @@ using Library.Commons;
 
 namespace Library.Catalogue;
 
-// add-book.ts, the same steps in the same order: validate, brand the generated id, store, return the book.
+// add-book.ts, step for step: both ports must reject the same input with the same field.
 internal static class AddBookUseCase
 {
     public static Result<Book, ValidationError> Run(AddBookInput input, ApplicationPorts ports)
@@ -10,10 +10,10 @@ internal static class AddBookUseCase
         Result<Isbn, ValidationError> isbn = Isbn.Of(input.Isbn);
         if (!isbn.IsOk) return Result<Book, ValidationError>.Err(isbn.Error);
 
-        Result<string, ValidationError> title = Results.TrimmedNonEmpty("title", input.Title);
+        Result<string, ValidationError> title = BookDetails.TitleOf(input.Title);
         if (!title.IsOk) return Result<Book, ValidationError>.Err(title.Error);
 
-        Result<string, ValidationError> author = Results.TrimmedNonEmpty("author", input.Author);
+        Result<string, ValidationError> author = BookDetails.AuthorOf(input.Author);
         if (!author.IsOk) return Result<Book, ValidationError>.Err(author.Error);
 
         BookId id = Results.ValueOrThrow(BookId.Of(ports.Ids.Next()));

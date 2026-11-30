@@ -15,10 +15,6 @@ internal interface Patrons
 
 internal delegate BookForHold? FindAvailableBook(BookId bookId);
 
-internal delegate BookForHold? FindBookOnHold(BookId bookId, PatronId patronId);
-
-internal delegate BookForHold? FindCheckedOutBook(BookId bookId, PatronId patronId);
-
 internal sealed record ApplicationPorts(
     Patrons Patrons,
     FindAvailableBook FindAvailableBook,

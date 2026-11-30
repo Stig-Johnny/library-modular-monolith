@@ -71,43 +71,55 @@ public static class LibraryMain
     {
         CatalogueDatabase catalogueDatabase =
             CatalogueModule.OpenCatalogue(dependencies.CatalogueDatabase);
-        LendingDatabase lendingDatabase =
-            LendingModule.OpenLending(dependencies.LendingDatabase);
+        LendingDatabase? lendingDatabase = null;
+        try
+        {
+            lendingDatabase = LendingModule.OpenLending(dependencies.LendingDatabase);
 
-        Dictionary<string, ModulePorts> modules =
-            new Dictionary<string, ModulePorts>(StringComparer.Ordinal)
+            Dictionary<string, ModulePorts> modules =
+                new Dictionary<string, ModulePorts>(StringComparer.Ordinal)
+                {
+                    ["catalogue"] = catalogueDatabase.Ports,
+                    ["lending"] = lendingDatabase.Ports,
+                };
+            Bus bus = Buses.CreateBus(new BusOptions(modules));
+
+            CatalogueFacade catalogue = CatalogueModule.CreateCatalogue(
+                new CatalogueDependencies(catalogueDatabase, bus, dependencies.Clock, dependencies.Ids));
+            LendingFacade lending = LendingModule.CreateLending(
+                new LendingDependencies(lendingDatabase, bus, dependencies.Clock, dependencies.Ids));
+
+            bus.Seal();
+            Dispatcher dispatcher = Dispatchers.CreateDispatcher(
+                new DispatcherOptions(bus, dependencies.Clock, MaximumDeliveryAttempts));
+
+            return new ComposedLibrary(
+                catalogueDatabase,
+                lendingDatabase,
+                catalogue,
+                lending,
+                dispatcher);
+        }
+        catch
+        {
+            // A failed start must not leave a database file open.
+            if (lendingDatabase is not null)
             {
-                ["catalogue"] = catalogueDatabase.Ports,
-                ["lending"] = lendingDatabase.Ports,
-            };
-        Bus bus = Buses.CreateBus(new BusOptions(modules));
+                lendingDatabase.Dispose();
+            }
 
-        CatalogueFacade catalogue = CatalogueModule.CreateCatalogue(
-            new CatalogueDependencies(catalogueDatabase, bus, dependencies.Clock, dependencies.Ids));
-        LendingFacade lending = LendingModule.CreateLending(
-            new LendingDependencies(lendingDatabase, bus, dependencies.Clock, dependencies.Ids));
-
-        bus.Seal();
-        Dispatcher dispatcher = Dispatchers.CreateDispatcher(
-            new DispatcherOptions(bus, dependencies.Clock, MaximumDeliveryAttempts));
-
-        return new LibraryAppImplementation(
-            catalogueDatabase,
-            lendingDatabase,
-            catalogue,
-            lending,
-            dispatcher);
+            catalogueDatabase.Dispose();
+            throw;
+        }
     }
 
-    private sealed class LibraryAppImplementation : LibraryApp
+    private sealed class ComposedLibrary : LibraryApp
     {
         private readonly CatalogueDatabase _catalogueDatabase;
         private readonly LendingDatabase _lendingDatabase;
-        private readonly CatalogueFacade _catalogue;
-        private readonly LendingFacade _lending;
         private readonly Dispatcher _dispatcher;
 
-        public LibraryAppImplementation(
+        public ComposedLibrary(
             CatalogueDatabase catalogueDatabase,
             LendingDatabase lendingDatabase,
             CatalogueFacade catalogue,
@@ -116,14 +128,14 @@ public static class LibraryMain
         {
             _catalogueDatabase = catalogueDatabase;
             _lendingDatabase = lendingDatabase;
-            _catalogue = catalogue;
-            _lending = lending;
+            Catalogue = catalogue;
+            Lending = lending;
             _dispatcher = dispatcher;
         }
 
-        public CatalogueFacade Catalogue => _catalogue;
+        public CatalogueFacade Catalogue { get; }
 
-        public LendingFacade Lending => _lending;
+        public LendingFacade Lending { get; }
 
         public void Drain()
         {
@@ -137,11 +149,18 @@ public static class LibraryMain
                 MaximumDrainPasses);
         }
 
-        // Node's close(): the lending database first, then the catalogue database.
+        // Node's close(): lending is closed first, the reverse of opening, and finally
+        // closes the catalogue even when the lending close throws.
         public void Dispose()
         {
-            _lendingDatabase.Dispose();
-            _catalogueDatabase.Dispose();
+            try
+            {
+                _lendingDatabase.Dispose();
+            }
+            finally
+            {
+                _catalogueDatabase.Dispose();
+            }
         }
     }
 }
