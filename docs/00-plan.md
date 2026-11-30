@@ -33,7 +33,8 @@ improved, and first-pass quality is measured per job ([worker](worker.md#first-p
 ## Phases
 
 Order (D18): the J06 pilot slice, then CI and going public, then P9 and P10 (the same diagrams
-over .NET and Java), then J07. The other phases follow.
+over .NET and Java), then J07. The other phases follow. Changed by D54: after the demo, M1, P7 and
+P3's runtime layer come before P10, and P10 reads the original Java only.
 
 | # | Phase | Done when |
 |---|---|---|
@@ -48,7 +49,7 @@ over .NET and Java), then J07. The other phases follow.
 | P7 | PostgreSQL adapter: one schema and one role per module, two app instances in the race test (if the `pg` review is approved) | Same tests green on PostgreSQL |
 | P8 | Walkthrough script, "break the architecture" demo, provenance and review-effort table; a live view (D21): each backend streams the G5 event log over Server-Sent Events in one shared JSON format, and one static viewer shows it live or replays a recorded run | Owner dry run; the same viewer shows a TypeScript and a C# run |
 | P9 | Same diagrams, second language (D14): C#/.NET port of the pilot slice; a C# extractor feeding the same comparer; the .NET SDK, MSTest and Microsoft.Data.Sqlite reviewed and approved (D24, D27), installed in the worker VM with the lead's pinned build files (#51); built and tested in CI by the required `dotnet` job (#57, infra#906) | "design vs code" reported for TypeScript and C# from one set of contracts; the .NET pilot tests green |
-| P10 | Same diagrams, third language (D23): a Java port of the pilot slice built by the worker under the same contracts and gates, and a Java extractor feeding the same comparer, run on the port and, read only, on the original `ddd-by-examples/library`; the JDK (no build tool), JUnit and sqlite-jdbc reviewed and approved (D24, D27), to be pinned in the worker VM and CI | "design vs code" reported for TypeScript, C# and Java from one set of contracts; the Java pilot tests green; the original compared next to the ports |
+| P10 | Same diagrams, third language (D14, narrowed by D54): a Java extractor feeding the same comparer, run read only on the original `ddd-by-examples/library`, on the JDK's own compiler API (D24); no Java port, so JUnit and sqlite-jdbc (D27) stay approved but unused | "design vs code" reported for TypeScript and C#, and for the original Java next to them, from one set of contracts |
 
 ## AI discoverability (D51)
 
@@ -63,7 +64,8 @@ memory must be able to find and review any part of the code from direct links.
 ## Lighter, reusable verification (D52)
 
 From an external review passed on by the owner on 2026-11-30. Order ruled by the owner: J07-4 first,
-then V-1 to V-5, then V-6 and V-7; V-8 waits for its sizing; V-9 goes with the demo.
+then V-1 to V-5, then V-6 and V-7; V-8 waits for its sizing; V-9 goes with the demo. V-10 to V-12
+come from a peer review (D54) and follow V-7.
 
 | Step | Who | What | Done when |
 |---|---|---|---|
@@ -76,6 +78,9 @@ then V-1 to V-5, then V-6 and V-7; V-8 waits for its sizing; V-9 goes with the d
 | V-7 | lead | Split `tools/verify` into an engine (contract grammar, extractors, comparer, gates) and a per-repo config (layout, modules, allowed built-ins), inside this repository; no published package until a second repository needs it | The gates read every app-specific name from the config |
 | V-8 | lead | Size the C# extractor on Roslyn (the reviewed SDK ships `Microsoft.CodeAnalysis.CSharp.dll`), which needs a C# tool built before the gates under the build-file rules (D30); planned only after the sizing | A sizing note with the cost and the build-order change |
 | V-9 | lead | The observed-runtime view: the deployed demo's recorded flows compared with the diagrams, and the README names the version observed (with D-3/D-4) | The demo's flows compared, version named |
+| V-10 | lead | Who may hold which publisher (`events.md` says it is not checked): a gate that every `publisherFor(module, component)` call names the module and component of the file it is in, or the publishers handed out by `main.ts` and the call gated everywhere else; the same for C# | A fixture that publishes under another component's name fails the gate |
+| V-11 | lead | The C4 container diagram checked: its containers against `apps/` and each app's entry point (ADR 0004 leaves it documentation only) | A fixture with a container that has no app, or an app with no container, fails |
+| V-12 | lead | Shorter pages behind the 10-minute path: `verification/README.md` (624 lines) and `worker.md` (242) cut to what a reader needs, the rest linked | Each page at most half its length, nothing a gate or test cites lost |
 
 ### Verification budget (V-2)
 

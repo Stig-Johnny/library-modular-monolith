@@ -20,7 +20,7 @@ docs/architecture/   the one set of contracts (Mermaid); every app is checked ag
 apps/
   node/              the TypeScript port: src/, test/ (moved here unchanged)
   dotnet/            the C# port (P9)
-  java/              the Java port (P10)
+  java/              the Java port (P10; none since D54: P10 reads the original Java only)
 tools/verify/        the checker: the contract parser, one extractor per language that turns its app
                      into the same neutral model (modules, components, layers, events, tables), and
                      one comparer that reports design vs code per app

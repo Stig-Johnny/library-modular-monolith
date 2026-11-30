@@ -35,7 +35,10 @@ so the gate does not rely on regular expressions.
   writing our own.
 - A second candidate, the PostgreSQL driver `pg`, follows the same path: security review, then the
   owner's approval (P7).
-- We write the gates ourselves. They stay small and readable, and each has a broken fixture.
+- We write the gates ourselves, and each has a broken fixture. They are not small: after V-6, 6,479
+  lines of gate code and 4,743 of gate tests against 9,119 app lines (the plan's V-2 budget). Zero
+  third-party code is this experiment's constraint, not advice; a team would keep custom code only for
+  the contracts, the neutral model and the comparer (D54).
 
 ## Amendment, 2026-11-27: a linter (D20)
 

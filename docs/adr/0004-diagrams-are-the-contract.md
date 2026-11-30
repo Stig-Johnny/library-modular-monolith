@@ -15,7 +15,7 @@ Architecture diagrams usually go stale, because nothing connects them to the cod
 - Diagrams are **Mermaid** blocks in Markdown files under `docs/architecture/`. GitHub renders them;
   the gates parse the same block (grammar v1 in [Verification](../verification/README.md)).
 - Each enforceable diagram has one gate (G1–G5); the mapping is in [Verification](../verification/README.md).
-- The C4 context and container diagrams are documentation only.
+- The C4 context and container diagrams are documentation only (a container check is plan row V-11).
 - **Changing the architecture means changing the diagram first**, in the same pull request. The
   diff of the diagram is the architecture review.
 - **Ownership at scale:** each module's contract file is owned by that module's team (CODEOWNERS);

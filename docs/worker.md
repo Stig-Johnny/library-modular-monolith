@@ -69,7 +69,7 @@ that hand-made lock files were wrong (NuGet hashes a package without its signatu
 NuGet's own, and the lead derived the same 15 hashes independently. Six negative controls failed as they
 should: a collection expression (the gate refuses it; with the gate removed, the VM's scan of the built
 assembly refuses it), one test too few, a wrong SQLite version, a changed pinned file with the gate removed, and
-a build file in the repository root. No Java build has run yet (P10), and CI does not build .NET yet (#45 step 4).
+a build file in the repository root. No Java build has run, and none is planned (D54: P10 reads the original Java only); CI builds .NET in the required `dotnet` job.
 
 **First-run checklist (2026-11-29):** every drafted .NET and Java refusing fixture is refused by the VM's scan
 of the built output before any test runs, even with the repository gate removed. The run and five fresh reviews
