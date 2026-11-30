@@ -32,29 +32,69 @@ const NOT_TOKENIZABLE = /[^\t\n\x20-\x7e]/gu
 // concatenation or a call there makes the name computed.
 const DISPLAY_NAME = /\bDisplayName\s*=\s*(?=0\s*[,)])/g
 
+// P9-6 review R6: node:test forms this gate does not read as a title. Today every Node test file imports
+// exactly `import test from 'node:test'` and calls test(...) only, so each other form is refused.
+const OTHER_TEST_CALLS: ReadonlySet<string> = new Set(['describe', 'it', 'suite'])
+
+export type NodeTitles = {
+  titles: Array<{ title: string; line: number }>
+  /** test(...) calls with a computed title. */
+  skipped: number
+  /** Test forms the gate cannot read, each a violation. */
+  unreadable: Array<{ line: number; form: string }>
+}
+
 function isPunctuation(token: Token | undefined, value: string): boolean {
   return token?.type === 'punctuation' && token.value === value
 }
 
-/** The literal titles of one Node file's test(...) calls, and how many calls have a computed title. */
-export function nodeTitles(source: string, file: string): { titles: Array<{ title: string; line: number }>; skipped: number } {
+/** Is the string token at `index` the module of exactly `import test from 'node:test'`? */
+function isTestImport(tokens: readonly Token[], index: number): boolean {
+  const [keyword, binding, from] = [tokens[index - 3], tokens[index - 2], tokens[index - 1]]
+  return keyword?.type === 'identifier' && keyword.value === 'import' && binding?.type === 'identifier' &&
+    binding.value === 'test' && from?.type === 'identifier' && from.value === 'from'
+}
+
+/** The literal titles of one Node file's test(...) calls, the computed ones counted, and every unreadable form. */
+export function nodeTitles(source: string, file: string): NodeTitles {
   const escaped = source.replace(NOT_TOKENIZABLE, (char) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`)
   const { tokens } = tokenize(escaped, file)
-  const titles: Array<{ title: string; line: number }> = []
-  let skipped = 0
+  const found: NodeTitles = { titles: [], skipped: 0, unreadable: [] }
   tokens.forEach((token, index) => {
-    if (token.type !== 'identifier' || token.value !== 'test' || !isPunctuation(tokens[index + 1], '(')) return
-    // `pattern.test(...)` is a method, not node:test's test.
-    if (isPunctuation(tokens[index - 1], '.')) return
+    const next = tokens[index + 1]
+    const literal = tokens[index + 2]?.type === 'string'
+    if (token.type === 'string') {
+      if (token.value === 'node:test' && !isTestImport(tokens, index)) {
+        found.unreadable.push({ line: token.line, form: "a node:test import other than import test from 'node:test'" })
+      }
+      return
+    }
+    if (token.type !== 'identifier') return
+    if (isPunctuation(tokens[index - 1], '.')) {
+      // `pattern.test(x)` is a method; `t.test('...')` is a subtest the gate would not compare.
+      if (token.value === 'test' && isPunctuation(next, '(') && literal) found.unreadable.push({ line: token.line, form: ".test('...'), a subtest" })
+      return
+    }
+    if (OTHER_TEST_CALLS.has(token.value) && isPunctuation(next, '(')) {
+      found.unreadable.push({ line: token.line, form: `${token.value}(...)` })
+      return
+    }
+    if (token.value !== 'test' || isTestImport(tokens, index + 2)) return
+    if (!isPunctuation(next, '(')) {
+      // test.skip, test.only, test.todo, or test used as a value (an alias the gate could not follow).
+      const member = isPunctuation(next, '.') ? tokens[index + 2] : undefined
+      found.unreadable.push({ line: token.line, form: member === undefined ? 'test used as a value' : `test.${member.value}` })
+      return
+    }
     const title = tokens[index + 2]
     const after = tokens[index + 3]
     if (title?.type === 'string' && (isPunctuation(after, ',') || isPunctuation(after, ')'))) {
-      titles.push({ title: title.value, line: title.line })
+      found.titles.push({ title: title.value, line: title.line })
     } else {
-      skipped += 1
+      found.skipped += 1
     }
   })
-  return { titles, skipped }
+  return found
 }
 
 /** The literal DisplayName of each C# test in one file; codeView blanks comments, so a commented-out test has none. */
@@ -82,6 +122,9 @@ export function checkParity(repo: string, exceptions = PARITY_EXCEPTIONS): Parit
       const found = nodeTitles(readFileSync(absolute, 'utf8'), absolute)
       skipped += found.skipped
       for (const title of found.titles) titles.push({ ...title, file: `apps/node/test/${file}` })
+      for (const form of found.unreadable) {
+        violations.push(`apps/node/test/${file}:${form.line}: a test form the parity gate cannot read: ${form.form}`)
+      }
     } catch (error) {
       const failure = scanFailure(error, repo)
       violations.push(`${failure.file}:${failure.line}: cannot read the test titles: ${failure.message}`)

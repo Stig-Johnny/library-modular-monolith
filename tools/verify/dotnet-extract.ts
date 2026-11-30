@@ -11,7 +11,8 @@ import { elementAt, group } from './checked.ts'
 import { loadContracts } from './contracts.ts'
 import { codeView, csTokens, lineAt, type CsToken } from './dotnet-build-files.ts'
 import { compare, contractEdges, placeEdges, summaryLine, type Comparison, type Place } from './extract.ts'
-import { designedTables } from './g4-data.ts'
+import { checkStatement, designedTables } from './g4-data.ts'
+import type { Violation } from './gate.ts'
 import { relativeName } from './layout.ts'
 
 /** A finding in a C# file; `file` is relative to src/. */
@@ -44,6 +45,15 @@ const LENDING_FOLDERS: ReadonlyMap<string, string> = new Map([
 /** The two manifests, Node's catalogue/module.ts and lending/module.ts. */
 const MANIFEST_FILES = ['Library.Catalogue/CatalogueModule.cs', 'Library.Lending/LendingModule.cs']
 
+// P9-6 review R7: Node's lending/ holds only index.ts, database.ts and module.ts at its top (layout.ts).
+const LENDING_TOP_FILES: ReadonlySet<string> = new Set(['LendingModule.cs', 'LendingDatabase.cs', 'TestAccess.cs'])
+
+// After `(this`, these words make `this` a value, not an extension method's first parameter.
+const NOT_A_TYPE: ReadonlySet<string> = new Set(['as', 'is', 'switch', 'with'])
+
+// Manifest's two members (Commons/Event.cs): a with-expression that sets one builds another manifest.
+const MANIFEST_MEMBERS: ReadonlySet<string> = new Set(['Publishes', 'Handles'])
+
 // D40 (owner, 2026-11-30, "C#-only allowance (Recommended)"): C# has no re-exports, so the lending root
 // names the Commons and Catalogue types its components hand it (Bus, Clock, Result, BookId); Node's
 // lending/index.ts reaches the same types through the components' faces, which G1 does not count. Only
@@ -66,7 +76,8 @@ const DICTIONARY = ['new', 'Dictionary', '<', 'string', ',', 'IReadOnlyList', '<
 // A module's factory, as the repository gate names it (P9-2 security review S3): Library.<P>/<P>Database.cs.
 const FACTORY = /^Library\.([A-Za-z]+)\/\1Database\.cs$/
 
-const CREATE_TABLE = /\bCREATE\s+(?:TEMP\s+|TEMPORARY\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([^\s(]*)/gi
+// P9-6 review R8: a virtual table (FTS5 ships in e_sqlite3) is a created table too.
+const CREATE_TABLE = /\bCREATE\s+(?:TEMP\s+|TEMPORARY\s+|VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([^\s(]*)/gi
 
 /** One C# file: its raw text (for literals and lines), the tokens of its code view, and its place. */
 type Source = {
@@ -191,6 +202,9 @@ function placeOf(file: string): (Place & { namespace: string }) | { problem: str
   const module = PROJECT_MODULES.get(project)
   if (parts.length === 1 || module === undefined) {
     return { problem: `a C# file outside the projects (${[...PROJECT_MODULES.keys()].join(', ')})` }
+  }
+  if (module === 'lending' && parts.length === 2 && !LENDING_TOP_FILES.has(elementAt(parts, 1))) {
+    return { problem: `a top-level Lending file is one of ${[...LENDING_TOP_FILES].join(', ')}, as Node's lending/ holds only index.ts, database.ts and module.ts` }
   }
   if (module !== 'lending' || parts.length === 2) {
     const root = module === 'lending' && parts[1] === 'LendingModule.cs'
@@ -378,12 +392,55 @@ function record(found: Found, edge: string, source: Source, offset: number): voi
   if (!found.has(edge)) found.set(edge, { file: source.file, line: lineAt(source.text, offset) })
 }
 
-/** The index after `new Manifest(` for each manifest construction in a file. */
-function manifestStarts(tokens: readonly CsToken[]): number[] {
-  return tokens.flatMap((token, index) =>
-    token.value === 'new' && tokens[index + 1]?.value === 'Manifest' && tokens[index + 2]?.value === '('
-      ? [index + 3]
-      : [])
+/**
+ * Each manifest construction in a file, `new Manifest(` or `new Library.Commons.Manifest(` (any dotted
+ * prefix): the offset of its `new` and the index after its `(`.
+ */
+function manifestConstructions(tokens: readonly CsToken[]): Array<{ offset: number; start: number }> {
+  return tokens.flatMap((token, index) => {
+    if (token.value !== 'new') return []
+    const name = dottedName(tokens, index + 1)
+    const open = index + 2 * name.length
+    return name[name.length - 1] === 'Manifest' && tokens[open]?.value === '(' ? [{ offset: token.offset, start: open + 1 }] : []
+  })
+}
+
+/** Does the with-expression initialiser whose `{` is at `open` set a member of Manifest? */
+function setsManifest(tokens: readonly CsToken[], open: number): boolean {
+  let depth = 0
+  for (let at = open; at < tokens.length; at += 1) {
+    const value = elementAt(tokens, at).value
+    if (value === '{' || value === '(' || value === '[') depth += 1
+    else if (value === '}' || value === ')' || value === ']') depth -= 1
+    if (depth === 0) return false
+    if (depth === 1 && MANIFEST_MEMBERS.has(value) && tokens[at + 1]?.value === '=') return true
+  }
+  return false
+}
+
+/**
+ * C# forms that reach code without a name this check can see, refused outright (P9-6 review R1, R3, R4).
+ * None is in apps/dotnet today; Commons, which defines Manifest and Result, may build its own records.
+ */
+function refusedForms(source: Source, violations: DotnetViolation[]): void {
+  const commons = source.file.startsWith('Library.Commons/')
+  const manifest = MANIFEST_FILES.includes(source.file)
+  source.tokens.forEach((token, index) => {
+    const previous = source.tokens[index - 1]?.value
+    const next = source.tokens[index + 1]
+    let message: string | null = null
+    if (token.value === 'global' && next?.value === 'using') {
+      message = 'global using applies to every file of the project; write a using in each file (P9-6 review R1)'
+    } else if ((token.value === 'this' && previous === '(' && isIdentifier(next) && !NOT_A_TYPE.has(next.value))
+      || (token.value === 'extension' && previous !== '.' && (next?.value === '(' || next?.value === '<'))) {
+      message = 'an extension method reaches its namespace\'s callers without a name the extractor can see (P9-6 review R3)'
+    } else if (!commons && token.value === 'new' && next?.value === '(') {
+      message = 'target-typed new(...): name the type, so a manifest cannot be built where the events check does not read it (P9-6 review R4)'
+    } else if (token.value === 'with' && next?.value === '{' && (manifest || (!commons && setsManifest(source.tokens, index + 1)))) {
+      message = 'a with-expression on a manifest builds one the events check cannot read (P9-6 review R4)'
+    }
+    if (message !== null) violations.push(violationAt(source, token.offset, message))
+  })
 }
 
 /**
@@ -414,27 +471,58 @@ function manifestEdges(source: Source, start: number): Array<{ edge: string; off
   return { offset: reader.tokens[reader.at]?.offset ?? source.text.length }
 }
 
+/** G4's owner maps, from the data contract: each owner's tables, and each table's owner. */
+type SqlOwners = { owned: Map<string, Set<string>>; tableOwner: Map<string, string> }
+
+/** Add each table one factory literal creates (CREATE [TEMP|VIRTUAL] TABLE), at the literal's offset. */
+function createdTables(literal: string, offset: number, created: Map<string, number>, report: (offset: number, message: string) => void): void {
+  for (const match of literal.matchAll(CREATE_TABLE)) {
+    const name = group(match, 1)
+    if (!IDENTIFIER.test(name)) report(offset, `CREATE TABLE with a name this check cannot read: ${name}`)
+    else if (!created.has(name.toLowerCase())) created.set(name.toLowerCase(), offset)
+  }
+}
+
 /**
  * The table edges of one module's factory (`src/Library.<P>/<P>Database.cs`): each table of an owner list
  * (`CreateOwnerSql("<owner>", new string[] { "<table>", ... }, ...)`) is `owner --> table`, and each created
  * table in no owner list (the outbox, receipts, dead letters) is `<module> --> table`.
  */
-function factoryEdges(source: Source, module: string, found: Found, violations: DotnetViolation[]): void {
+function factoryEdges(source: Source, module: string, found: Found, sql: SqlOwners, violations: DotnetViolation[]): void {
   const report = (offset: number, message: string): void => {
     violations.push(violationAt(source, offset, message))
   }
-  // The repository gate lets a factory's Exec take only one plain string literal (P9-2 review S3), so every
-  // table it creates is in one.
+  // P9-6 review R2: codeView writes a raw or verbatim literal as `0` too, and keeps an interpolated one's `$`,
+  // so every string literal in a factory must be a plain "..." this check reads; none is skipped unread.
   const created = new Map<string, number>()
   for (const token of source.tokens) {
-    const literal = token.value === '0' ? plainString(source.text, token.offset) : null
-    if (literal === null) continue
-    for (const match of literal.matchAll(CREATE_TABLE)) {
-      const name = group(match, 1)
-      if (!IDENTIFIER.test(name)) report(token.offset, `CREATE TABLE with a name this check cannot read: ${name}`)
-      else if (!created.has(name.toLowerCase())) created.set(name.toLowerCase(), token.offset)
+    const first = source.text[token.offset]
+    if (token.value === '$' || (token.value === '0' && (first === '"' || first === '@'))) {
+      const literal = token.value === '0' ? plainString(source.text, token.offset) : null
+      if (literal === null) {
+        report(token.offset, 'a factory string literal must be a plain "..." literal, so this check reads its SQL; a raw, verbatim or interpolated literal, or another escape, hides it (P9-6 review R2)')
+        continue
+      }
+      createdTables(literal, token.offset, created, report)
     }
   }
+
+  // P9-6 review R5, G4's factory half: each Exec and Prepare literal passes Node's static statement check,
+  // with the module as owner, as checkData runs a database.ts statement.
+  source.tokens.forEach((token, index) => {
+    if ((token.value !== 'Exec' && token.value !== 'Prepare') || source.tokens[index - 1]?.value !== '.') return
+    const reader: Reader = { tokens: source.tokens, text: source.text, at: index + 1 }
+    const statement = take(reader, '(') ? takeString(reader) : null
+    if (statement === null || !take(reader, ')')) {
+      // A literal that is not plain was reported above.
+      const argument = source.tokens[index + 2]?.value
+      if (argument !== '0' && argument !== '$') report(token.offset, `.${token.value}( in a factory takes one plain string literal`)
+      return
+    }
+    const findings: Violation[] = []
+    checkStatement(statement.value, module, source.file, lineAt(source.text, statement.offset), true, sql.owned, sql.tableOwner, findings)
+    for (const finding of findings) violations.push({ file: finding.file, line: finding.line, message: `factory SQL: ${finding.message}` })
+  })
 
   const listed = new Set<string>()
   source.tokens.forEach((token, index) => {
@@ -523,7 +611,13 @@ export function extractDotnet(srcDir: string, contractsDir: string): DotnetResul
       for (let length = 1; length <= parts.length; length += 1) names.known.add(parts.slice(0, length).join('.'))
     }
 
+    // The same maps checkData builds from designedTables, for the factory statements.
+    const tableOwner = new Map(designedTables(contracts).map(({ owner, table }): [string, string] => [table, owner]))
+    const owned = new Map<string, Set<string>>()
+    for (const [table, owner] of tableOwner) owned.set(owner, (owned.get(owner) ?? new Set<string>()).add(table))
+
     for (const source of sources) {
+      refusedForms(source, violations)
       const from = source.place
       for (const reference of references(source, names, violations)) {
         const to = namespacePlace(reference.namespace)
@@ -534,17 +628,17 @@ export function extractDotnet(srcDir: string, contractsDir: string): DotnetResul
         if (edges.component !== null && !allowed) record(components, edges.component, source, reference.offset)
       }
 
-      const starts = manifestStarts(source.tokens)
+      const constructions = manifestConstructions(source.tokens)
       const manifest = MANIFEST_FILES.includes(source.file)
-      const extra = manifest ? starts.slice(1) : starts
-      for (const start of extra) {
-        violations.push(violationAt(source, elementAt(source.tokens, start - 3).offset, manifest
+      const extra = manifest ? constructions.slice(1) : constructions
+      for (const construction of extra) {
+        violations.push(violationAt(source, construction.offset, manifest
           ? 'manifest is not literal: one new Manifest(...) per manifest file'
           : 'new Manifest(...) outside the module manifests (CatalogueModule.cs, LendingModule.cs)'))
       }
       if (manifest) {
-        const first = starts[0]
-        const edges = first === undefined ? { offset: 0 } : manifestEdges(source, first)
+        const first = constructions[0]
+        const edges = first === undefined ? { offset: 0 } : manifestEdges(source, first.start)
         if ('offset' in edges) {
           violations.push(violationAt(source, edges.offset, 'manifest is not literal: new Manifest(<publishes>, <handles>) with literal dictionaries'))
         } else {
@@ -554,7 +648,7 @@ export function extractDotnet(srcDir: string, contractsDir: string): DotnetResul
 
       const factory = FACTORY.exec(source.file)
       const module = factory === null ? undefined : PROJECT_MODULES.get(`Library.${group(factory, 1)}`)
-      if (module !== undefined) factoryEdges(source, module, data, violations)
+      if (module !== undefined) factoryEdges(source, module, data, { owned, tableOwner }, violations)
     }
 
     const tableList = sources.find((source) => source.file === TABLE_LIST_FILE)

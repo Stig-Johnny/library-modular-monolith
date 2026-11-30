@@ -72,7 +72,7 @@ test('P9-6: an exception that matches no Node test, or that has a C# test, is st
 
 test('P9-6: a computed title is skipped and counted, and a .test( method is no test', () => {
   const titles = nodeTitles("test(`${name}: due() order`, () => {})\ntest('a' + b, () => {})\nassert.ok(pattern.test(text))\ntest('kept', () => {})\n", 'x.ts')
-  assert.deepEqual(titles, { titles: [{ title: 'kept', line: 4 }], skipped: 2 })
+  assert.deepEqual(titles, { titles: [{ title: 'kept', line: 4 }], skipped: 2, unreadable: [] })
 })
 
 test('P9-6: a non-ASCII character in a Node file reads back as itself', () => {
@@ -88,6 +88,32 @@ test('P9-6: a commented-out or computed C# name is not a C# test', () => {
       '[TestMethod(DisplayName = "literal")]\n',
   )
   assert.deepEqual(names, ['literal'])
+})
+
+test('P9-6 review R6: test forms the gate cannot read are each a violation', () => {
+  const found = nodeTitles([
+    "import { describe, it } from 'node:test'",
+    "describe('a group', () => {})",
+    "it('a case', () => {})",
+    "suite('a suite', () => {})",
+    "test.skip('skipped', () => {})",
+    "test('outer', (t) => t.test('a subtest', () => {}))",
+    'const check = test',
+    // A method with a computed argument (RegExp.test) is neither a test nor a refused form.
+    'assert.ok(pattern.test(text))',
+  ].join('\n'), 'x.ts')
+  assert.deepEqual(found.titles, [{ title: 'outer', line: 6 }])
+  assert.deepEqual(found.unreadable, [
+    { line: 1, form: "a node:test import other than import test from 'node:test'" },
+    { line: 2, form: 'describe(...)' },
+    { line: 3, form: 'it(...)' },
+    { line: 4, form: 'suite(...)' },
+    { line: 5, form: 'test.skip' },
+    { line: 6, form: ".test('...'), a subtest" },
+    { line: 7, form: 'test used as a value' },
+  ])
+  const result = parityOf({ [NODE_TEST]: "import test from 'node:test'\n\ndescribe('a group', () => {})\n" }, [])
+  assert.deepEqual(result.violations, [`${NODE_TEST}:3: a test form the parity gate cannot read: describe(...)`])
 })
 
 test('P9-6: the listed exceptions are the closing test and S-10', () => {

@@ -458,10 +458,12 @@ const DRIVER_FILE = 'src/Library.Commons/SqliteDatabase.cs'
 const FACTORY = /^src\/Library\.([A-Za-z]+)\/\1Database\.cs$/
 
 /**
- * Where a C# word may stand, by file (relative to apps/dotnet). Until the C# extractor (P9-6) holds G2 and
- * G4 for the .NET port, these rules keep the SQL capability the only way from a module's code to its
- * tables: the driver only in Commons' SqliteDatabase.cs, SqlText only in its own files, and Exec, Prepare
- * and Open only in a module's factory, Exec and Prepare each with one plain string literal.
+ * Where a C# word may stand, by file (relative to apps/dotnet). These rules keep the SQL capability the only
+ * way from a module's code to its tables: the driver only in Commons' SqliteDatabase.cs, SqlText only in its
+ * own files, and Exec, Prepare and Open only in a module's factory, Exec and Prepare each with one literal.
+ * The C# extractor (dotnet-extract.ts, P9-6) holds G4's factory half: it runs each factory Exec and Prepare
+ * literal through g4-data.ts's checkStatement and refuses any factory literal that is not a plain "...".
+ * G2 (layers) has no C# counterpart yet.
  */
 export function checkCSharpPlacement(file: string, text: string): Array<{ line: number; message: string }> {
   const production = file.startsWith('src/')

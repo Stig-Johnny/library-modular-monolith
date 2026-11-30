@@ -305,8 +305,11 @@ function ownTablesFor(
   return own
 }
 
-/** Analyse one template or factory call argument for its owner, appending every violation. */
-function checkStatement(
+/**
+ * Analyse one template or factory call argument for its owner, appending every violation. The C# extractor
+ * (dotnet-extract.ts) runs each C# factory's Exec and Prepare literal through it, as the factory case here.
+ */
+export function checkStatement(
   text: string,
   owner: string,
   file: string,

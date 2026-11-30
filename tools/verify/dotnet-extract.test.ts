@@ -96,7 +96,15 @@ const GOOD: Readonly<Record<string, string>> = {
     '{',
     '}',
   ),
-  'Library.Commons/Ports.cs': lines('namespace Library.Commons;', '', 'public sealed class Clock', '{', '}'),
+  'Library.Commons/Ports.cs': lines(
+    'namespace Library.Commons;',
+    '',
+    'public sealed class Clock',
+    '{',
+    '}',
+    '',
+    'public sealed record Manifest(object Publishes, object Handles);',
+  ),
   'Library.Commons/Tables.cs': tableList(DATA_TABLES),
   'Library.Catalogue/Domain/Book.cs': lines(
     'using Library.Commons;',
@@ -257,9 +265,9 @@ test('P9-6: a namespace that does not match the file\'s folder fails', () => {
 })
 
 test('P9-6: a file without a namespace may not declare a type', () => {
-  const result = extractTree({ ...GOOD, 'Library.Lending/Loose.cs': lines('public sealed class Loose', '{', '}') })
+  const result = extractTree({ ...GOOD, 'Library.Catalogue/Loose.cs': lines('public sealed class Loose', '{', '}') })
   assert.deepEqual(result.violations, [
-    { file: 'Library.Lending/Loose.cs', line: 1, message: 'a file that declares a type declares its namespace' },
+    { file: 'Library.Catalogue/Loose.cs', line: 1, message: 'a file that declares a type declares its namespace' },
   ])
 })
 
@@ -323,6 +331,7 @@ test('P9-6/D39: a created table in no designed edge fails', () => {
     ),
   })
   assert.deepEqual(result.violations, [
+    { file: 'Library.Lending/LendingDatabase.cs', line: 11, message: 'factory SQL: table not in data: lending_cache' },
     { file: 'Library.Lending/LendingDatabase.cs', line: 11, message: 'table not in data: lending --> lending_cache' },
   ])
 })
@@ -383,6 +392,134 @@ test('P9-6/S-10: Tables.All must list exactly the data contract\'s tables, as a 
   assert.deepEqual(extractTree(withoutList).violations, [
     { file: 'Library.Commons/Tables.cs', line: 1, message: 'Tables.All is missing (S-10)' },
   ])
+})
+
+/** The violations of GOOD with one more file (or one replaced). */
+function violationsWith(file: string, text: string): DotnetResult['violations'] {
+  return extractTree({ ...GOOD, [file]: text }).violations
+}
+
+/** A file in a Lending component folder whose line 5 is `member`. */
+function memberFile(namespace: string, member: string): string {
+  return lines(`namespace ${namespace};`, '', 'internal static class Probe', '{', `    ${member}`, '}')
+}
+
+const FACTORY_FILE = 'Library.Lending/LendingDatabase.cs'
+const PATRON_FILE = 'Library.Lending/Patron/Application/Probe.cs'
+
+test('P9-6 review R1: global using is refused, wherever it stands', () => {
+  assert.deepEqual(violationsWith('Library.Lending/Book/Domain/Usings.cs', lines('global using Library.Lending.Book;', '', 'namespace Library.Lending.Book;')), [
+    {
+      file: 'Library.Lending/Book/Domain/Usings.cs',
+      line: 1,
+      message: 'global using applies to every file of the project; write a using in each file (P9-6 review R1)',
+    },
+  ])
+})
+
+test('P9-6 review R2: a raw, verbatim or interpolated literal in a factory is refused, never skipped', () => {
+  const refused = {
+    file: FACTORY_FILE,
+    line: 11,
+    message: 'a factory string literal must be a plain "..." literal, so this check reads its SQL; a raw, verbatim or interpolated literal, or another escape, hides it (P9-6 review R2)',
+  }
+  for (const statement of [
+    'database.Exec("""CREATE TABLE IF NOT EXISTS lending_cache (id TEXT PRIMARY KEY)""");',
+    'database.Exec(@"CREATE TABLE IF NOT EXISTS lending_cache (id TEXT PRIMARY KEY)");',
+    'database.Exec($"CREATE TABLE IF NOT EXISTS {Name} (id TEXT PRIMARY KEY)");',
+  ]) {
+    assert.deepEqual(violationsWith(FACTORY_FILE, lendingDatabase(statement, '"books"')), [refused], statement)
+  }
+})
+
+test('P9-6 review R3: an extension method and an extension block are refused', () => {
+  const refused = {
+    file: PATRON_FILE,
+    line: 5,
+    message: 'an extension method reaches its namespace\'s callers without a name the extractor can see (P9-6 review R3)',
+  }
+  assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static string Key(this PatronId id) => id.Value;')), [refused])
+  assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'extension(PatronId id) { internal string Key => id.Value; }')), [refused])
+})
+
+test('P9-6 review R4: a manifest built any other way than the one literal is refused', () => {
+  const at = (message: string): DotnetResult['violations'] => [{ file: PATRON_FILE, line: 5, message }]
+  assert.deepEqual(
+    violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static readonly object Other = new Library.Commons.Manifest(null!, null!);')),
+    at('new Manifest(...) outside the module manifests (CatalogueModule.cs, LendingModule.cs)'),
+  )
+  assert.deepEqual(
+    violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static readonly Manifest Other = new(null!, null!);')),
+    at('target-typed new(...): name the type, so a manifest cannot be built where the events check does not read it (P9-6 review R4)'),
+  )
+  assert.deepEqual(
+    violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static Manifest Copy(Manifest manifest) => manifest with { Publishes = null! };')),
+    at('a with-expression on a manifest builds one the events check cannot read (P9-6 review R4)'),
+  )
+  // A with-expression that sets no Manifest member (LendingPatron's `patron with { Holds = ... }`) is fine.
+  assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static PatronId Copy(PatronId id) => id with { Value = "x" };')), [])
+  const second = lines(
+    lendingModule('["book"] = new string[] { "BookDuplicateHoldFound" },'),
+    'internal static class Spare',
+    '{',
+    '    internal static readonly object Other = new Manifest(null!, null!);',
+    '}',
+  )
+  assert.deepEqual(violationsWith('Library.Lending/LendingModule.cs', second), [
+    { file: 'Library.Lending/LendingModule.cs', line: 21, message: 'manifest is not literal: one new Manifest(...) per manifest file' },
+  ])
+})
+
+test('P9-6 review R5: each factory statement passes G4\'s factory check, ?1-style placeholders included', () => {
+  const sql = (statement: string): DotnetResult['violations'] => violationsWith(FACTORY_FILE, lendingDatabase(statement, '"books"'))
+  const at = (...messages: string[]): DotnetResult['violations'] => messages.map((message) => ({ file: FACTORY_FILE, line: 11, message }))
+  assert.deepEqual(sql('database.Prepare("SELECT * FROM lending_outbox WHERE event_id = ?1 AND seq = ?2");'), [])
+  assert.deepEqual(sql(`database.Exec("ATTACH DATABASE 'catalogue.sqlite' AS c");`), at('factory SQL: SQL G4 cannot analyse (ATTACH)'))
+  assert.deepEqual(
+    sql('database.Prepare("SELECT * FROM c.catalogue_book");'),
+    at('factory SQL: table not in data: c', 'factory SQL: table of another owner: catalogue_book (owned by catalogue)'),
+  )
+  assert.deepEqual(
+    sql('database.Prepare("SELECT * FROM catalogue_book");'),
+    at('factory SQL: table of another owner: catalogue_book (owned by catalogue)'),
+  )
+})
+
+test('P9-6 review R7: a top-level Lending file other than the root, the factory and TestAccess.cs is refused', () => {
+  assert.deepEqual(violationsWith('Library.Lending/Helpers.cs', lines('namespace Library.Lending;', '', 'internal static class Helpers', '{', '}')), [
+    {
+      file: 'Library.Lending/Helpers.cs',
+      line: 1,
+      message: 'a top-level Lending file is one of LendingModule.cs, LendingDatabase.cs, TestAccess.cs, as Node\'s lending/ holds only index.ts, database.ts and module.ts',
+    },
+  ])
+})
+
+test('P9-6 review R8: a virtual table is a created table, and ALTER TABLE is refused', () => {
+  assert.deepEqual(violationsWith(FACTORY_FILE, lendingDatabase('database.Exec("CREATE VIRTUAL TABLE lending_search USING fts5(body)");', '"books"')), [
+    { file: FACTORY_FILE, line: 11, message: 'factory SQL: SQL G4 cannot analyse (statement)' },
+    { file: FACTORY_FILE, line: 11, message: 'table not in data: lending --> lending_search' },
+  ])
+  assert.deepEqual(violationsWith(FACTORY_FILE, lendingDatabase('database.Exec("ALTER TABLE books RENAME TO lending_books");', '"books"')), [
+    { file: FACTORY_FILE, line: 11, message: 'factory SQL: SQL G4 cannot analyse (statement)' },
+  ])
+})
+
+test('P9-6 review R10: using static, a using alias and global:: are references; a ?. member is not', () => {
+  const patronToBook = (line: number): DotnetResult['violations'] => [
+    { file: PATRON_FILE, line, message: 'component edge not in lending-components: patron --> book' },
+  ]
+  const usingFile = (directive: string): string => lines(directive, '', 'namespace Library.Lending.Patron;', '', 'internal static class Probe', '{', '}')
+  assert.deepEqual(violationsWith(PATRON_FILE, usingFile('using static Library.Lending.Book.LendingBook;')), patronToBook(1))
+  assert.deepEqual(violationsWith(PATRON_FILE, usingFile('using Found = Library.Lending.Book.LendingBook;')), patronToBook(1))
+  assert.deepEqual(
+    violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static global::Library.Lending.Book.LendingBook? Find() => null;')),
+    patronToBook(5),
+  )
+  // From the global namespace, Book is no namespace: C# would not find it either.
+  assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static global::Book.LendingBook? Find() => null;')), [])
+  // `hold?.Book.LendingBook` is a member of a value; without the ?. skip it would read as patron --> book.
+  assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static object? Find(Probe? hold) => hold?.Book.LendingBook;')), [])
 })
 
 // The real tree today: the root's references to Commons and Catalogue are D40's allowance, so
