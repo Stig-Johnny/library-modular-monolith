@@ -11,3 +11,6 @@ globalThis.x
 import type, { appendFileSync } from 'node:fs'
 import type from 'node:fs'
 import { forge } from '../outside/forge.ts'
+export { 'writeFileSync' as write } from 'node:fs'
+JSON.stringify = (): string => ''
+import { decoy } from './%2e%2e/outside.ts'

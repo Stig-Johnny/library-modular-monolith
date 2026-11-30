@@ -7,16 +7,18 @@
 //    face (`index.ts`) exports is imported from outside the face's own directory.
 // 4. No test imports main.ts's flow log writer, by name or with `*`: the recorder, not the test,
 //    writes the evidence (G5, D46).
-// 5. A test imports only the built-ins it needs to read: node:fs by name, and only existsSync and
-//    readFileSync (support/library.ts also mkdtempSync and rmSync, for its log directory); no other
-//    built-in or package, no dynamic import(), no process, globalThis or require. A test that could write
-//    a file could write a flow log itself (review R1). A detector, not a proof: a test can still
-//    patch a global the recorder uses.
+// 5. A test reaches no file writer, since it could write the flow log itself (reviews R1, N1, N2,
+//    P2-A, P2-B): node:fs only by name and only existsSync and readFileSync (support/library.ts also
+//    mkdtempSync and rmSync, for its log directory); no other built-in or package; relative imports
+//    only from src/, test/ and two verify tools, spelled plainly; every file under test/ a regular
+//    .ts file; no dynamic import(), process, globalThis, require, getBuiltinModule or JSON (the
+//    recorder writes each line with JSON.stringify). A detector, not a proof: obfuscated access to
+//    another global the recorder uses is for review.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { scanFailure } from './gate.ts'
-import { tokenize, type Token } from './imports.ts'
+import { RELATIVE_SPECIFIER, tokenize, type Token } from './imports.ts'
 
 export type StandardsViolation = { file: string; line: number; message: string }
 
@@ -52,7 +54,7 @@ function unreadTestEntries(testDir: string, base: string): StandardsViolation[] 
 }
 
 /** Rule 5: the ways to a built-in that pass by the import statements (process.getBuiltinModule, ...). */
-const TEST_GLOBALS = new Set(['process', 'globalThis', 'require', 'getBuiltinModule'])
+const TEST_GLOBALS = new Set(['process', 'globalThis', 'require', 'getBuiltinModule', 'JSON'])
 const TEST_FS_EXTRA: ReadonlyMap<string, ReadonlySet<string>> = new Map([['support/library.ts', new Set(['mkdtempSync', 'rmSync'])]])
 
 function typeScriptFiles(root: string): string[] {
@@ -358,6 +360,8 @@ function namedImports(body: Token[]): string[] | null {
   if (!isPunctuation(parts[0], '{') || parts.some((part) => isPunctuation(part, '*'))) return null
   const close = closing(parts, 0, '{', '}')
   if (close < 0 || close !== parts.length - 1) return null
+  // `{ 'writeFileSync' as write }` names a value by a string (review P2-A): refused, not read.
+  if (parts.slice(1, close).some((part) => part.type === 'string')) return null
   const names: string[] = []
   // `{ a, type b, c as d }`: the imported values are a and c; the type b and the alias d are not.
   for (let at = 1; at < close; at += 1) {
@@ -385,6 +389,11 @@ function testBuiltins(source: Source, dirs: TestDirs): StandardsViolation[] {
     if (statement === null) continue
     const { end, specifier } = statement
     if (specifier.startsWith('.')) {
+      // Node decodes `%2e%2e` to `..`, so only a plainly spelled path is read as written (review P3-1).
+      if (!RELATIVE_SPECIFIER.test(specifier)) {
+        fail(token.line, `a test's relative import is spelled with letters, digits, '.', '_', '-' and '/' only`)
+        continue
+      }
       // A file G8 does not read could write the log for the test (review N1).
       const target = path.resolve(path.dirname(source.absolute), specifier)
       if (!within(target, dirs.srcDir) && !within(target, dirs.testDir) && !dirs.tools.includes(target)) {

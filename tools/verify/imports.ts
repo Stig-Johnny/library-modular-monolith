@@ -56,7 +56,7 @@ const REGEX_AFTER_KEYWORD = new Set([
 // letter could split or disguise a token, so such a file cannot be analysed.
 const DISALLOWED_CHARACTER = /[^\t\n\x20-\x7e]/
 // Second review addition: relative specifiers use only these characters (URL and path agree).
-const RELATIVE_SPECIFIER = /^\.\.?\/[A-Za-z0-9._/-]+$/
+export const RELATIVE_SPECIFIER = /^\.\.?\/[A-Za-z0-9._/-]+$/
 const BUILTIN_SPECIFIER = /^node:[a-z0-9_/]+$/
 
 // Hazards that matter only when they are not a property name.
