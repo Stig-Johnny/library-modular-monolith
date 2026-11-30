@@ -76,13 +76,14 @@ const ALLOWED_NAMESPACES = ['System', 'System.Collections', 'System.Collections.
 const REFUSED_ROOTS: ReadonlySet<string> = new Set(['Microsoft', 'SQLitePCL'])
 // ImplicitUsings makes System.IO, System.Net.Http and System.Threading visible in every file without a name
 // the allow-list could see, so their types that reach the outside are refused by name.
-const BUILTIN_TYPES: ReadonlySet<string> = new Set(['File', 'Directory', 'Path', 'FileInfo', 'DirectoryInfo', 'FileStream',
-  'Stream', 'StreamReader', 'StreamWriter', 'TextReader', 'TextWriter', 'HttpClient', 'Socket', 'TcpClient', 'Dns',
-  'Process', 'Console', 'Environment', 'Random', 'RandomNumberGenerator',
-  // #94 review Y10.
-  'HttpMessageInvoker', 'SocketsHttpHandler', 'FileSystemWatcher', 'DriveInfo',
-  // #94 confirm-3: a handler subclass sends requests without naming HttpClient.
-  'HttpMessageHandler', 'HttpClientHandler', 'DelegatingHandler', 'HttpRequestMessage'])
+// Grouped by what each reaches (#94 review Y10 and confirm-3 added to them).
+const FILE_TYPES = ['File', 'Directory', 'Path', 'FileInfo', 'DirectoryInfo', 'FileStream', 'Stream', 'StreamReader',
+  'StreamWriter', 'TextReader', 'TextWriter', 'FileSystemWatcher', 'DriveInfo']
+// A handler subclass sends requests without naming HttpClient.
+const NETWORK_TYPES = ['HttpClient', 'HttpMessageInvoker', 'SocketsHttpHandler', 'HttpMessageHandler', 'HttpClientHandler',
+  'DelegatingHandler', 'HttpRequestMessage', 'Socket', 'TcpClient', 'Dns']
+const HOST_TYPES = ['Process', 'Console', 'Environment', 'Random', 'RandomNumberGenerator']
+const BUILTIN_TYPES: ReadonlySet<string> = new Set([...FILE_TYPES, ...NETWORK_TYPES, ...HOST_TYPES])
 
 // #94 review Y4: P/Invoke runs native code no gate reads, so these words are refused in every file of src.
 const NATIVE_WORDS: ReadonlySet<string> = new Set(['DllImport', 'DllImportAttribute', 'LibraryImport',
