@@ -87,7 +87,7 @@ export function parse(text: string, file: string): TS.SourceFile {
 type SyntaxNode = Parameters<typeof ts.forEachChild>[0]
 
 /** The node type a node test proves: the tree's types are named only through the tests 6.11 allows. */
-type Proven<Test> = Test extends (node: SyntaxNode) => node is infer Kind ? Kind : never
+type Proven<Test> = Test extends (node: SyntaxNode) => node is infer Kind extends SyntaxNode ? Kind : never
 
 /** A piece of a template literal: a whole template without substitutions, or its head, a middle or its tail. */
 type Piece =
