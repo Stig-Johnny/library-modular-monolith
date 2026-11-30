@@ -42,7 +42,7 @@ test('V-6: a syntax error fails closed at its line', () => {
 })
 
 test('V-6: the text check still comes first: a non-ASCII character fails before the parser runs', () => {
-  importErrorAt(() => parse('const a = 1\nconst b = "é"\n)\n', 'text.ts'), 2, /character not allowed \(ASCII and LF only\): U\+00E9/)
+  importErrorAt(() => parse('const a = 1\nconst b = "\u00e9"\n)\n', 'text.ts'), 2, /character not allowed \(ASCII and LF only\): U\+00E9/)
 })
 
 test('V-6: a declaration file name is refused, since the parser reads it as ambient (addendum 6.11)', () => {
