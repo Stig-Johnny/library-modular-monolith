@@ -12,6 +12,8 @@ import { diagnosticsOf, parse } from './source.ts'
 const ALLOWED = new Set([
   'createSourceFile', 'getLineAndCharacterOfPosition', 'version', 'ScriptTarget', 'ScriptKind', 'JSDocParsingMode',
   'SourceFile', 'createScanner', 'forEachChild', 'SyntaxKind', 'NodeFlags', 'LanguageVariant', 'TokenFlags',
+  // V-6 step 2 (tokensOf): node tests from nodeTests.ts, each a node.kind comparison (6.11).
+  'isRegularExpressionLiteral', 'isNoSubstitutionTemplateLiteral', 'isTemplateHead', 'isTemplateMiddle', 'isTemplateTail',
 ])
 
 function importErrorAt(run: () => unknown, line: number, message: RegExp): void {
@@ -57,6 +59,25 @@ test('V-6: source.ts uses nothing of typescript outside the addendum 6.11 list, 
   assert.deepEqual(named.filter((name) => !ALLOWED.has(name)), [])
   assert.ok(named.includes('createSourceFile'), 'the scan found no ts.<name> at all')
   assert.equal(/^export\b[^\n]*\bts\b/m.test(text), false, 'source.ts exports ts')
+})
+
+/** The services layer's node methods (6.11 "still not allowed"), called with a dot or a bracket string. */
+const NODE_METHODS = 'getText|getFullText|getStart|getFullStart|getEnd|getWidth|getChildren|getChildCount|getChildAt|' +
+  'getFirstToken|getLastToken|forEachChild|getSourceFile'
+
+function nodeMethodCalls(text: string): string[] {
+  // ts.forEachChild is the allowed function; the same name after any other receiver is the node method.
+  const pattern = new RegExp(`(?<!\\bts)\\.(?:${NODE_METHODS})\\b|\\[\\s*['"\`](?:${NODE_METHODS})['"\`]\\s*\\]`, 'g')
+  return [...text.matchAll(pattern)].map((match) => match[0])
+}
+
+test('V-6 step 2: source.ts calls no services node method, only the function ts.forEachChild (review P3)', () => {
+  assert.deepEqual(nodeMethodCalls(readFileSync(path.join(import.meta.dirname, 'source.ts'), 'utf8')), [])
+  // Negative control: each banned form is found, the allowed function is not.
+  assert.deepEqual(
+    nodeMethodCalls("node.getText(); n.getStart(f); node['getChildren'](); node.forEachChild(v); x.getSourceFile(); ts.forEachChild(node, v)"),
+    ['.getText', '.getStart', "['getChildren']", '.forEachChild', '.getSourceFile'],
+  )
 })
 
 /** Every .ts file under tools/verify, tests, types and fixtures included, relative to it. */
