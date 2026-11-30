@@ -17,7 +17,23 @@ const architectureDir = path.resolve(import.meta.dirname, '../../../../docs/arch
 
 type Copy = { isbn: string; bookType: string; libraryBranchId: string }
 
-export function openTestLibrary(): { library: Library; clock: FakeClock; flowLogDir: string } {
+/**
+ * Where the flow tests' logs go (J07-5, D45): one directory the runner and CI compare with the
+ * diagrams after all tests (`tools/verify/flows.ts --logs <it>`). The app writes `node/<flow>.jsonl`
+ * there through main.ts; no test writes a file (G8 rule 5).
+ */
+const SHARED_FLOW_LOGS = path.join(tmpdir(), 'library-flow-logs')
+
+/**
+ * The app for one test. A flow test passes `{ sharedFlowLogs: true }` so its log is kept for the
+ * compare step; every other test gets a fresh directory of its own, removed on close, so no test can
+ * read another test's log and no stray recording reaches the compare step.
+ */
+export function openTestLibrary(options: { sharedFlowLogs: boolean } = { sharedFlowLogs: false }): {
+  library: Library
+  clock: FakeClock
+  flowLogDir: string
+} {
   const clock = new FakeClock(1_000_000)
   let next = 0
   const ids = {
@@ -26,8 +42,7 @@ export function openTestLibrary(): { library: Library; clock: FakeClock; flowLog
       return `id-${next}`
     },
   }
-  // One fresh directory per test, so no test can read another test's log.
-  const flowLogDir = mkdtempSync(path.join(tmpdir(), 'flow-log-'))
+  const flowLogDir = options.sharedFlowLogs ? SHARED_FLOW_LOGS : mkdtempSync(path.join(tmpdir(), 'flow-log-'))
   const opened = createLibrary({
     catalogueDatabase: ':memory:',
     lendingDatabase: ':memory:',
@@ -39,7 +54,7 @@ export function openTestLibrary(): { library: Library; clock: FakeClock; flowLog
     ...opened,
     close() {
       opened.close()
-      rmSync(flowLogDir, { recursive: true, force: true })
+      if (!options.sharedFlowLogs) rmSync(flowLogDir, { recursive: true, force: true })
     },
   }
   return { library, clock, flowLogDir }

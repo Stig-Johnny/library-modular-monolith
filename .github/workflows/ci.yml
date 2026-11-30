@@ -57,7 +57,18 @@ jobs:
       # Last: the tests run repository code, which must not be able to change the gates or the
       # compiler that judged it (the .NET toolchain review, docs/security/dotnet-sdk-review.md).
       - name: Tests
+        env:
+          # J07-5: the flow tests' logs land in <TMPDIR>/library-flow-logs for the next step.
+          TMPDIR: ${{ runner.temp }}
         run: node --disallow-code-generation-from-strings --test --test-reporter=spec
+
+      # J07-5 (D45, G5): after all tests, every Node flow log against its diagram. The tests ran
+      # repository code, so first prove they changed nothing in the checkout the comparer runs from.
+      - name: Flows (G5)
+        run: |
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+          node --disallow-code-generation-from-strings tools/verify/flows.ts --logs "${{ runner.temp }}/library-flow-logs" --app node=full
 
   # .NET (#45 step 4): the reviewed SDK and packages under docs/security/dotnet-sdk-review.md C1-C9 and
   # nuget-mstest-sqlite-review.md 6.1-6.2. Every download is hash-checked before use; no setup-dotnet action; the
