@@ -50,7 +50,7 @@ over .NET and Java), then J07. The other phases follow.
 | P9 | Same diagrams, second language (D14): C#/.NET port of the pilot slice; a C# extractor feeding the same comparer; the .NET SDK, MSTest and Microsoft.Data.Sqlite reviewed and approved (D24, D27), installed in the worker VM with the lead's pinned build files (#51); built and tested in CI by the required `dotnet` job (#57, infra#906) | "design vs code" reported for TypeScript and C# from one set of contracts; the .NET pilot tests green |
 | P10 | Same diagrams, third language (D23): a Java port of the pilot slice built by the worker under the same contracts and gates, and a Java extractor feeding the same comparer, run on the port and, read only, on the original `ddd-by-examples/library`; the JDK (no build tool), JUnit and sqlite-jdbc reviewed and approved (D24, D27), to be pinned in the worker VM and CI | "design vs code" reported for TypeScript, C# and Java from one set of contracts; the Java pilot tests green; the original compared next to the ports |
 
-## The demo on Cloudflare (D41-D45)
+## The demo on Cloudflare (D41-D48)
 
 Asked by the owner on 2026-11-30. Each step lands as its own reviewed PR, diagram first.
 
@@ -58,7 +58,7 @@ Asked by the owner on 2026-11-30. Each step lands as its own reviewed PR, diagra
 |---|---|---|---|
 | J07-1 | lead | The G5 comparer `tools/verify/flows.ts` and its tests: one log format (D21), the comparison rules (D10, D12), the `full` and `from-use-case` modes (D41), the command line (D45); flow diagrams name their flow (`%% test: <flow-name>`). **Done** (#103) | The comparer proven able to fail by `flows.test.ts` |
 | J07-2 | lead | Node's recorder and flow logs (lead work: the recorder is the evidence, so no test may write it; D46 lets only `main.ts` write the file): the add-book-instance and duplicate-hold flow tests write `<logs>/node/<flow-name>.jsonl`. **Built** (#105): both record and compare inline (D45); the step is done when its "Done when" holds, after place-on-hold's log (J07-3, its diagram starts with the HTTP request) and one log directory for `flows.ts` (J07-5) | The Node logs pass `flows.ts --app node=full` |
-| J07-3 | lead, then worker | Node's patron-profile HTTP endpoint (`node:http`), recorded from the request on | place-on-hold's Node log starts at `POST /profiles/{patronId}/holds` |
+| J07-3 | lead, then worker | Node's patron-profile HTTP endpoint (`node:http`), recorded from the request on. **Built** (#111): the lead's tests first, the route and its server by the DeepSeek worker | place-on-hold's Node log starts at `POST /profiles/{patronId}/holds` |
 | J07-4 | lead, then worker | The C# recorder and flow logs, from the use case on (D41) | The C# logs pass `flows.ts --app dotnet=from-use-case` |
 | J07-5 | lead | Runner r9 and the CI step: after all app tests, `flows.ts` compares every log (D45) | `design vs tests: <app> flows` lines for Node and C# in the VM and CI; a broken log fails both |
 | J07-6 | lead, then worker | The version-conflict test with two dispatchers (concurrency test 2) | The second write fails with `AggregateRootIsStale`, retries and ends in test 1's final state |

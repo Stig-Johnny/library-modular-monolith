@@ -241,8 +241,11 @@ and is owned by the module. The same rules run again at runtime inside the capab
 **Built (J07-1, #103):** the log format, the comparer and its command line in
 `tools/verify/flows.ts`, each rule proven able to fail by `flows.test.ts`. **Built (J07-2, #105):**
 Node's recorder; the add-book-instance and duplicate-hold flow tests record their flow and compare it
-inline (D45). **To come:** the C# recorder (J07-4), Node's patron-profile HTTP endpoint and the
-place-on-hold log (J07-3), and the compare step after all app tests in runner r9 and CI (J07-5, D45).
+inline (D45). **Built (J07-3, #111):** Node's patron-profile route `POST /profiles/{patronId}/holds`
+in `lending/patronprofile/web` (`node:http`, G2); the route records the request before it reads the
+body, and lending's root records patronprofile's `PlaceOnHold` to patron, so place-on-hold's test
+sends the diagram's HTTP request and compares its log inline. **To come:** the C# recorder (J07-4)
+and the compare step after all app tests in runner r9 and CI (J07-5, D45).
 
 **Node's recorder (J07-2).** A `FlowRecorder` port in `commons` (`record({ sender, receiver, kind,
 name, publication })`; the modules require one, and the dispatcher defaults to a no-op; `flows.test.ts` holds its shape equal to `FlowRecord`
