@@ -188,6 +188,17 @@ function importSpecifier(tokens: Token[], index: number): number {
   return -1
 }
 
+/** The import or `export ... from` statement starting at a token: where its specifier is, and the specifier. */
+function staticStatement(tokens: Token[], index: number): { isImport: boolean; end: number; specifier: string } | null {
+  const token = tokens[index]
+  const isImport = isIdentifier(token, 'import')
+  if (!isImport && !isIdentifier(token, 'export')) return null
+  const end = isImport ? importSpecifier(tokens, index) : reexportSpecifier(tokens, index)
+  const specifier = tokens[end]
+  if (end < 0 || specifier?.type !== 'string') return null
+  return { isImport, end, specifier: specifier.value }
+}
+
 /** Names of `class X extends ...Error` declarations in a file. */
 function errorClasses(tokens: Token[]): Set<string> {
   const names = new Set<string>()
@@ -206,12 +217,10 @@ function moduleStatements(source: Source): ModuleStatement[] {
   const statements: ModuleStatement[] = []
   const { tokens } = source
   for (const [index, token] of tokens.entries()) {
-    const isImport = isIdentifier(token, 'import')
-    if (!isImport && !isIdentifier(token, 'export')) continue
-    const end = isImport ? importSpecifier(tokens, index) : reexportSpecifier(tokens, index)
-    const specifier = tokens[end]
-    if (end < 0 || specifier?.type !== 'string' || !specifier.value.startsWith('.')) continue
-    const target = path.resolve(path.dirname(source.absolute), specifier.value)
+    const statement = staticStatement(tokens, index)
+    if (statement === null || !statement.specifier.startsWith('.')) continue
+    const { isImport, end } = statement
+    const target = path.resolve(path.dirname(source.absolute), statement.specifier)
     const body = tokens.slice(index + 1, end)
     if (body.some((part) => isPunctuation(part, '*'))) {
       statements.push(isImport ? { kind: 'import', line: token.line, target, names: 'all' } : { kind: 'reexport', line: token.line, target, names: 'all' })
@@ -342,17 +351,15 @@ function testBuiltins(source: Source, testDir: string): StandardsViolation[] {
   const { tokens } = source
   for (const [index, token] of tokens.entries()) {
     if (token.type === 'identifier' && TEST_GLOBALS.has(token.value)) fail(token.line, `a test may not use ${token.value}`)
-    const isImport = isIdentifier(token, 'import')
-    if (isImport && isPunctuation(tokens[index + 1], '(')) fail(token.line, 'a test may not use a dynamic import()')
-    if (!isImport && !isIdentifier(token, 'export')) continue
-    const end = isImport ? importSpecifier(tokens, index) : reexportSpecifier(tokens, index)
-    const specifier = tokens[end]
-    if (end < 0 || specifier?.type !== 'string' || specifier.value.startsWith('.')) continue
-    if (!TEST_BUILTINS.has(specifier.value)) {
-      fail(token.line, `a test may not import ${specifier.value}`)
+    if (isIdentifier(token, 'import') && isPunctuation(tokens[index + 1], '(')) fail(token.line, 'a test may not use a dynamic import()')
+    const statement = staticStatement(tokens, index)
+    if (statement === null || statement.specifier.startsWith('.')) continue
+    const { end, specifier } = statement
+    if (!TEST_BUILTINS.has(specifier)) {
+      fail(token.line, `a test may not import ${specifier}`)
       continue
     }
-    if (specifier.value !== 'node:fs') continue
+    if (specifier !== 'node:fs') continue
     const names = namedImports(tokens.slice(index + 1, end))
     if (names === null) {
       fail(token.line, 'a test must import node:fs by name')
