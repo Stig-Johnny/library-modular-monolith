@@ -63,6 +63,25 @@ test('6.15: another package, workspaces, overrides or an .npmrc fails', () => {
   assert.match(workspaces.join('\n'), /root: key not allowed: workspaces/)
   const devRange = checkChanged(({ pkg }) => { pkg.devDependencies = { typescript: '^6.0.3' } })
   assert.match(devRange.join('\n'), /devDependencies must be exactly/)
-  const npmrc = checkChanged(({ dir }) => { writeFileSync(path.join(dir, '.npmrc'), 'registry=https://example.test/\n') })
-  assert.match(npmrc.join('\n'), /\.npmrc: not allowed/)
+  for (const name of ['.npmrc', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml']) {
+    const problems = checkChanged(({ dir }) => { writeFileSync(path.join(dir, name), '{}\n') })
+    assert.deepEqual(problems, [`${name}: not allowed (npm would read it instead of, or beside, package-lock.json)`], name)
+  }
+})
+
+test('6.15: the lockfile version, the dev flag and a missing or malformed lockfile fail', () => {
+  assert.match(checkChanged(({ lock }) => { lock.lockfileVersion = 2 }).join('\n'), /lockfileVersion must be 3/)
+  assert.match(checkChanged(({ lock }) => { typescriptEntry(lock).dev = false }).join('\n'), /dev must be true/)
+  assert.match(checkChanged(({ lock }) => { delete lock.packages }).join('\n'), /packages is missing/)
+  assert.match(checkChanged(({ pkg }) => { pkg.packageManager = 'npm@11.0.0' }).join('\n'), /key not allowed: packageManager/)
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'lockfile-'))
+  try {
+    writeFileSync(path.join(dir, 'package.json'), readFileSync(path.join(repo, 'package.json'), 'utf8'))
+    writeFileSync(path.join(dir, 'package-lock.json'), '[]')
+    assert.throws(() => checkLockfile(dir), /package-lock\.json is not a JSON object/)
+    writeFileSync(path.join(dir, 'package-lock.json'), '{')
+    assert.throws(() => checkLockfile(dir), SyntaxError)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

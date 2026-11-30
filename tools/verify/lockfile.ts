@@ -1,9 +1,9 @@
 // TypeScript review condition 6.15 (closes the gap in 6.1; D53): before `npm ci`, the lockfile and package.json
 // may install exactly the reviewed typescript 6.0.3 tarball from the npm registry, and nothing else. Without
-// it a pull request could swap the tarball (keeping the three hash-pinned JS files but changing the type
+// it a pull request could swap the tarball (keeping the two hash-pinned JS files but changing the type
 // definitions G7 reads), add packages, or point npm at a host it chooses. Plain Node, no package: it runs
 // before anything is installed. Every list here is an allow-list, so an unknown key fails.
-import { existsSync, readFileSync } from 'node:fs'
+import { lstatSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 /** Its id in tools/verify/rules.ts (D52). */
@@ -19,7 +19,21 @@ const ROOT_KEYS = ['name', 'version', 'license', 'devDependencies', 'engines']
 const ENTRY_KEYS = ['version', 'resolved', 'integrity', 'dev', 'license', 'bin', 'engines']
 const BIN = { tsc: 'bin/tsc', tsserver: 'bin/tsserver' }
 
+// Files npm reads besides these two: npm-shrinkwrap.json takes precedence over package-lock.json (review
+// P1-1), .npmrc changes the registry and the install, and npm also reads yarn.lock as a source of metadata.
+const REFUSED_FILES = ['npm-shrinkwrap.json', '.npmrc', 'yarn.lock', 'pnpm-lock.yaml']
+
 type Json = { [key: string]: unknown }
+
+/** Is there anything at `file`: a file, a directory or a link, even a dangling one (lstat, not exists). */
+function present(file: string): boolean {
+  try {
+    lstatSync(file)
+    return true
+  } catch {
+    return false
+  }
+}
 
 function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -47,7 +61,9 @@ function readJson(file: string): Json {
 /** Every reason the install in `repo` is not exactly the reviewed one; empty when it is. */
 export function checkLockfile(repo: string): string[] {
   const problems: string[] = []
-  if (existsSync(path.join(repo, '.npmrc'))) problems.push('.npmrc: not allowed (it can change the registry and the install)')
+  for (const name of REFUSED_FILES) {
+    if (present(path.join(repo, name))) problems.push(`${name}: not allowed (npm would read it instead of, or beside, package-lock.json)`)
+  }
 
   const pkg = readJson(path.join(repo, 'package.json'))
   problems.push(...unknownKeys('package.json', pkg, PACKAGE_KEYS), ...devDependenciesProblems('package.json', pkg.devDependencies))

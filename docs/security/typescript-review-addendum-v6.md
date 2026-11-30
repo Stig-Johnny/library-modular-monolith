@@ -77,7 +77,8 @@ the V-6 design.
       - `package.json` has the same `devDependencies` and none of `dependencies`,
         `optionalDependencies`, `peerDependencies`, `bundleDependencies`, `overrides` or
         `workspaces`.
-      - The repository has no `.npmrc`.
+      - The repository has no `.npmrc`, `npm-shrinkwrap.json` (npm prefers it to `package-lock.json`),
+        `yarn.lock` or `pnpm-lock.yaml`, checked with `lstat` (the lockfile check's review, P1-1).
     - Interim, until `tools/verify/lockfile.ts` exists: a `sha256sum --check` pin of
       `package-lock.json` in the same step, before `npm ci`, is acceptable.
     - Bring `npm ci` in line with 6.2: `--ignore-scripts --no-audit --no-fund`.
