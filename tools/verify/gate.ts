@@ -7,6 +7,8 @@ import { relativeName } from './layout.ts'
 
 export type Violation = {
   gate: 'G1' | 'G2' | 'G3' | 'G4'
+  /** The id of the rule it breaks, in tools/verify/rules.ts (D52). */
+  rule: string
   file: string
   line: number
   message: string
@@ -34,15 +36,16 @@ export function scanFailure(
   return { file: relativeName(error.file, base), line: error.line, message }
 }
 
-/** Build the import graph, or return the scanner's error as the gate's only violation. */
+/** Build the import graph, or return the scanner's error as the gate's only violation, under `rule`. */
 export function graphOrViolation(
   srcDir: string,
   gate: Violation['gate'],
+  rule: string,
 ): ImportGraph | Violation[] {
   try {
     return buildImportGraph(srcDir)
   } catch (error) {
-    return [{ gate, ...scanFailure(error, srcDir) }]
+    return [{ gate, rule, ...scanFailure(error, srcDir) }]
   }
 }
 

@@ -44,7 +44,7 @@ test('P9-6: a Node title without a C# test fails at its file and line', () => {
     [NODE_TEST]: "import test from 'node:test'\n\ntest('S6: a patron places a hold', () => {})\ntest('S8: a hold expires', () => {})\n",
     [CSHARP_TEST]: csharpTest('S6: a patron places a hold'),
   }, [])
-  assert.deepEqual(result.violations, [`${NODE_TEST}:4: no C# test has DisplayName "S8: a hold expires"`])
+  assert.deepEqual(result.violations, [{ rule: 'PARITY-missing', text: `${NODE_TEST}:4: no C# test has DisplayName "S8: a hold expires"` }])
 })
 
 test('P9-6: escaped quotes in a title compare by their text', () => {
@@ -65,8 +65,8 @@ test('P9-6: an exception that matches no Node test, or that has a C# test, is st
     { title: 'gone', reason: 'the Node test was removed' },
   ])
   assert.deepEqual(result.violations, [
-    'exception "ported now" has a C# test: remove it from PARITY_EXCEPTIONS',
-    'exception "gone" matches no Node test: remove it from PARITY_EXCEPTIONS',
+    { rule: 'PARITY-exception', text: 'exception "ported now" has a C# test: remove it from PARITY_EXCEPTIONS' },
+    { rule: 'PARITY-exception', text: 'exception "gone" matches no Node test: remove it from PARITY_EXCEPTIONS' },
   ])
 })
 
@@ -92,7 +92,7 @@ test('#97: a port-contract title without a C# test of the same text fails', () =
     [CSHARP_TEST]: csharpTest('due() skips a dead-lettered row'),
   }, [])
   assert.deepEqual(result, {
-    violations: ['apps/node/test/support/port-contracts.ts:4: no C# test has DisplayName "due() skips a sent row"'],
+    violations: [{ rule: 'PARITY-missing', text: 'apps/node/test/support/port-contracts.ts:4: no C# test has DisplayName "due() skips a sent row"' }],
     skipped: 0,
   })
 })
@@ -135,7 +135,7 @@ test('P9-6 review R6: test forms the gate cannot read are each a violation', () 
     { line: 7, form: 'test used as a value' },
   ])
   const result = parityOf({ [NODE_TEST]: "import test from 'node:test'\n\ndescribe('a group', () => {})\n" }, [])
-  assert.deepEqual(result.violations, [`${NODE_TEST}:3: a test form the parity gate cannot read: describe(...)`])
+  assert.deepEqual(result.violations, [{ rule: 'PARITY-unreadable', text: `${NODE_TEST}:3: a test form the parity gate cannot read: describe(...)` }])
 })
 
 // J07-4: the Node recorder's three tests have their C# twins (MainTests.cs, DispatcherTests.cs), so they

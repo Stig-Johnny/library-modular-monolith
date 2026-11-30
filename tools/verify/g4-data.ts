@@ -323,6 +323,7 @@ export function checkStatement(
   if ('reason' in analysis) {
     violations.push({
       gate: 'G4',
+      rule: 'G4-sql-unreadable',
       file,
       line,
       message: `SQL G4 cannot analyse (${analysis.reason})`,
@@ -334,6 +335,7 @@ export function checkStatement(
     if (tableOwner.has(name)) {
       violations.push({
         gate: 'G4',
+        rule: 'G4-table-owner',
         file,
         line,
         message: `CTE may not shadow a table: ${name}`,
@@ -349,6 +351,7 @@ export function checkStatement(
     if (other !== undefined && other !== owner) {
       violations.push({
         gate: 'G4',
+        rule: 'G4-table-owner',
         file,
         line,
         message: `table of another owner: ${name} (owned by ${other})`,
@@ -356,6 +359,7 @@ export function checkStatement(
     } else {
       violations.push({
         gate: 'G4',
+        rule: 'G4-table-owner',
         file,
         line,
         message: `table not in data: ${name}`,
@@ -382,6 +386,7 @@ export function checkStatement(
       if (ownTables.has(name)) continue
       violations.push({
         gate: 'G4',
+        rule: 'G4-table-owner',
         file,
         line,
         message: `table not in data: ${name}`,
@@ -419,7 +424,7 @@ export function checkData(srcDir: string, contractsDir: string): Violation[] {
 
   const designed = designedTables(loadContracts(contractsDir))
 
-  const graph = graphOrViolation(srcDir, 'G4')
+  const graph = graphOrViolation(srcDir, 'G4', 'G4-scan')
   if (Array.isArray(graph)) return graph
 
   const owned = new Map<string, Set<string>>()
@@ -439,6 +444,7 @@ export function checkData(srcDir: string, contractsDir: string): Violation[] {
   for (const misuse of graph.sqlMisuses) {
     violations.push({
       gate: 'G4',
+      rule: 'G4-sql-tag',
       file: relativeName(misuse.file, srcDir),
       line: misuse.line,
       message: misuse.otherTag === true
@@ -459,6 +465,7 @@ export function checkData(srcDir: string, contractsDir: string): Violation[] {
       if (call.arg === null) {
         violations.push({
           gate: 'G4',
+          rule: 'G4-factory-call',
           file,
           line: call.line,
           message: `.${call.name} argument must be a string literal`,
@@ -473,6 +480,7 @@ export function checkData(srcDir: string, contractsDir: string): Violation[] {
     }
     violations.push({
       gate: 'G4',
+      rule: 'G4-factory-call',
       file,
       line: call.line,
       message: `.${call.name}( outside the database factory`,
@@ -485,6 +493,7 @@ export function checkData(srcDir: string, contractsDir: string): Violation[] {
     if (owner === null) {
       violations.push({
         gate: 'G4',
+        rule: 'G4-factory-call',
         file,
         line: template.line,
         message: 'sql template outside an owner',

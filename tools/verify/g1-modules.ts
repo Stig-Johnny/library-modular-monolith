@@ -29,7 +29,7 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
   const moduleEdges = edgeSet(contracts, 'modules')
   const componentEdges = edgeSet(contracts, 'lending-components')
 
-  const graph = graphOrViolation(srcDir, 'G1')
+  const graph = graphOrViolation(srcDir, 'G1', 'G1-scan')
   if (Array.isArray(graph)) return graph
 
   const violations: Violation[] = []
@@ -37,6 +37,7 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
   for (const entry of graph.others) {
     violations.push({
       gate: 'G1',
+      rule: 'G1-source-layout',
       file: relativeName(entry, srcDir),
       line: 1,
       message: 'file outside the source layout',
@@ -47,6 +48,7 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
     if (locate(file, srcDir) === null) {
       violations.push({
         gate: 'G1',
+        rule: 'G1-source-layout',
         file: relativeName(file, srcDir),
         line: 1,
         message: 'file outside the source layout',
@@ -65,6 +67,7 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
     reportedHazards.add(key)
     violations.push({
       gate: 'G1',
+      rule: 'G1-loading',
       file: name,
       line: hazard.line,
       message:
@@ -83,6 +86,7 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
     if (from.role === 'manifest') {
       violations.push({
         gate: 'G1',
+        rule: 'G1-manifest-import',
         file: relativeName(edge.from, srcDir),
         line: edge.line,
         message: 'module.ts may not import anything',
@@ -96,13 +100,14 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
     if (to === null) continue
 
     const target = relativeName(edge.to, srcDir)
-    let message: string | null = null
+    let found: { rule: string; message: string } | null = null
 
     // A manifest may be imported only by its own module's face or by main.ts, and never re-exported.
     if (to.role === 'manifest') {
       if (edge.kind === 'export') {
         violations.push({
           gate: 'G1',
+          rule: 'G1-manifest-import',
           file: relativeName(edge.from, srcDir),
           line: edge.line,
           message: `module.ts may not be re-exported: ${target}`,
@@ -115,6 +120,7 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
       if (!byMain && !byOwnFace) {
         violations.push({
           gate: 'G1',
+          rule: 'G1-manifest-import',
           file: relativeName(edge.from, srcDir),
           line: edge.line,
           message: `module.ts may be imported only by its module face or main.ts: ${target}`,
@@ -126,61 +132,64 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
     // Second review addition: a re-export would hand the database factory to anyone who may
     // import the face, so database.ts is never re-exported.
     if (edge.kind === 'export' && to.role === 'factory') {
-      message = `database.ts may not be re-exported: ${target}`
+      found = { rule: 'G1-database-import', message: `database.ts may not be re-exported: ${target}` }
     }
 
-    if (message === null && from.module !== to.module) {
+    if (found === null && from.module !== to.module) {
       if (!moduleEdges.has(`${from.module} -> ${to.module}`)) {
-        message = `import not in modules: ${from.module} -> ${to.module}`
+        found = { rule: 'G1-module-edge', message: `import not in modules: ${from.module} -> ${to.module}` }
       } else if (to.role === 'factory') {
-        message = `database.ts of another module: ${target}`
+        found = { rule: 'G1-database-import', message: `database.ts of another module: ${target}` }
       } else if (!isModuleFace(to.module, target)) {
-        message = `import past index.ts: ${target}`
+        found = { rule: 'G1-past-face', message: `import past index.ts: ${target}` }
       }
     }
 
     // A module's own database.ts: value imports only from its face, type imports only from
     // that module's infrastructure.
-    if (message === null && from.module === to.module && to.role === 'factory') {
+    if (found === null && from.module === to.module && to.role === 'factory') {
       const valueFromFace = !edge.typeOnly && mayValueImportDatabase(from)
       const typeFromInfrastructure =
         edge.typeOnly && from.role === 'layer' && from.layer === 'infrastructure'
       if (!valueFromFace && !typeFromInfrastructure) {
-        message = `database.ts may be imported only by its module face (or as a type by infrastructure): ${target}`
+        found = {
+          rule: 'G1-database-import',
+          message: `database.ts may be imported only by its module face (or as a type by infrastructure): ${target}`,
+        }
       }
     }
 
     if (
-      message === null &&
+      found === null &&
       from.module === 'lending' &&
       to.module === 'lending' &&
       from.component !== to.component &&
       to.role !== 'factory'
     ) {
       if (!componentEdges.has(`${from.component} -> ${to.component}`)) {
-        message = `import not in lending-components: ${from.component} -> ${to.component}`
+        found = { rule: 'G1-component-edge', message: `import not in lending-components: ${from.component} -> ${to.component}` }
       } else if (to.role !== 'face') {
-        message = `import past index.ts: ${target}`
+        found = { rule: 'G1-past-face', message: `import past index.ts: ${target}` }
       }
     }
 
     if (
-      message === null &&
+      found === null &&
       from.module === 'lending' &&
       from.component !== null &&
       (to.module === 'catalogue' || to.module === 'commons')
     ) {
       if (!componentEdges.has(`${from.component} -> ${to.module}`)) {
-        message = `import not in lending-components: ${from.component} -> ${to.module}`
+        found = { rule: 'G1-component-edge', message: `import not in lending-components: ${from.component} -> ${to.module}` }
       }
     }
 
-    if (message !== null) {
+    if (found !== null) {
       violations.push({
         gate: 'G1',
         file: relativeName(edge.from, srcDir),
         line: edge.line,
-        message,
+        ...found,
       })
     }
   }
@@ -189,6 +198,7 @@ export function checkModules(srcDir: string, contractsDir: string): Violation[] 
     const names = cycle.map((file) => relativeName(file, srcDir))
     violations.push({
       gate: 'G1',
+      rule: 'G1-cycle',
       file: elementAt(names, 0),
       line: 1,
       message: `value-import cycle: ${names.join(', ')}`,

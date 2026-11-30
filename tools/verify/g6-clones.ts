@@ -26,7 +26,8 @@ export type CloneException = {
   expires: string
 }
 
-export type CloneViolation = { file: string; line: number; message: string }
+/** `rule` is the id in tools/verify/rules.ts (D52). */
+export type CloneViolation = { rule: string; file: string; line: number; message: string }
 
 // Keywords keep their identity, so `if (a) return b` and `while (a) b()` stay different shapes.
 const KEYWORDS = new Set([
@@ -202,18 +203,20 @@ export function checkClones(
   try {
     clones = findClones(roots, displayBase)
   } catch (error) {
-    return [scanFailure(error, displayBase)]
+    return [{ rule: 'G6-scan', ...scanFailure(error, displayBase) }]
   }
   const violations: CloneViolation[] = []
   for (const exception of exceptions) {
     if (exception.expires < today) {
       violations.push({
+        rule: 'G6-exception',
         file: exception.files[0],
         line: 1,
         message: `clone exception expired on ${exception.expires} (owner ${exception.owner}): ${exception.files.join(' and ')}`,
       })
     } else if (!clones.some((clone) => covers(exception, clone))) {
       violations.push({
+        rule: 'G6-exception',
         file: exception.files[0],
         line: 1,
         message: `clone exception ${exception.fingerprint} matches no clone any more; remove it: ${exception.files.join(' and ')}`,
@@ -223,6 +226,7 @@ export function checkClones(
   for (const clone of clones) {
     if (exceptions.some((exception) => exception.expires >= today && covers(exception, clone))) continue
     violations.push({
+      rule: 'G6-clone',
       file: clone.first.file,
       line: clone.first.startLine,
       message:

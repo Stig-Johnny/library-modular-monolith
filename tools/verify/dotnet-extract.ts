@@ -16,8 +16,8 @@ import { checkStatement, designedTables } from './g4-data.ts'
 import type { Violation } from './gate.ts'
 import { relativeName } from './layout.ts'
 
-/** A finding in a C# file; `file` is relative to src/. */
-export type DotnetViolation = { file: string; line: number; message: string }
+/** A finding in a C# file; `file` is relative to src/, `rule` the id in tools/verify/rules.ts (D52). */
+export type DotnetViolation = { rule: string; file: string; line: number; message: string }
 
 export type DotnetResult = {
   modules: Comparison
@@ -157,8 +157,8 @@ type Found = Map<string, { file: string; line: number }>
 
 type Reader = { tokens: readonly CsToken[]; text: string; at: number }
 
-function violationAt(source: { file: string; text: string }, offset: number, message: string): DotnetViolation {
-  return { file: source.file, line: lineAt(source.text, offset), message }
+function violationAt(source: { file: string; text: string }, offset: number, rule: string, message: string): DotnetViolation {
+  return { rule, file: source.file, line: lineAt(source.text, offset), message }
 }
 
 function isIdentifier(token: CsToken | undefined): token is CsToken {
@@ -340,7 +340,7 @@ function readSource(srcDir: string, file: string, violations: DotnetViolation[])
   // As checkCSharpPlacement (security review S18): @Name is the name Name.
   const tokens = csTokens(codeView(text).replace(/@(?=[A-Za-z_])/g, ' '))
   const report = (offset: number, message: string): void => {
-    violations.push(violationAt({ file, text }, offset, message))
+    violations.push(violationAt({ file, text }, offset, 'CS-layout', message))
   }
   const types: string[] = []
 
@@ -493,7 +493,7 @@ function references(source: Source, names: Names, violations: DotnetViolation[])
     if ('unknown' in resolved) {
       // A name outside Library (a namespace declared in a wrongly placed file) is that file's violation.
       if (resolved.unknown.startsWith('Library.')) {
-        violations.push(violationAt(source, token.offset, `unknown namespace or type: ${resolved.unknown}`))
+        violations.push(violationAt(source, token.offset, 'CS-unknown-name', `unknown namespace or type: ${resolved.unknown}`))
       }
       return
     }
@@ -562,7 +562,7 @@ export function outsideNamespaces(file: string, text: string, microsoft: readonl
  */
 function builtinViolations(source: Source, role: string, violations: DotnetViolation[]): void {
   const report = (offset: number, name: string): void => {
-    violations.push(violationAt(source, offset, `built-in not allowed in ${role}: ${name} (use a port: Clock, IdGenerator, the module's capability)`))
+    violations.push(violationAt(source, offset, 'CS-builtin', `built-in not allowed in ${role}: ${name} (use a port: Clock, IdGenerator, the module's capability)`))
   }
   const fileTypes = source.file === MAIN_FILE ? MAIN_FILE_TYPES : NO_FILE_TYPES
   eachName(source, (segments, token, _context, directive) => {
@@ -597,7 +597,7 @@ function unroledViolations(source: Source, violations: DotnetViolation[]): void 
   eachName(source, (segments, token) => {
     const name = segments.find((segment) => UNROLED_REFUSED.has(segment))
     if (name !== undefined) {
-      violations.push(violationAt(source, token.offset, `file or network type outside Library/Main.cs: ${name} (D50)`))
+      violations.push(violationAt(source, token.offset, 'CS-file-types', `file or network type outside Library/Main.cs: ${name} (D50)`))
     }
   })
 }
@@ -640,7 +640,7 @@ function layerViolations(
     }
     if (message === null || reported.has(message)) continue
     reported.add(message)
-    violations.push(violationAt(source, reference.offset, message))
+    violations.push(violationAt(source, reference.offset, 'CS-layer-edge', message))
   }
 }
 
@@ -699,7 +699,7 @@ function refusedForms(source: Source, violations: DotnetViolation[]): void {
     } else if (token.value === 'with' && next?.value === '{' && (manifest || (!commons && setsManifest(source.tokens, index + 1)))) {
       message = 'a with-expression on a manifest builds one the events check cannot read (P9-6 review R4)'
     }
-    if (message !== null) violations.push(violationAt(source, token.offset, message))
+    if (message !== null) violations.push(violationAt(source, token.offset, 'CS-refused-form', message))
   })
 }
 
@@ -750,7 +750,7 @@ function createdTables(literal: string, offset: number, created: Map<string, num
  */
 function factoryEdges(source: Source, module: string, found: Found, sql: SqlOwners, violations: DotnetViolation[]): void {
   const report = (offset: number, message: string): void => {
-    violations.push(violationAt(source, offset, message))
+    violations.push(violationAt(source, offset, 'CS-factory-sql', message))
   }
   // P9-6 review R2: codeView writes a raw or verbatim literal as `0` too, and keeps an interpolated one's `$`,
   // so every string literal in a factory must be a plain "..." this check reads; none is skipped unread.
@@ -783,7 +783,7 @@ function factoryEdges(source: Source, module: string, found: Found, sql: SqlOwne
     }
     const findings: Violation[] = []
     checkStatement(statement.value, module, source.file, lineAt(source.text, statement.offset), true, sql.owned, sql.tableOwner, findings)
-    for (const finding of findings) violations.push({ file: finding.file, line: finding.line, message: `factory SQL: ${finding.message}` })
+    for (const finding of findings) violations.push({ rule: 'CS-factory-sql', file: finding.file, line: finding.line, message: `factory SQL: ${finding.message}` })
   })
 
   const listed = new Set<string>()
@@ -822,24 +822,24 @@ function tableListViolations(source: Source, designed: ReadonlySet<string>, viol
     return table !== null
   })
   if (!literal) {
-    violations.push(violationAt(source, 0, 'Tables.All is not a literal list: All { get; } = new[] { "<table>", ... }'))
+    violations.push(violationAt(source, 0, 'CS-table-list', 'Tables.All is not a literal list: All { get; } = new[] { "<table>", ... }'))
     return
   }
   const names = new Set(listed.map((table) => table.value))
   for (const table of listed) {
-    if (!designed.has(table.value)) violations.push(violationAt(source, table.offset, `Tables.All lists a table not in data: ${table.value}`))
+    if (!designed.has(table.value)) violations.push(violationAt(source, table.offset, 'CS-table-list', `Tables.All lists a table not in data: ${table.value}`))
   }
   for (const table of [...designed].sort()) {
-    if (!names.has(table)) violations.push(violationAt(source, 0, `Tables.All lacks a table of data: ${table}`))
+    if (!names.has(table)) violations.push(violationAt(source, 0, 'CS-table-list', `Tables.All lacks a table of data: ${table}`))
   }
 }
 
 /** Compare one diagram's edges with the code's; every edge the diagram lacks is a violation at its first use. */
-function judge(designed: Set<string>, found: Found, label: string, violations: DotnetViolation[]): Comparison {
+function judge(designed: Set<string>, found: Found, rule: string, label: string, violations: DotnetViolation[]): Comparison {
   const comparison = compare(designed, new Set(found.keys()))
   for (const edge of comparison.notDesigned) {
     const at = found.get(edge)
-    if (at !== undefined) violations.push({ ...at, message: `${label}: ${edge}` })
+    if (at !== undefined) violations.push({ rule, ...at, message: `${label}: ${edge}` })
   }
   return comparison
 }
@@ -856,7 +856,7 @@ export function extractDotnet(srcDir: string, contractsDir: string): DotnetResul
   if (existsSync(srcDir)) {
     for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
       if (entry.isDirectory() && !PROJECT_MODULES.has(entry.name)) {
-        violations.push({ file: entry.name, line: 1, message: `unknown project (projects: ${[...PROJECT_MODULES.keys()].join(', ')})` })
+        violations.push({ rule: 'CS-layout', file: entry.name, line: 1, message: `unknown project (projects: ${[...PROJECT_MODULES.keys()].join(', ')})` })
       }
     }
 
@@ -881,7 +881,7 @@ export function extractDotnet(srcDir: string, contractsDir: string): DotnetResul
         const key = `${source.namespace}.${type}`
         const known = layerTypes.get(key)
         if (known !== undefined && known.layer !== source.tier.layer) {
-          violations.push({ file: source.file, line: 1, message: `type ${type} is declared in two layers (${known.layer ?? 'face'}, ${source.tier.layer ?? 'face'})` })
+          violations.push({ rule: 'CS-layer-edge', file: source.file, line: 1, message: `type ${type} is declared in two layers (${known.layer ?? 'face'}, ${source.tier.layer ?? 'face'})` })
         }
         layerTypes.set(key, source.tier)
       }
@@ -926,7 +926,7 @@ export function extractDotnet(srcDir: string, contractsDir: string): DotnetResul
       const manifest = MANIFEST_FILES.includes(source.file)
       const extra = manifest ? constructions.slice(1) : constructions
       for (const construction of extra) {
-        violations.push(violationAt(source, construction.offset, manifest
+        violations.push(violationAt(source, construction.offset, 'CS-manifest-literal', manifest
           ? 'manifest is not literal: one new Manifest(...) per manifest file'
           : 'new Manifest(...) outside the module manifests (CatalogueModule.cs, LendingModule.cs)'))
       }
@@ -934,7 +934,7 @@ export function extractDotnet(srcDir: string, contractsDir: string): DotnetResul
         const first = constructions[0]
         const edges = first === undefined ? { offset: 0 } : manifestEdges(source, first.start)
         if ('offset' in edges) {
-          violations.push(violationAt(source, edges.offset, 'manifest is not literal: new Manifest(<publishes>, <handles>) with literal dictionaries'))
+          violations.push(violationAt(source, edges.offset, 'CS-manifest-literal', 'manifest is not literal: new Manifest(<publishes>, <handles>) with literal dictionaries'))
         } else {
           for (const event of edges) record(events, event.edge, source, event.offset)
         }
@@ -946,16 +946,18 @@ export function extractDotnet(srcDir: string, contractsDir: string): DotnetResul
 
     const tableList = sources.find((source) => source.file === TABLE_LIST_FILE)
     const designed = new Set(designedTables(contracts).map(({ table }) => table))
-    if (tableList === undefined) violations.push({ file: TABLE_LIST_FILE, line: 1, message: 'Tables.All is missing (S-10)' })
+    if (tableList === undefined) violations.push({ rule: 'CS-table-list', file: TABLE_LIST_FILE, line: 1, message: 'Tables.All is missing (S-10)' })
     else tableListViolations(tableList, designed, violations)
   }
 
   const designedData = new Set(designedTables(contracts).map(({ owner, table }) => `${owner} --> ${table}`))
   const result: DotnetResult = {
-    modules: judge(contractEdges(contracts, 'modules'), modules, 'module edge not in modules', violations),
-    components: judge(contractEdges(contracts, 'lending-components'), components, 'component edge not in lending-components', violations),
-    events: judge(contractEdges(contracts, 'events'), events, 'event edge not in events', violations),
-    data: judge(designedData, data, 'table not in data', violations),
+    modules: judge(contractEdges(contracts, 'modules'), modules, 'CS-module-edge', 'module edge not in modules', violations),
+    components: judge(
+      contractEdges(contracts, 'lending-components'), components, 'CS-component-edge', 'component edge not in lending-components', violations,
+    ),
+    events: judge(contractEdges(contracts, 'events'), events, 'CS-event-edge', 'event edge not in events', violations),
+    data: judge(designedData, data, 'CS-data-edge', 'table not in data', violations),
     violations,
   }
   violations.sort((left, right) => (left.file === right.file ? left.line - right.line : left.file < right.file ? -1 : 1))
