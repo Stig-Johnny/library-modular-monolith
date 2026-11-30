@@ -137,7 +137,8 @@ through it would hide a layer violation.
 
 `node tools/verify/extract.ts` draws the modules, lending-components and events diagrams as the
 code has them (from the gates' own import graph and the manifests), stamped with the commit
-(`GIT_COMMIT`), and lists for each what is built, what is designed but not built yet, and what is
+(`GIT_COMMIT`, a full 40-character id; anything else is said as an unnamed revision) and the
+generator's version (`tools/verify/generated.ts`, V-3: every generated file carries both), and lists for each what is built, what is designed but not built yet, and what is
 built but not designed (which the gates reject). Every `all.ts` run ends with one line per diagram,
 for example `design vs code: modules 0/6 edges built`, so progress against the design is visible in
 every check. Generated blocks carry `%% generated: actual` and are never read as contracts.
