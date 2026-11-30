@@ -1,8 +1,7 @@
 // V-6 step 1 (D53): the parser loads only as the reviewed typescript, a parse problem fails closed at its line,
 // and source.ts calls nothing outside the review addendum's list (6.11). Steps 3 and 4: the syntax tree reader's
-// refusals, and the holes step 4 closed (review P3-1, issue #144). Since step 4 the gates read through source.ts, so
-// these tests read the parser's path only; scanner-equivalence.test.ts runs every source a tree(...) or
-// refused(...) call here is given through the hand scanner too, and fails on any difference DIVERGENCES does not list.
+// refusals, and the holes step 4 closed (review P3-1, issue #144). Since step 4 the gates read through source.ts; step
+// 5 retired the hand scanner and its equivalence test, so these tests pin the parser's path on their own.
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
@@ -105,12 +104,6 @@ test('V-6: exactly one module loads typescript, by its explicit path (addendum 6
   assert.deepEqual(loaders, ['source.ts'])
 })
 
-test('V-6 step 4: only the equivalence test imports the hand scanner (imports-legacy.ts)', () => {
-  const importers = verifyFiles().filter((name) =>
-    /\bfrom\s*'\.\/imports-legacy\.ts'/.test(readFileSync(path.join(import.meta.dirname, name), 'utf8')))
-  assert.deepEqual(importers, ['scanner-equivalence.test.ts'])
-})
-
 /** scanTree on a source text, as the gates read it since step 4: parse, then read the syntax tree. */
 function tree(source: string): ReturnType<typeof scanTree> {
   return scanTree(parse(source, 'f.ts'))
@@ -171,9 +164,8 @@ test('V-6 step 3: the tripwire: an import or from the tree does not account for 
   refused("const a = 1\nconst x = require('./x.ts')", 2, 'require is not allowed')
 })
 
-// Design J8 and J9: the tree knows what a pattern over tokens guesses. The hand scanner reads these two otherwise
-// (each a DIVERGENCES row in scanner-equivalence.test.ts): it does not see the tag, and it calls the chained
-// prepare checked.
+// Design J8 and J9: the tree knows what a pattern over tokens guesses. The retired hand scanner read these two otherwise
+// (each was a DIVERGENCES row): it did not see the tag, and it called the chained prepare checked.
 test('V-6 step 3: where the tree reads more exactly than the hand scanner (design J8, J9)', () => {
   // A template tagged through a non-null assertion is a tagged template.
   assert.deepEqual(tree('db.all!`SELECT 1`').sqlMisuses, [{ line: 1, otherTag: true }])

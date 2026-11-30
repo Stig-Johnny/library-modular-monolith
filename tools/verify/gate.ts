@@ -2,8 +2,8 @@
 // ImportError-to-violation block and the sort; one copy lives here so the clone gate (G6) has
 // nothing to find.
 import { requireContract, type Contract } from './contracts.ts'
-import { buildImportGraph, scanSource, tokenize, type ImportGraph } from './imports.ts'
-import { ImportError, type Scanned, type Token } from './scanned.ts'
+import { buildImportGraph, type ImportGraph } from './imports.ts'
+import { ImportError } from './scanned.ts'
 import { relativeName } from './layout.ts'
 
 export type Violation = {
@@ -14,18 +14,6 @@ export type Violation = {
   line: number
   message: string
 }
-
-/**
- * How a gate reads one source file: what scanSource reads, and the token stream. The gates always use the parser's
- * reader (parserReader); V-6's equivalence test also passes the hand scanner's (imports-legacy.ts) to compare results.
- */
-export type SourceReader = {
-  scan: (source: string, file: string) => Scanned
-  tokens: (source: string, file: string) => Token[]
-}
-
-/** The parser's reader (imports.ts, through source.ts): what every gate reads since V-6 step 4. */
-export const parserReader: SourceReader = { scan: scanSource, tokens: tokenize }
 
 /** The edges of a flowchart contract as "from -> to" strings. */
 export function edgeSet(contracts: Contract[], name: string): Set<string> {
@@ -54,10 +42,9 @@ export function graphOrViolation(
   srcDir: string,
   gate: Violation['gate'],
   rule: string,
-  reader: SourceReader = parserReader,
 ): ImportGraph | Violation[] {
   try {
-    return buildImportGraph(srcDir, reader.scan)
+    return buildImportGraph(srcDir)
   } catch (error) {
     return [{ gate, rule, ...scanFailure(error, srcDir) }]
   }

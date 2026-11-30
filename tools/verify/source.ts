@@ -5,7 +5,7 @@
 // be read (6.14). parse() turns one file's text into a syntax tree or throws ImportError, as the scanner does;
 // tokensOf() (step 2) reads that tree's token stream in the hand lexer's shape, and scanTree() (step 3) reads
 // from the tree what the hand scanner read from its tokens. Since step 4 every gate reads through them
-// (imports.ts tokenize and scanSource); the hand scanner is kept only for the equivalence test (imports-legacy.ts).
+// (imports.ts tokenize and scanSource); step 5 retired the hand scanner after the equivalence test had held.
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -242,7 +242,7 @@ function readTokens(sourceFile: TS.SourceFile): Located {
 }
 
 /**
- * V-6 step 2: the token stream of a parsed file, exactly as the hand lexer (imports-legacy.ts tokenize) gives it, read
+ * V-6 step 2: the token stream of a parsed file, exactly as the retired hand lexer gave it, read
  * by the parser's own scanner (ts.createScanner) and guided by the syntax tree where a scanner cannot decide
  * alone. The hand lexer's shape is kept on purpose, since G6's exception fingerprints hash it: keywords are
  * identifiers, every punctuator is split into single characters, regular expressions and template text give no
@@ -369,8 +369,8 @@ function byStart(left: { start: number }, right: { start: number }): number {
 }
 
 /**
- * V-6 step 3: what the hand scanner (imports-legacy.ts scanSource) reads from one file, read from its syntax tree, with the same
- * results, refusals, messages and lines (scanner-equivalence.test.ts holds the two side by side).
+ * V-6 step 3: what the retired hand scanner read from one file, read from its syntax tree, with the same
+ * results, refusals, messages and lines (held side by side by an equivalence test until step 5).
  * - Refs (J3): import declarations, `export ... from`, `import('<string>')` and `import('<string>')` types, each
  *   recognised by node kind. Refused by name: `import x = ...` (an import-equals declaration), `import defer`, a
  *   dynamic import with type arguments ("unrecognised import"), one with anything but exactly one string

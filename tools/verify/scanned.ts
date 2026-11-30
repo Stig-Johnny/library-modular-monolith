@@ -1,7 +1,7 @@
-// V-6 step 4 (D52, D53): what the two readers of a source file share. The parser's reader (source.ts), which every
-// gate uses, and the hand scanner (imports-legacy.ts), which only the equivalence test still runs, both give these
-// results, refuse with ImportError, check the characters first (J1, a text check kept by D37) and read the loading
-// hazards from the token stream (J5). One home for each, so neither module imports the other (and G6 finds no copy).
+// V-6 (D52, D53): what the reader of a source file gives. The parser's reader (source.ts), which every gate uses,
+// returns these results, refuses with ImportError, checks the characters first (J1, a text check kept by D37) and
+// reads the loading hazards from the token stream (J5). One home for each, so imports.ts and source.ts do not
+// import each other (and G6 finds no copy).
 import { elementAt } from './checked.ts'
 
 export class ImportError extends Error {
@@ -37,7 +37,7 @@ export type Call = {
   checked: boolean
 }
 
-/** What a reader reads from one file: source.ts scanTree from its syntax tree, imports-legacy.ts from its tokens. */
+/** What the reader reads from one file (source.ts scanTree, from its syntax tree). */
 export type Scanned = {
   refs: ImportRef[]
   hazards: Hazard[]
