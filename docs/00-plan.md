@@ -49,6 +49,21 @@ over .NET and Java), then J07. The other phases follow.
 | P9 | Same diagrams, second language (D14): C#/.NET port of the pilot slice; a C# extractor feeding the same comparer; the .NET SDK, MSTest and Microsoft.Data.Sqlite reviewed and approved (D24, D27), installed in the worker VM with the lead's pinned build files (#51); built and tested in CI by the required `dotnet` job (#57, infra#906) | "design vs code" reported for TypeScript and C# from one set of contracts; the .NET pilot tests green |
 | P10 | Same diagrams, third language (D23): a Java port of the pilot slice built by the worker under the same contracts and gates, and a Java extractor feeding the same comparer, run on the port and, read only, on the original `ddd-by-examples/library`; the JDK (no build tool), JUnit and sqlite-jdbc reviewed and approved (D24, D27), to be pinned in the worker VM and CI | "design vs code" reported for TypeScript, C# and Java from one set of contracts; the Java pilot tests green; the original compared next to the ports |
 
+## The demo on Cloudflare (D41-D44)
+
+Asked by the owner on 2026-11-30. Each step lands as its own reviewed PR, diagram first.
+
+| Step | Who | What | Done when |
+|---|---|---|---|
+| J07 | lead, then worker | The G5 comparer in `tools/verify` (one log format, D21) and its failing fixtures; Node's patron-profile HTTP endpoint (`node:http`) and recorder; the three pilot flow tests compare against their diagrams; C# records from the use case on (D41). A step after the .NET tests compares the C# logs (a VM runner and CI change) | `design vs tests: <app> flows` lines for Node and C#; the comparer proven able to fail |
+| D-1 | lead | ASP.NET Core in the worker VM (D44): a fresh security review of the assemblies the API needs, then the allow-list change (runner r9) | Review approves; the VM refuses any other ASP.NET Core assembly |
+| D-2 | lead, then worker | The .NET HTTP API: the same routes and JSON as Node's, and the live log over Server-Sent Events | The same HTTP tests pass against both backends |
+| D-3 | Codex (GUI) | The frontend: one static page, a backend switch, the use cases (add a book and a copy, create a patron, place a hold, the daily sheet) and the live event log | The owner tries it against both backends locally |
+| D-4 | lead | Cloudflare: one Worker serving the page and routing `/api/node/*` and `/api/dotnet/*` to one Container instance per visitor session, deployed by GitHub Actions to the dashecorp account (D43); a threat model and limits (instances, rate) reviewed before it goes live | The owner uses the `workers.dev` demo end to end and switches backend |
+
+Owner actions before D-4: the Workers Paid plan on the dashecorp account, and a CI deploy credential
+held by GitHub Actions (no personal token).
+
 ## P2: the pilot slice
 
 The thinnest path that exercises every hard part:
