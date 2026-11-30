@@ -56,7 +56,7 @@ test('V-6: source.ts uses nothing of typescript outside the addendum 6.11 list, 
   const named = [...text.matchAll(/(?<![.\w$])(?:ts|TS)\.([A-Za-z_$][\w$]*)/g)].map((match) => match[1] ?? '')
   assert.deepEqual(named.filter((name) => !ALLOWED.has(name)), [])
   assert.ok(named.includes('createSourceFile'), 'the scan found no ts.<name> at all')
-  assert.doesNotMatch(text, /^export\b[^\n]*\bts\b/m)
+  assert.equal(/^export\b[^\n]*\bts\b/m.test(text), false, 'source.ts exports ts')
 })
 
 /** Every .ts file under tools/verify, tests, types and fixtures included, relative to it. */
