@@ -180,3 +180,13 @@ internal sealed record LendingPatron(
         return null;
     }
 }
+
+// patron.ts declares HoldRejection in the domain, and the domain's policies return it.
+public abstract record PlaceOnHoldRejection
+{
+    private protected PlaceOnHoldRejection()
+    {
+    }
+}
+
+public sealed record HoldRejection(string Reason) : PlaceOnHoldRejection;

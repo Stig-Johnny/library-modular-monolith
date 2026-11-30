@@ -7,10 +7,12 @@ namespace Library.Lending.Book;
 // handlers.ts: the book follows the patron's events; a transition that changes nothing is not saved.
 internal static class BookHandlers
 {
-    public static void Register(OwnerSql capability, Bus bus, Clock clock, IdGenerator ids)
+    // The application layer names only its port; the lending root wires the adapter, as Node's
+    // book/index.ts does.
+    public static void Register(Books books, Bus bus, Clock clock, IdGenerator ids)
     {
         ApplicationPorts ports = new ApplicationPorts(
-            new BooksAdapter(capability),
+            books,
             bus.PublisherFor("lending", "book"),
             clock,
             ids);

@@ -82,8 +82,8 @@ public static class LendingModule
             dependencies.Clock,
             dependencies.Ids);
 
-        BookHandlers.Register(lending.Book, dependencies.Bus, dependencies.Clock, dependencies.Ids);
-        DailysheetHandlers.Register(lending.Dailysheet, dependencies.Bus);
+        BookHandlers.Register(new BooksAdapter(lending.Book), dependencies.Bus, dependencies.Clock, dependencies.Ids);
+        DailysheetHandlers.Register(new SheetsAdapter(lending.Dailysheet), dependencies.Bus);
         PatronHandlers.Register(patronPorts, dependencies.Bus);
 
         return new TransactionalLending(lending, bookQueries, patronQueries, sheet, patronPorts);

@@ -7,9 +7,11 @@ namespace Library.Lending.DailySheet;
 // updates nothing; the adapter's SQL carries that rule.
 internal static class DailysheetHandlers
 {
-    public static void Register(OwnerSql capability, Bus bus)
+    // The application layer names only its port; the lending root wires the adapter, as Node's
+    // dailysheet/index.ts does.
+    public static void Register(Sheet sheet, Bus bus)
     {
-        ApplicationPorts ports = new ApplicationPorts(new SheetsAdapter(capability));
+        ApplicationPorts ports = new ApplicationPorts(sheet);
         bus.Subscribe(
             new HandlerRegistration("dailysheet.on-placed-on-hold", "lending", "dailysheet", "BookPlacedOnHold"),
             @event => OnBookPlacedOnHold(@event, ports));
