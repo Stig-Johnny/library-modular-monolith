@@ -726,7 +726,15 @@ test('#94 review Y4: P/Invoke is refused in every file of src', () => {
     message: `${word}: P/Invoke (DllImport, LibraryImport, extern, System.Runtime.InteropServices) runs native code no gate reads (#94 review Y4)`,
   })
   const usingFile = lines('using System.Runtime.InteropServices;', '', 'namespace Library.Lending.Patron;', '', 'internal static class Probe', '{', '}')
-  assert.deepEqual(violationsWith(PATRON_FILE, usingFile), [native(PATRON_FILE, 1, 'InteropServices')])
+  // The System allow-list (#94 confirm-2 Z2) refuses the using as well.
+  assert.deepEqual(violationsWith(PATRON_FILE, usingFile), [
+    native(PATRON_FILE, 1, 'InteropServices'),
+    {
+      file: PATRON_FILE,
+      line: 1,
+      message: "built-in not allowed in application: System.Runtime.InteropServices (use a port: Clock, IdGenerator, the module's capability)",
+    },
+  ])
   assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', '[LibraryImport("libc")] private static partial int Native();')), [native(PATRON_FILE, 5, 'LibraryImport')])
   assert.deepEqual(
     violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', '[DllImport("libc")] private static extern int system(string command);')),
