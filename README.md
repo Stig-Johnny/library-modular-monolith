@@ -38,6 +38,13 @@ complete example of a **paved road** for a modular monolith: bounded contexts fo
 Storming, contracts kept as diagrams, gates that hold the code to them, and event plumbing
 (outbox, idempotent handlers, retries, dead letters, replay) that a product team gets for free.
 
+## Evidence so far
+
+Whether rules and tests-first make a low-cost model (DeepSeek) write code we keep (D19): across the
+J07 jobs so far, 552 worker lines had no finding above P3 at their first review, for USD 1.18 of model
+requests; across the C# port (P9), 0.37 findings per 100 lines. The per-phase summary, its baseline
+and every job are in [the worker page](docs/worker.md#summary-per-phase); updated by hand.
+
 ## All documents
 
 | Document | Answers |
