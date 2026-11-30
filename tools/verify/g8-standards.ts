@@ -388,12 +388,19 @@ function namedImports(body: Token[]): string[] | null {
   return names
 }
 
-/** Rule 5: the lines where a binding is used other than as a direct call (`name(`), skipping its import and property names (`t.name`). */
+/**
+ * Rule 5: the lines where a binding is used other than as a call that starts its line (`name(`),
+ * skipping its import and property names (`t.name`, but not a spread `...name`). Starting the line
+ * keeps out `{ ...test }` and a tagged template `${test}${(0)}` (review P2-J, P3-J1).
+ */
 function bindingNotCalled(source: Source, name: string, importAt: number): number[] {
-  return source.tokens
+  const { tokens } = source
+  const isProperty = (at: number): boolean => isPunctuation(tokens[at - 1], '.') && !isPunctuation(tokens[at - 2], '.')
+  const startsLine = (at: number): boolean => at === 0 || (tokens[at - 1]?.line ?? 0) < (tokens[at]?.line ?? 0)
+  return tokens
     .map((token, at) => ({ token, at }))
-    .filter(({ token, at }) => at !== importAt && isIdentifier(token, name) && !isPunctuation(source.tokens[at - 1], '.'))
-    .filter(({ at }) => !isPunctuation(source.tokens[at + 1], '('))
+    .filter(({ token, at }) => at !== importAt && isIdentifier(token, name) && !isProperty(at))
+    .filter(({ at }) => !startsLine(at) || !isPunctuation(tokens[at + 1], '('))
     .map(({ token }) => token.line)
 }
 
