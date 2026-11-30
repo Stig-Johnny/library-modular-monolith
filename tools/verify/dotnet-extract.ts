@@ -509,7 +509,8 @@ function allowedSystemName(source: Source, token: CsToken, segments: readonly st
   if ((directive || global) && keyword === 'using') return ALLOWED_NAMESPACES.includes(joined)
   // #94 confirm-3: an alias of any System name (`using IO = System.IO;`, then `IO.File`) hides what follows
   // it, so a file under this rule may not alias System at all; it writes the allowed using instead.
-  const alias = source.tokens[index - 1]?.value === '=' && source.tokens[index - 3]?.value === 'using'
+  const shift = global ? 2 : 0
+  const alias = source.tokens[index - 1 - shift]?.value === '=' && source.tokens[index - 3 - shift]?.value === 'using'
   if (alias) return false
   if (segments.length <= 2) return true
   return ALLOWED_NAMESPACES.some((space) => space !== 'System' && joined.startsWith(`${space}.`))

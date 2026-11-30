@@ -624,6 +624,13 @@ test('#94 G2: a layer may not use a built-in, by using, by name or Guid.NewGuid'
       '    internal static string Read() => IO.File.ReadAllText("x");', '}')),
     builtin(1, 'System.IO'),
   )
+  for (const alias of ['using IO = global::System.IO;', 'using S = global::System;']) {
+    assert.equal(
+      violationsWith(LAYER_FILE, lines(alias, '', 'namespace Library.Catalogue;', '', 'internal static class Probe', '{', '}')).length,
+      1,
+      alias,
+    )
+  }
   assert.deepEqual(
     violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'private sealed class Probe2 : DelegatingHandler { }')),
     builtin(5, 'DelegatingHandler'),
