@@ -902,10 +902,10 @@ test('D50 (F1): Commons and a module factory may not name a file or network type
     violationsWith(commons, lines('using W = System.IO.StreamWriter;', '', 'namespace Library.Commons;')),
     [unroled(commons, 1, 'StreamWriter')],
   )
-  // A file beside the module's factory and root, in no component: no built-in role either.
-  const moduleFile = 'Library.Lending/Probe.cs'
+  // A module's top-level file in no component (TestAccess.cs, as the factory): no built-in role either.
+  const moduleFile = 'Library.Catalogue/TestAccess.cs'
   assert.deepEqual(
-    violationsWith(moduleFile, memberFile('Library.Lending', 'internal static object Client() => new HttpClient();')),
+    violationsWith(moduleFile, memberFile('Library.Catalogue', 'internal static object Client() => new HttpClient();')),
     [unroled(moduleFile, 5, 'HttpClient')],
   )
   assert.deepEqual(
