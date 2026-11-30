@@ -572,6 +572,27 @@ pinned, and runs the three stages the VM's `repo-tool check all` runs: the tests
 requires both jobs, `check` and `dotnet`, on a branch up to date with `main` (the repository's OpenTofu settings:
 `check` since 2026-11-28, `dotnet` since 2026-11-29).
 
+**Secrets (V-5, D52).** The `check` job's first step scans the commits of every pull request (its base
+to its head) and of every push to `main` (the commits it adds) for secrets with gitleaks 8.30.1,
+downloaded from its release and checked against the sha256 the review recorded (its releases are
+unsigned; [review](../security/gitleaks-review.md)). `scripts/ci/secret-scan.sh` is repository code, so
+the step checks it against its own pinned sha256 before it runs, as it checks the compiler. The script
+fails closed, because gitleaks itself prints "no leaks found" and exits 0 when git fails (upstream #1981,
+#2129): the range must hold at least one commit (a push that adds none, such as a rewind, fails rather
+than passes unscanned), any error line fails the step, the findings print redacted (the logs are
+public), a `.gitleaks.toml`, a `.gitleaksignore` or an inline `gitleaks:allow` cannot suppress a
+finding, and git reads no attributes from the checkout (so a `.gitattributes` line such as `-diff` or
+`binary` cannot hide a file; review P1-1) and shows every file as text. Its limits: it detects a secret
+after it is public, it does not prevent it (GitHub's secret scanning and push protection are on as
+well, and the lead scans with the same version before every first push); pushes to other branches
+without a pull request, tags and commit messages are not scanned; a secret added only in a merge's
+conflict resolution is not scanned; gitleaks' default config skips some paths (images, PDFs, office
+files, lock files, `node_modules`) and a default rule must know the secret's shape; and a pull request
+from a fork could change the workflow itself, so `.github/**` changes are read by a person. **`main`'s protection**
+(GitHub settings, read 2026-11-30): a pull request (no approving review is required by the setting;
+the owner gives the word to merge), `check` and `dotnet` green on a branch up to date with `main`, no
+force-push and no deletion, for administrators too.
+
 A second job, `dotnet` (#45), builds and tests `apps/dotnet` under the conditions of the .NET and NuGet
 reviews: it runs the build-file gate before any `dotnet` command, downloads the SDK 10.0.404 tarball and the
 15 reviewed packages and checks each against its pinned SHA-512 (no `setup-dotnet` action, a feed folder that

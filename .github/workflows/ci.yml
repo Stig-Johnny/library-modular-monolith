@@ -24,7 +24,53 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
+          # The secret scan needs the push's old tip and the pull request's base.
+          fetch-depth: 0
           persist-credentials: false
+
+      # V-5 (D52, docs/security/gitleaks-review.md): first, the commits of a pull request or of a push to main
+      # are scanned for secrets with gitleaks 8.30.1, pinned by the sha256 the review recorded (its releases
+      # are unsigned). scripts/ci/secret-scan.sh fails closed (gitleaks itself exits 0 when git fails); it is
+      # repository code, so this step checks it against its pinned sha256 before running it (review P2-1).
+      - name: Secret scan (gitleaks 8.30.1, sha256-pinned)
+        env:
+          GL_VERSION: '8.30.1'
+          GL_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          tgz="gitleaks_${GL_VERSION}_linux_x64.tar.gz"
+          dl="$RUNNER_TEMP/gitleaks-dl"; bin="$RUNNER_TEMP/gitleaks-bin"; work="$RUNNER_TEMP/gitleaks-work"
+          mkdir -p "$dl" "$bin" "$work"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --tlsv1.2 \
+            --retry 3 --max-time 120 -o "$dl/$tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GL_VERSION}/${tgz}"
+          echo "${GL_SHA256}  $dl/$tgz" | sha256sum --check --strict -
+          tar -xzf "$dl/$tgz" -C "$bin" --no-same-owner gitleaks
+          test "$("$bin/gitleaks" version)" = "$GL_VERSION"
+          zero=0000000000000000000000000000000000000000
+          case "$EVENT_NAME" in
+            pull_request)
+              git cat-file -e "${PR_BASE_SHA}^{commit}"
+              git cat-file -e "${PR_HEAD_SHA}^{commit}"
+              range="${PR_BASE_SHA}..${PR_HEAD_SHA}" ;;
+            push)
+              git cat-file -e "${PUSH_AFTER}^{commit}"
+              # A new ref, or an old tip not fetched: everything reachable from the new tip (a superset).
+              if [ "$PUSH_BEFORE" = "$zero" ] || ! git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+                range="$PUSH_AFTER"
+              else
+                range="${PUSH_BEFORE}..${PUSH_AFTER}"
+              fi ;;
+            *) echo "::error::unsupported event: $EVENT_NAME"; exit 1 ;;
+          esac
+          echo "70efb27dcda0dc16e70c2f0ab0ce30257923950ed951727fb554485cd483733c  scripts/ci/secret-scan.sh" \
+            | sha256sum --check --strict -
+          bash scripts/ci/secret-scan.sh "$bin/gitleaks" "$range" "$work"
 
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
         with:
