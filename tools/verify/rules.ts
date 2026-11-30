@@ -39,6 +39,7 @@ G4-table-owner | G4 | design | SQL names only its owner's tables from data.md; a
 G6-scan | G6 | design | A file G6 cannot tokenize fails | README G6
 G6-clone | G6 | design | No clone of 60 or more normalised tokens in src/ or tools/verify unless one exception waives it | D19 ("one concept, one home" in code-standards.md)
 G6-exception | G6 | design | A clone exception has not expired and still matches its one clone | review S-15 (an exception waives one clone, by its fingerprint)
+G7-reviewed-install | G7 | design | Before npm ci, package.json and package-lock.json install exactly the reviewed typescript 6.0.3 tarball from the npm registry, with no other package and no .npmrc | TypeScript review conditions 6.1 and 6.15 (D53); V-6 design
 G8-scan | G8 | design | A src/ or test file G8 cannot tokenize fails | README G8
 G8-cast-reason | G8 | worker | A cast (as) in src/ has a one-line reason in a comment on the line above | D19; job J06-C1 finding Q4, an unchecked bookType as BookType (docs/reviews/J06.md; docs/worker.md first-pass table)
 G8-unused-export | G8 | worker | An export in src/ is imported by another src/ file (a face's from outside its directory; tests do not count) | D19; job J06-C1 finding Q6, a book face exporting the repository and the whole domain (docs/reviews/J06.md; docs/worker.md); review S-17 made it follow imports

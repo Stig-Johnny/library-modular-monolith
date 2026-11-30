@@ -15,7 +15,7 @@ G6 (clones) and G8 (code standards) run on the real repository (D19). G5's compa
 Node's recorder (J07-2) and the compare step (J07-5) are built; the C# recorder (J07-4) are built, and G7's coverage
 and mutation parts are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
 
-**Rule kinds (D52):** 59 design and 3 worker rules, registered in `tools/verify/rules.ts`, the one list; every
+**Rule kinds (D52):** 60 design and 3 worker rules, registered in `tools/verify/rules.ts`, the one list; every
 violation a gate reports carries its rule's id, and [code standards](../code-standards.md) shows each rule's kind.
 A `worker` rule is a guard rail for the DeepSeek worker (D19); a rule that keeps the evidence or the sandbox
 honest is always `design`. `node tools/verify/all.ts --without worker` leaves the worker rules' violations out
