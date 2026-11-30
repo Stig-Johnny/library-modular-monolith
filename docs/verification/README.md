@@ -1,6 +1,6 @@
 ---
 title: Verification
-status: updated by hand 2026-11-30 (V-6 step 4: the gates read through TypeScript's parser; V-1: rule kinds and the --without worker switch; J07-4, the lead's half) — G1, G2, G3, G4 (static and runtime halves), G6, G8, G7's type check, the C# extractor with test-name parity, G5's comparer, Node's recorder and the compare step built; G5's C# recorder and the .NET compare step (J07-4); the rest of G7 designed
+status: updated by hand 2026-11-30 (V-6, steps 1 to 5: the gates read through TypeScript's parser, the hand lexer retired; V-1: rule kinds and the --without worker switch; J07-4, the lead's half) — G1, G2, G3, G4 (static and runtime halves), G6, G8, G7's type check, the C# extractor with test-name parity, G5's comparer, Node's recorder and the compare step built; G5's C# recorder and the .NET compare step (J07-4); the rest of G7 designed
 ---
 
 # Verification
@@ -12,7 +12,7 @@ message; `node --test` checks that), the static parts of G3 and G4, G3's start-u
 `seal()`, J05), G4's runtime half (the per-owner SQL capability, J06), and G7's type check
 (`tsc --noEmit --strict` with TypeScript 6.0.3 in the worker VM; a deliberate type error fails it).
 G6 (clones) and G8 (code standards) run on the real repository (D19). G5's comparer (J07-1) and
-Node's recorder (J07-2) and the compare step (J07-5) are built; the C# recorder (J07-4) are built, and G7's coverage
+Node's recorder (J07-2), the compare step (J07-5) and the C# recorder (J07-4) are built, and G7's coverage
 and mutation parts are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
 
 **Rule kinds (D52):** 60 design and 3 worker rules, registered in `tools/verify/rules.ts`, the one list; every
