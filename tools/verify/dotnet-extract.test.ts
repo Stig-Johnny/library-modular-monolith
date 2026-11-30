@@ -589,6 +589,15 @@ test('#94 G2: a layer may not use a built-in, by using, by name or Guid.NewGuid'
   assert.deepEqual(violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static string Read() => File.ReadAllText("x");')), builtin(5, 'File'))
   assert.deepEqual(violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static Guid Next() => Guid.NewGuid();')), builtin(5, 'Guid.NewGuid'))
   assert.deepEqual(violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static void Log() => Console.WriteLine("x");')), builtin(5, 'Console'))
+  // #94 confirm Z1: XML and data APIs that reach the file system.
+  assert.deepEqual(
+    violationsWith(LAYER_FILE, lines('using System.Xml.Linq;', '', 'namespace Library.Catalogue;', '', 'internal static class Probe', '{', '}')),
+    builtin(1, 'System.Xml.Linq'),
+  )
+  assert.deepEqual(
+    violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static object Load() => System.Data.DataSet.ReadXml("x");')),
+    builtin(5, 'System.Data.DataSet.ReadXml'),
+  )
 })
 
 test('#94 G2: a member named like a type, after `.`, is neither a layer reference nor a built-in', () => {

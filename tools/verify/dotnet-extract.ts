@@ -66,8 +66,10 @@ const CATALOGUE_FACE = 'Library.Catalogue/CatalogueModule.cs'
 
 // Built-ins a layer may not use, as G2 allows a layer no Node built-in (layers.md): ImplicitUsings makes
 // System.IO and System.Net.Http visible in every file, so the names are refused as well as the usings.
+// #94 confirm Z1: System.Xml and System.Data read and write files (XDocument.Load, DataSet.ReadXml); neither
+// needs a using from ImplicitUsings, so the namespace rule catches them.
 const BUILTIN_NAMESPACES = ['System.IO', 'System.Net', 'System.Diagnostics', 'System.Reflection',
-  'System.Security.Cryptography', 'Microsoft.Data', 'SQLitePCL']
+  'System.Security.Cryptography', 'System.Xml', 'System.Data', 'Microsoft.Data', 'SQLitePCL']
 // #94 review Y7: the nullable-analysis attributes (NotNullWhen, MaybeNull) run nothing.
 const ALLOWED_NAMESPACE = 'System.Diagnostics.CodeAnalysis'
 const BUILTIN_TYPES: ReadonlySet<string> = new Set(['File', 'Directory', 'Path', 'FileInfo', 'DirectoryInfo', 'FileStream',
