@@ -567,8 +567,8 @@ Every ported test names its Java source in a comment.
 `.github/workflows/ci.yml` (D18) runs on every pull request and on `main`: one job on GitHub-hosted
 `ubuntu-24.04`, read-only, no secrets, using only `actions/checkout` and `actions/setup-node` at the
 SHAs on the approved list, with Node 24.22.3 as in the worker VM. It installs the one dev dependency
-with `npm ci --ignore-scripts`, checks `tsc.js` and `_tsc.js` against the hashes the TypeScript review
-pinned, and runs the three stages the VM's `repo-tool check all` runs: the tests, `tools/verify/all.ts`
+with `npm ci --ignore-scripts`, checks `tsc.js`, `_tsc.js`, and (V-6, addendum 6.13) `typescript.js` and its
+`package.json` against the hashes the TypeScript review pinned, and runs the three stages the VM's `repo-tool check all` runs: the tests, `tools/verify/all.ts`
 (G1-G4, G6 and G8), the .NET build-file gate and `tsc --noEmit --strict`, each under `--disallow-code-generation-from-strings`. A merge
 requires both jobs, `check` and `dotnet`, on a branch up to date with `main` (the repository's OpenTofu settings:
 `check` since 2026-11-28, `dotnet` since 2026-11-29).

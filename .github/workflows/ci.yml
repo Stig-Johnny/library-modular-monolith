@@ -96,6 +96,8 @@ jobs:
           printf '%s  %s\n' \
             2cffde0b8c6760dfb0b5b0382bbb7e00ba6a8b2d981b9205b256a700a481d983 node_modules/typescript/lib/tsc.js \
             1c59e77a54b186ec43fa7f3e0d3c4bb15ca5eb5ba43e96b1d3a267139eddd3e3 node_modules/typescript/lib/_tsc.js \
+            569177652966bd528c319171c7dd22860dbf72bde116cbc4f644f1d02bb12e39 node_modules/typescript/lib/typescript.js \
+            9332e97c30d3e53ed54910b89207ed657fb444066484df6e5b6965bf130865e9 node_modules/typescript/package.json \
             | sha256sum --check --strict
 
       - name: Gates G1-G4, G6 and G8

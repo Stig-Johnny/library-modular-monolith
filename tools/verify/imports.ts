@@ -64,6 +64,16 @@ const NOT_AFTER_DOT = new Set(['process', 'globalThis', 'global', 'eval', 'Funct
 // Hazards that matter wherever they appear, including after a dot.
 const ANYWHERE = new Set(['getBuiltinModule', 'createRequire', 'dlopen'])
 
+/** Throws ImportError at the first character outside printable ASCII, tab and LF (V-6 keeps this text check). */
+export function checkCharacters(source: string, file: string): void {
+  const disallowed = DISALLOWED_CHARACTER.exec(source)
+  if (disallowed !== null) {
+    const at = source.slice(0, disallowed.index).split('\n').length
+    const code = disallowed[0].codePointAt(0)?.toString(16).toUpperCase().padStart(4, '0')
+    throw new ImportError(file, at, `character not allowed (ASCII and LF only): U+${code}`)
+  }
+}
+
 export function tokenize(
   source: string,
   file: string,
@@ -80,12 +90,7 @@ export function tokenize(
   const sqlTemplates: SqlTemplate[] = []
   const sqlMisuses: SqlMisuse[] = []
 
-  const disallowed = DISALLOWED_CHARACTER.exec(source)
-  if (disallowed !== null) {
-    const at = source.slice(0, disallowed.index).split('\n').length
-    const code = disallowed[0].codePointAt(0)?.toString(16).toUpperCase().padStart(4, '0')
-    throw new ImportError(file, at, `character not allowed (ASCII and LF only): U+${code}`)
-  }
+  checkCharacters(source, file)
 
   // Skip a hashbang, but only if it is the first line.
   if (source.startsWith('#!')) {
