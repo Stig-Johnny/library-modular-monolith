@@ -29,6 +29,28 @@ const FLOW_LOG_WRITER = 'openFlowLog'
 const TEST_BUILTINS = new Set(['node:assert/strict', 'node:fs', 'node:os', 'node:path', 'node:sqlite', 'node:test'])
 /** Rule 5: the node:fs names every test may import (reading only), and the extra ones per file. */
 const TEST_FS_NAMES = new Set(['existsSync', 'readFileSync'])
+/** Rule 5: the verify tools a test may import (their readers and comparer), from the repository root. */
+const TEST_TOOLS = ['tools/verify/contracts.ts', 'tools/verify/flows.ts']
+
+type TestDirs = { srcDir: string; testDir: string; tools: string[] }
+
+function within(target: string, dir: string): boolean {
+  const relative = path.relative(dir, target)
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
+}
+
+/** Rule 5: every entry under test/ is a directory or a regular .ts file, so G8 reads all a test can run (review N1). */
+function unreadTestEntries(testDir: string, base: string): StandardsViolation[] {
+  if (!existsSync(testDir)) return []
+  return readdirSync(testDir, { withFileTypes: true, recursive: true })
+    .filter((entry) => !entry.isDirectory() && !(entry.isFile() && entry.name.endsWith('.ts')))
+    .map((entry) => ({
+      file: path.relative(base, path.join(entry.parentPath, entry.name)),
+      line: 1,
+      message: 'a test file is a regular .ts file: G8 does not read any other, and it could write the flow log itself',
+    }))
+}
+
 /** Rule 5: the ways to a built-in that pass by the import statements (process.getBuiltinModule, ...). */
 const TEST_GLOBALS = new Set(['process', 'globalThis', 'require', 'getBuiltinModule'])
 const TEST_FS_EXTRA: ReadonlyMap<string, ReadonlySet<string>> = new Map([['support/library.ts', new Set(['mkdtempSync', 'rmSync'])]])
@@ -327,7 +349,10 @@ function flowLogWriterImports(source: Source, mainFile: string): StandardsViolat
 function namedImports(body: Token[]): string[] | null {
   // The body runs from after `import`/`export` to the specifier, so it ends with `from`.
   const named = isIdentifier(body[body.length - 1], 'from') ? body.slice(0, -1) : body
-  if (isIdentifier(named[0], 'type')) return []
+  // As imports.ts reads it: `type` starts a type-only import only before `{`, `*` or a name other
+  // than `from`; `import type, { x }` and `import type from` bind a default named type (review N2).
+  const after = named[1]
+  if (isIdentifier(named[0], 'type') && (isPunctuation(after, '{') || isPunctuation(after, '*') || (after?.type === 'identifier' && after.value !== 'from'))) return []
   const parts = named
   if (parts.length === 0) return []
   if (!isPunctuation(parts[0], '{') || parts.some((part) => isPunctuation(part, '*'))) return null
@@ -345,9 +370,9 @@ function namedImports(body: Token[]): string[] | null {
 }
 
 /** Rule 5: a test's built-in imports, dynamic imports and uses of process, globalThis or require (review R1). */
-function testBuiltins(source: Source, testDir: string): StandardsViolation[] {
+function testBuiltins(source: Source, dirs: TestDirs): StandardsViolation[] {
   const violations: StandardsViolation[] = []
-  const relative = path.relative(testDir, source.absolute).split(path.sep).join('/')
+  const relative = path.relative(dirs.testDir, source.absolute).split(path.sep).join('/')
   const fsNames = new Set([...TEST_FS_NAMES, ...(TEST_FS_EXTRA.get(relative) ?? [])])
   const fail = (line: number, message: string): void => {
     violations.push({ file: source.file, line, message: `${message}: a test that can write files can write the flow log itself` })
@@ -357,8 +382,16 @@ function testBuiltins(source: Source, testDir: string): StandardsViolation[] {
     if (token.type === 'identifier' && TEST_GLOBALS.has(token.value)) fail(token.line, `a test may not use ${token.value}`)
     if (isIdentifier(token, 'import') && isPunctuation(tokens[index + 1], '(')) fail(token.line, 'a test may not use a dynamic import()')
     const statement = staticStatement(tokens, index)
-    if (statement === null || statement.specifier.startsWith('.')) continue
+    if (statement === null) continue
     const { end, specifier } = statement
+    if (specifier.startsWith('.')) {
+      // A file G8 does not read could write the log for the test (review N1).
+      const target = path.resolve(path.dirname(source.absolute), specifier)
+      if (!within(target, dirs.srcDir) && !within(target, dirs.testDir) && !dirs.tools.includes(target)) {
+        fail(token.line, `a test may import a relative file only from src/, test/ or ${TEST_TOOLS.join(', ')}`)
+      }
+      continue
+    }
     if (!TEST_BUILTINS.has(specifier)) {
       fail(token.line, `a test may not import ${specifier}`)
       continue
@@ -389,11 +422,13 @@ export function checkStandards(srcDir: string, testDir: string, base: string): S
   // main.ts is the composition root: what it exports is the program's entry, used by nothing.
   const exporters = src.filter((source) => source.file !== path.join(path.relative(base, srcDir), 'main.ts'))
   const mainFile = path.resolve(srcDir, 'main.ts')
+  const testDirs = { srcDir: path.resolve(srcDir), testDir: path.resolve(testDir), tools: TEST_TOOLS.map((tool) => path.resolve(base, tool)) }
   return [
     ...src.flatMap(castsWithoutReason),
     ...unusedExports(src, exporters, [...src, ...tests]),
     ...tests.flatMap(assertionsInsideIf),
     ...tests.flatMap((source) => flowLogWriterImports(source, mainFile)),
-    ...tests.flatMap((source) => testBuiltins(source, testDir)),
+    ...tests.flatMap((source) => testBuiltins(source, testDirs)),
+    ...unreadTestEntries(testDir, base),
   ].sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1))
 }

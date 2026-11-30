@@ -8,3 +8,6 @@ export { rmSync } from 'node:fs'
 const loaded = await import('node:fs')
 process.getBuiltinModule('node:fs')
 globalThis.x
+import type, { appendFileSync } from 'node:fs'
+import type from 'node:fs'
+import { forge } from '../outside/forge.ts'
