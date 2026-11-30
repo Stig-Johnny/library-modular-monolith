@@ -617,6 +617,17 @@ test('#94 G2: a layer may not use a built-in, by using, by name or Guid.NewGuid'
     violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static int Max(int a, int b) => System.Math.Max(a, b);')),
     builtin(5, 'System.Math.Max'),
   )
+  // #94 confirm-3: an alias of a System name is refused (it hides what follows it), and a handler subclass
+  // reaches the network without HttpClient.
+  assert.deepEqual(
+    violationsWith(LAYER_FILE, lines('using IO = System.IO;', '', 'namespace Library.Catalogue;', '', 'internal static class Probe', '{',
+      '    internal static string Read() => IO.File.ReadAllText("x");', '}')),
+    builtin(1, 'System.IO'),
+  )
+  assert.deepEqual(
+    violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'private sealed class Probe2 : DelegatingHandler { }')),
+    builtin(5, 'DelegatingHandler'),
+  )
   // #94 confirm Z1: XML and data APIs that reach the file system.
   assert.deepEqual(
     violationsWith(LAYER_FILE, lines('using System.Xml.Linq;', '', 'namespace Library.Catalogue;', '', 'internal static class Probe', '{', '}')),

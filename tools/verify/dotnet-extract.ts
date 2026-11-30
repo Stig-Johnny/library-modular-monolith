@@ -80,7 +80,9 @@ const BUILTIN_TYPES: ReadonlySet<string> = new Set(['File', 'Directory', 'Path',
   'Stream', 'StreamReader', 'StreamWriter', 'TextReader', 'TextWriter', 'HttpClient', 'Socket', 'TcpClient', 'Dns',
   'Process', 'Console', 'Environment', 'Random', 'RandomNumberGenerator',
   // #94 review Y10.
-  'HttpMessageInvoker', 'SocketsHttpHandler', 'FileSystemWatcher', 'DriveInfo'])
+  'HttpMessageInvoker', 'SocketsHttpHandler', 'FileSystemWatcher', 'DriveInfo',
+  // #94 confirm-3: a handler subclass sends requests without naming HttpClient.
+  'HttpMessageHandler', 'HttpClientHandler', 'DelegatingHandler', 'HttpRequestMessage'])
 
 // #94 review Y4: P/Invoke runs native code no gate reads, so these words are refused in every file of src.
 const NATIVE_WORDS: ReadonlySet<string> = new Set(['DllImport', 'DllImportAttribute', 'LibraryImport',
@@ -504,6 +506,10 @@ function allowedSystemName(source: Source, token: CsToken, segments: readonly st
   const global = source.tokens[index - 1]?.value === '::' && source.tokens[index - 2]?.value === 'global'
   const keyword = source.tokens[index - (global ? 3 : 1)]?.value
   if ((directive || global) && keyword === 'using') return ALLOWED_NAMESPACES.includes(joined)
+  // #94 confirm-3: an alias of any System name (`using IO = System.IO;`, then `IO.File`) hides what follows
+  // it, so a file under this rule may not alias System at all; it writes the allowed using instead.
+  const alias = source.tokens[index - 1]?.value === '=' && source.tokens[index - 3]?.value === 'using'
+  if (alias) return false
   if (segments.length <= 2) return true
   return ALLOWED_NAMESPACES.some((space) => space !== 'System' && joined.startsWith(`${space}.`))
 }
