@@ -72,7 +72,7 @@ then V-1 to V-5, then V-6 and V-7; V-8 waits for its sizing; V-9 goes with the d
 | V-3 | lead | Every generated file (rendered actuals, the A-2 map) names its commit and the generator's version; rendered actuals already carry the commit (`tools/verify/extract.ts`) | A test fails a generated file without both. **Done** (#136, `tools/verify/generated.ts`). A file that is itself committed cannot name the commit that holds it, so A-2's map names the sha256 of its inputs and the generator's version, and CI's regenerate-and-compare stays exact |
 | V-4 | lead | A worker summary per phase from the ledger: accepted changes, rework rounds, lead lines against worker lines, cost per accepted change, against a baseline | The summary for J07 is in the README's evidence section. **Done** (#133, [worker page](worker.md#summary-per-phase)) |
 | V-5 | lead | Gitleaks (8.30.1, reviewed and sha256-pinned) on every pull request and push to `main` in CI, and one README line on main's protection (required `check` and `dotnet`, a review, no force-push) | A CI job fails on a planted fake secret (negative control). **Done** (#134: gitleaks 8.30.1 in `check`; controls A to F2 on the identical script; the first push run on `main` scanned its commit) |
-| V-6 | lead, then worker | G1-G4's TypeScript side on the TypeScript compiler API (`typescript` 6.0.3, already approved and run as `tsc`) instead of the hand-written import parser; the text scanners stay as defence in depth (D37) | The same actual model and gate results on the real tree and every fixture; `imports.ts` mostly gone. **Step 4 of 5** (#139, #144: the gates read through the parser; the hand lexer kept only for the equivalence test) |
+| V-6 | lead, then worker | G1-G4's TypeScript side on the TypeScript compiler API (`typescript` 6.0.3, already approved and run as `tsc`) instead of the hand-written import parser; the text scanners stay as defence in depth (D37) | The same actual model and gate results on the real tree and every fixture; `imports.ts` mostly gone. **Done** (#141, #142, #143, #145, #146 and step 5: the gates read through the parser; `imports.ts` 1,059 to 266 lines, the scanner 1,059 to 935 in all; equivalence held on every file and gate before the hand lexer was retired) |
 | V-7 | lead | Split `tools/verify` into an engine (contract grammar, extractors, comparer, gates) and a per-repo config (layout, modules, allowed built-ins), inside this repository; no published package until a second repository needs it | The gates read every app-specific name from the config |
 | V-8 | lead | Size the C# extractor on Roslyn (the reviewed SDK ships `Microsoft.CodeAnalysis.CSharp.dll`), which needs a C# tool built before the gates under the build-file rules (D30); planned only after the sizing | A sizing note with the cost and the build-order change |
 | V-9 | lead | The observed-runtime view: the deployed demo's recorded flows compared with the diagrams, and the README names the version observed (with D-3/D-4) | The demo's flows compared, version named |
@@ -88,6 +88,13 @@ whether the gates stay smaller than what they check, and cheap to run.
 | P2 (J06, Node only) | 8c7f02f | 3,615 | 2,202 | 3,742 | 4,292 | 0.97 |
 | P9 (C# port, gates for both) | 8bebc4b | 5,524 | 3,554 | 8,403 | 10,377 | 0.66 |
 | J07 (to J07-4) | 58c3ac3 | 6,268 | 4,192 | 9,119 | 10,890 | 0.69 |
+| V-1 to V-6 (the parser) | this PR | 6,479 | 4,743 | 9,119 | 10,890 | 0.71 |
+
+V-6 did not shrink the gates much: the scanner went from 1,059 lines (`imports.ts`) to 935 (`imports.ts` 266,
+`source.ts` 538, `scanned.ts` 131), not the 400 fewer the design estimated, and V-1, V-3, V-5 and the lockfile
+check added rules, so gate code grew by 211 lines since J07. Its gain is correctness: a real parser decides what
+the code says, which closed two holes the hand lexer had (an import behind a spread, #144; a decorated import
+declaration), and the test stage went from 6.0 s to about 9.3 s.
 
 Runtime is not the cost: the gates' own stage takes 0.5 s, the type check 0.8 s and the flow compare
 0.1 s; the Node tests with the gates' tests take 6.0 s, and the .NET build 7.2 s. The cost is lines to

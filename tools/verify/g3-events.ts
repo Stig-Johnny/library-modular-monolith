@@ -2,8 +2,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { loadContracts, requireContract } from './contracts.ts'
-import { parserReader, sortViolations, type SourceReader, type Violation } from './gate.ts'
+import { sortViolations, type Violation } from './gate.ts'
 import { ImportError, type Token } from './scanned.ts'
+import { tokenize } from './imports.ts'
 import { relativeName } from './layout.ts'
 
 type ManifestModule = 'catalogue' | 'lending'
@@ -152,13 +153,13 @@ function parseManifest(tokens: Token[]): Manifest {
 }
 
 /** Read and parse one module's manifest, rejecting the same shapes G3 rejects (`read`: see gate.ts). */
-export function readManifest(file: string, read: SourceReader['tokens'] = parserReader.tokens): Manifest {
+export function readManifest(file: string): Manifest {
   const source = readFileSync(file, 'utf8')
   const backtick = source.indexOf('`')
   if (backtick !== -1) {
     throw new ManifestShapeError(source.slice(0, backtick).split('\n').length)
   }
-  return parseManifest(read(source, file))
+  return parseManifest(tokenize(source, file))
 }
 
 function compareSection(
@@ -256,8 +257,8 @@ function compareSection(
   }
 }
 
-/** Check the existing module manifests against the events contract (`reader`: see gate.ts). */
-export function checkEvents(srcDir: string, contractsDir: string, reader: SourceReader = parserReader): Violation[] {
+/** Check the existing module manifests against the events contract. */
+export function checkEvents(srcDir: string, contractsDir: string): Violation[] {
   if (!existsSync(srcDir)) return []
 
   const contracts = loadContracts(contractsDir)
@@ -291,7 +292,7 @@ export function checkEvents(srcDir: string, contractsDir: string, reader: Source
     const relative = relativeName(file, srcDir)
 
     try {
-      present.push({ module, file, manifest: readManifest(file, reader.tokens) })
+      present.push({ module, file, manifest: readManifest(file) })
     } catch (error) {
       // Review addition: a file the scanner cannot read is a G3 violation, not a crash of all.ts.
       if (error instanceof ImportError) {

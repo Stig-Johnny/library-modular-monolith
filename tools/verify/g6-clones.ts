@@ -138,20 +138,12 @@ function lineAt(source: Normalised, index: number): number {
   return line
 }
 
-/**
- * Every maximal run of at least MINIMUM_CLONE_TOKENS equal shapes, between or within files. `read` is only for
- * V-6's equivalence test, which also passes the hand lexer's stream (imports-legacy.ts); the gate always reads the
- * parser's (imports.ts tokenize).
- */
-export function findClones(
-  roots: string[],
-  displayBase: string,
-  read: (text: string, file: string) => Token[] = tokenize,
-): Clone[] {
+/** Every maximal run of at least MINIMUM_CLONE_TOKENS equal shapes, between or within files. */
+export function findClones(roots: string[], displayBase: string): Clone[] {
   const sources: Normalised[] = []
   for (const root of roots) {
     for (const file of sourceFiles(root)) {
-      const tokens = read(readFileSync(file, 'utf8'), file)
+      const tokens = tokenize(readFileSync(file, 'utf8'), file)
       sources.push(normalise(path.relative(displayBase, file), tokens))
     }
   }

@@ -433,7 +433,7 @@ test('A: an unrecognised from-string fails instead of dropping the edge', () => 
   assert.throws(() => scanSource("export * as \"ns\" from './x.ts'", 'f.ts'), /unrecognised import or export/)
 })
 
-// V-6 step 4 (DIVERGENCES row for this input in scanner-equivalence.test.ts): the parser knows the "/" after ")"
+// V-6 step 4 (this input was a DIVERGENCES row of the equivalence test): the parser knows the "/" after ")"
 // starts a regular expression, so the file is read, with its regex hazard and the import after it. The hand lexer
 // guessed division there and failed closed ("a division followed by a quote").
 test('A: a regular expression after ")" is read: its hazard and the import after it', () => {

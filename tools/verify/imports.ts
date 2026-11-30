@@ -1,7 +1,7 @@
 // The import graph of an app's src/ (G1, G2, G4 and the actual model): every file read, each reference resolved
-// against the disk (J4), and the value-import cycles (J11). V-6 step 4 (D52, D53): a file is read through
-// TypeScript's parser (source.ts), never through the hand lexer, which only the equivalence test still runs
-// (imports-legacy.ts). The result types and ImportError live in scanned.ts.
+// against the disk (J4), and the value-import cycles (J11). V-6 (D52, D53): a file is read through
+// TypeScript's parser (source.ts); the hand lexer was retired in step 5. The result types and ImportError live in
+// scanned.ts.
 import { lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 
@@ -134,14 +134,8 @@ export type ImportGraph = {
   calls: ImportCall[]
 }
 
-/**
- * Build the import graph for every .ts file under srcDir, plus everything else. `scan` is only for V-6's
- * equivalence test, which also passes the hand scanner (imports-legacy.ts); the gates always use scanSource.
- */
-export function buildImportGraph(
-  srcDir: string,
-  scan: (source: string, file: string) => Scanned = scanSource,
-): ImportGraph {
+/** Build the import graph for every .ts file under srcDir, plus everything else. */
+export function buildImportGraph(srcDir: string): ImportGraph {
   const root = path.resolve(srcDir)
   const dirents = readdirSync(root, { withFileTypes: true, recursive: true })
   const files: string[] = []
@@ -170,7 +164,7 @@ export function buildImportGraph(
   const calls: ImportCall[] = []
   for (const file of files) {
     const source = readFileSync(file, 'utf8')
-    const scanned = scan(source, file)
+    const scanned = scanSource(source, file)
     for (const hazard of scanned.hazards) {
       hazards.push({ file, line: hazard.line, name: hazard.name })
     }

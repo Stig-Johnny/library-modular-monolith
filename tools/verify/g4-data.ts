@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 
 import { elementAt } from './checked.ts'
 import { loadContracts, requireContract, type Contract } from './contracts.ts'
-import { graphOrViolation, parserReader, sortViolations, type SourceReader, type Violation } from './gate.ts'
+import { graphOrViolation, sortViolations, type Violation } from './gate.ts'
 import { locate, relativeName } from './layout.ts'
 
 type SqlToken = {
@@ -419,13 +419,13 @@ export function designedTables(contracts: Contract[]): Array<{ owner: string; ta
 /** Check tagged SQL templates and database calls against the data contract. */
 const TRANSACTION_CONTROLS: ReadonlySet<string> = new Set(['BEGIN IMMEDIATE', 'COMMIT', 'ROLLBACK'])
 
-/** Check the SQL templates and database calls against the data contract (`reader`: see gate.ts). */
-export function checkData(srcDir: string, contractsDir: string, reader: SourceReader = parserReader): Violation[] {
+/** Check the SQL templates and database calls against the data contract. */
+export function checkData(srcDir: string, contractsDir: string): Violation[] {
   if (!existsSync(srcDir)) return []
 
   const designed = designedTables(loadContracts(contractsDir))
 
-  const graph = graphOrViolation(srcDir, 'G4', 'G4-scan', reader)
+  const graph = graphOrViolation(srcDir, 'G4', 'G4-scan')
   if (Array.isArray(graph)) return graph
 
   const owned = new Map<string, Set<string>>()
