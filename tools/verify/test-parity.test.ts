@@ -138,7 +138,9 @@ test('P9-6 review R6: test forms the gate cannot read are each a violation', () 
   assert.deepEqual(result.violations, [`${NODE_TEST}:3: a test form the parity gate cannot read: describe(...)`])
 })
 
-test("P9-6: the listed exceptions are the closing test, S-10, the Node recorder's three tests until J07-4 and the patron-profile HTTP tests until D-2", () => {
+// J07-4: the Node recorder's three tests have their C# twins (MainTests.cs, DispatcherTests.cs), so they
+// are no exceptions any more.
+test('P9-6: the listed exceptions are the closing test, S-10 and the patron-profile HTTP tests until D-2', () => {
   // The HTTP exceptions are every test in the route file, read from it rather than copied here.
   const routeFile = path.join(repo, 'apps/node/test/lending/patronprofile.test.ts')
   const routeTestTitles = nodeTitles(readFileSync(routeFile, 'utf8'), routeFile).titles.map((found) => found.title)
@@ -146,9 +148,6 @@ test("P9-6: the listed exceptions are the closing test, S-10, the Node recorder'
   assert.deepEqual(PARITY_EXCEPTIONS.map((exception) => exception.title), [
     'the contract databases are closed when done',
     "S-10: commons' table list matches the data contract",
-    "G5/F5: recordFlow creates its flow's log empty at once, and empties it again when the flow is recorded again",
-    'G5: recordFlow throws without a flowLog, and for a name that is not a flow name',
-    'G5: the dispatcher records a delivery before its handler, again on a retry, and nothing for a held receipt or an unhandled event',
     ...routeTestTitles,
   ])
 })

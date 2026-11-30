@@ -76,17 +76,26 @@ const ALLOWED_NAMESPACES = ['System', 'System.Collections', 'System.Collections.
 const REFUSED_ROOTS: ReadonlySet<string> = new Set(['Microsoft', 'SQLitePCL'])
 // ImplicitUsings makes System.IO, System.Net.Http and System.Threading visible in every file without a name
 // the allow-list could see, so their types that reach the outside are refused by name.
-// Grouped by what each reaches (#94 review Y10 and confirm-3 added to them).
-const FILE_TYPES = ['File', 'Directory', 'Path', 'FileInfo', 'DirectoryInfo', 'FileStream', 'Stream', 'StreamReader',
+// Grouped by what each reaches (#94 review Y10 and confirm-3 added to them). The C# test rule
+// (dotnet-tests.ts) refuses the same file types.
+export const FILE_TYPES = ['File', 'Directory', 'Path', 'FileInfo', 'DirectoryInfo', 'FileStream', 'Stream', 'StreamReader',
   'StreamWriter', 'TextReader', 'TextWriter', 'FileSystemWatcher', 'DriveInfo']
+// D50 (owner, 2026-11-30, "Main.cs only (Recommended)"): the flow log writer is private in Library/Main.cs,
+// the one C# file that may name these three file types (unqualified or as System.IO.<Type> in code; never in
+// a using directive). Every other file type stays refused there, and every other file keeps its rule: the
+// twin of D46, which allows node:fs in main.ts only.
+const MAIN_FILE = 'Library/Main.cs'
+const MAIN_FILE_TYPES: ReadonlySet<string> = new Set(['File', 'Directory', 'Path'])
+const NO_FILE_TYPES: ReadonlySet<string> = new Set()
 // A handler subclass sends requests without naming HttpClient.
 const NETWORK_TYPES = ['HttpClient', 'HttpMessageInvoker', 'SocketsHttpHandler', 'HttpMessageHandler', 'HttpClientHandler',
   'DelegatingHandler', 'HttpRequestMessage', 'Socket', 'TcpClient', 'Dns']
 const HOST_TYPES = ['Process', 'Console', 'Environment', 'Random', 'RandomNumberGenerator']
 const BUILTIN_TYPES: ReadonlySet<string> = new Set([...FILE_TYPES, ...NETWORK_TYPES, ...HOST_TYPES])
 
-// #94 review Y4: P/Invoke runs native code no gate reads, so these words are refused in every file of src.
-const NATIVE_WORDS: ReadonlySet<string> = new Set(['DllImport', 'DllImportAttribute', 'LibraryImport',
+// #94 review Y4: P/Invoke runs native code no gate reads, so these words are refused in every file of src
+// (and, by the C# test rule, of the tests).
+export const NATIVE_WORDS: ReadonlySet<string> = new Set(['DllImport', 'DllImportAttribute', 'LibraryImport',
   'LibraryImportAttribute', 'NativeLibrary', 'InteropServices', 'extern'])
 
 // After `(this`, these words make `this` a value, not an extension method's first parameter.
@@ -517,23 +526,53 @@ function allowedSystemName(source: Source, token: CsToken, segments: readonly st
 }
 
 /**
+ * Is a name outside the namespaces a file may name: a Microsoft or SQLitePCL name not inside one of
+ * `microsoft`, or a System name allowedSystemName refuses?
+ */
+function refusedNamespace(source: Source, token: CsToken, segments: readonly string[], directive: boolean, microsoft: readonly string[]): boolean {
+  const joined = segments.join('.')
+  if (REFUSED_ROOTS.has(elementAt(segments, 0))) return !microsoft.some((space) => joined === space || joined.startsWith(`${space}.`))
+  return segments[0] === 'System' && !allowedSystemName(source, token, segments, directive)
+}
+
+/**
+ * The names of one C# test file outside the namespaces G2's built-in rule allows, read as that rule reads
+ * them (a using of an allowed namespace only, a System name inside one, no alias of System), with the
+ * Microsoft namespaces in `microsoft` allowed too: the C# test rule's half that this file already knows
+ * how to read (dotnet-tests.ts).
+ */
+export function outsideNamespaces(file: string, text: string, microsoft: readonly string[]): Array<{ offset: number; name: string }> {
+  // As readSource: @Name is the name Name. A test file's namespace does not matter here.
+  const tokens = csTokens(codeView(text).replace(/@(?=[A-Za-z_])/g, ' '))
+  const source: Source = { file, text, tokens, namespace: '', body: 0, place: null, types: [], tier: null }
+  const found: Array<{ offset: number; name: string }> = []
+  eachName(source, (segments, token, _context, directive) => {
+    if (refusedNamespace(source, token, segments, directive, microsoft)) found.push({ offset: token.offset, name: segments.join('.') })
+  })
+  return found
+}
+
+/**
  * G2's built-in rule for a C# file of one role (a layer, a face, the lending root or main; #94 review Y5, as
  * Node's builtinViolation covers every role): no System name outside ALLOWED_NAMESPACES, no Microsoft name,
  * no built-in type that reaches the file system, the network, processes, the console or randomness, and no
  * new Guid (#94 review Y3: any NewGuid or CreateVersion* token, and a using static or alias of System.Guid).
- * Such code reaches those through a port (Clock, IdGenerator, the module's capability).
+ * Such code reaches those through a port (Clock, IdGenerator, the module's capability). D50: Main.cs may name
+ * File, Directory and Path, also as System.IO.<Type> in code.
  */
 function builtinViolations(source: Source, role: string, violations: DotnetViolation[]): void {
   const report = (offset: number, name: string): void => {
     violations.push(violationAt(source, offset, `built-in not allowed in ${role}: ${name} (use a port: Clock, IdGenerator, the module's capability)`))
   }
+  const fileTypes = source.file === MAIN_FILE ? MAIN_FILE_TYPES : NO_FILE_TYPES
   eachName(source, (segments, token, _context, directive) => {
     const joined = segments.join('.')
     const rest = segments[0] === 'System' ? segments.slice(1) : segments
-    const refused = REFUSED_ROOTS.has(elementAt(segments, 0))
-      || (segments[0] === 'System' && !allowedSystemName(source, token, segments, directive))
+    // D50: System.IO.File (Directory, Path) in Main.cs's code, never in a using directive or alias.
+    const mainType = !directive && rest[0] === 'IO' && segments[0] === 'System' && fileTypes.has(rest[1] ?? '')
+    const refused = !mainType && refusedNamespace(source, token, segments, directive, [])
     if (refused || (directive && joined === 'System.Guid')) report(token.offset, joined)
-    else if (rest[0] !== undefined && BUILTIN_TYPES.has(rest[0])) report(token.offset, rest[0])
+    else if (rest[0] !== undefined && BUILTIN_TYPES.has(rest[0]) && !fileTypes.has(rest[0])) report(token.offset, rest[0])
   })
   for (const token of source.tokens) {
     if (token.value === 'NewGuid' || token.value.startsWith('CreateVersion')) report(token.offset, `Guid.${token.value}`)
@@ -547,6 +586,22 @@ function factoryModule(file: string): string | undefined {
 }
 
 /** The role G2's built-in rule reads a file as, or null for Commons, the factories and TestAccess.cs. */
+// J07-4 lead review F1: Commons and the module factories have no built-in role (they hold the SQLite driver and
+// the thread check), but no file outside Library/Main.cs names a file or network type (D50), so the flow log
+// writer cannot move into Commons where no other rule sees it. Any segment of a name counts (`System.IO.File`,
+// an alias's target): a detector, not a proof (D37).
+const UNROLED_REFUSED: ReadonlySet<string> = new Set([...FILE_TYPES, ...NETWORK_TYPES])
+
+/** D50 for a C# file with no built-in role: no file or network type, by any segment of a name. */
+function unroledViolations(source: Source, violations: DotnetViolation[]): void {
+  eachName(source, (segments, token) => {
+    const name = segments.find((segment) => UNROLED_REFUSED.has(segment))
+    if (name !== undefined) {
+      violations.push(violationAt(source, token.offset, `file or network type outside Library/Main.cs: ${name} (D50)`))
+    }
+  })
+}
+
 function builtinRole(source: Source): string | null {
   if (source.tier !== null) return source.tier.layer ?? 'face'
   if (source.file === ROOT_FILE) return 'root'
@@ -856,6 +911,7 @@ export function extractDotnet(srcDir: string, contractsDir: string): DotnetResul
       }
       const role = builtinRole(source)
       if (role !== null) builtinViolations(source, role, violations)
+      else unroledViolations(source, violations)
       // A name of the file's own namespace is no module or component reference.
       for (const reference of found.filter((each) => each.namespace !== source.namespace)) {
         const to = namespacePlace(reference.namespace)

@@ -49,9 +49,9 @@ from a raw GitHub URL, so you need no clone, terminal or API to follow it.
 - **G8:** a cast needs a one-line reason; no unused export; no assertion inside an `if` in a test; a
   test reaches no file writer (only the app's composition root writes the flow log).
 - **C#:** the same contracts through `tools/verify/dotnet-extract.ts`, plus: no `async`, reflection,
-  `global using` or extension members; SQL only through the module's capability; no file access (D50
-  will allow the flow-log writer in `Library/Main.cs` only, J07-4). The full list is in Verification,
-  "The C# app".
+  `global using` or extension members; SQL only through the module's capability; no file access but the
+  flow-log writer in `Library/Main.cs` (D50), and a C# test only reads files. The full list is in
+  Verification, "The C# app".
 - **Built-ins:** each layer may use only the built-ins `layers.md` allows (for example `node:http` only
   in a `web` layer; `node:fs` only in `main.ts`, D46).
 

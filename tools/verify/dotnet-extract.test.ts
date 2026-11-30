@@ -823,6 +823,97 @@ test('#94 review Y7 and Y10: the nullable attributes are allowed; the rest of Sy
   )
 })
 
+// D50: the C# flow log writer lives in Library/Main.cs, the one file that may name File, Directory and Path
+// (Node's twin: node:fs in main.ts only, D46).
+test('D50: Main.cs may name File, Directory and Path; another file type, a System.IO using and every other file stay refused', () => {
+  const main = (member: string): string => lines(
+    'using System.Globalization;',
+    'using Library.Catalogue;',
+    'using Library.Commons;',
+    'using Library.Lending;',
+    '',
+    'namespace Library;',
+    '',
+    'public static class LibraryMain',
+    '{',
+    `    ${member}`,
+    '}',
+  )
+  for (const member of [
+    'private static void Write(string file) => File.AppendAllText(file, "x");',
+    'private static void Start(string dir) { Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "a.jsonl"), ""); }',
+    'private static void Write(string file) => System.IO.File.AppendAllText(file, "x");',
+    'private static void Write(string file) => global::System.IO.File.AppendAllText(file, "x");',
+  ]) {
+    assert.deepEqual(violationsWith('Library/Main.cs', main(member)), [], member)
+  }
+  assert.deepEqual(
+    violationsWith('Library/Main.cs', main('private static object Open(string file) => new FileStream(file, FileMode.Append);')),
+    [builtinAt('Library/Main.cs', 10, 'main', 'FileStream')],
+  )
+  assert.deepEqual(
+    violationsWith('Library/Main.cs', main('private static object Open() => System.IO.FileStream.Null;')),
+    [builtinAt('Library/Main.cs', 10, 'main', 'System.IO.FileStream.Null')],
+  )
+  // A using directive names the namespace or the type for the whole file: refused, as before D50.
+  for (const [directive, name] of [
+    ['using System.IO;', 'System.IO'],
+    ['using static System.IO.File;', 'System.IO.File'],
+    ['using F = System.IO.File;', 'System.IO.File'],
+  ]) {
+    const file = lines(directive ?? '', 'using Library.Catalogue;', 'using Library.Commons;', 'using Library.Lending;', '', 'namespace Library;', '',
+      'public static class LibraryMain', '{', '}')
+    assert.deepEqual(violationsWith('Library/Main.cs', file), [builtinAt('Library/Main.cs', 1, 'main', name ?? '')], directive)
+  }
+  // Every other file keeps the rule: a layer, a face and the lending root.
+  assert.deepEqual(
+    violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static void Write() => File.AppendAllText("x", "y");')),
+    [builtinAt(LAYER_FILE, 5, 'domain', 'File')],
+  )
+  assert.deepEqual(
+    violationsWith(PATRON_FACE, lines('namespace Library.Lending.Patron;', '', 'public static class PatronFace', '{', '    internal static string Join() => Path.Combine("a", "b");', '}')),
+    [builtinAt(PATRON_FACE, 5, 'face', 'Path')],
+  )
+  const root = lines(
+    lendingModule('["book"] = new string[] { "BookDuplicateHoldFound" },'),
+    'internal static class Log',
+    '{',
+    '    internal static void Make() => Directory.CreateDirectory("x");',
+    '}',
+  )
+  assert.deepEqual(violationsWith('Library.Lending/LendingModule.cs', root), [builtinAt('Library.Lending/LendingModule.cs', 21, 'root', 'Directory')])
+})
+
+// J07-4 lead review F1: Commons and the module factories have no built-in role, but D50 keeps file and
+// network types out of them too (the flow log writer stays in Main.cs).
+test('D50 (F1): Commons and a module factory may not name a file or network type; the thread check stays allowed', () => {
+  const commons = 'Library.Commons/Probe.cs'
+  const unroled = (file: string, line: number, name: string): DotnetResult['violations'][number] =>
+    ({ file, line, message: `file or network type outside Library/Main.cs: ${name} (D50)` })
+  assert.deepEqual(
+    violationsWith(commons, memberFile('Library.Commons', 'internal static void Write() => File.AppendAllText("x", "y");')),
+    [unroled(commons, 5, 'File')],
+  )
+  assert.deepEqual(
+    violationsWith(commons, memberFile('Library.Commons', 'internal static void Write() => System.IO.File.AppendAllText("x", "y");')),
+    [unroled(commons, 5, 'File')],
+  )
+  assert.deepEqual(
+    violationsWith(commons, lines('using W = System.IO.StreamWriter;', '', 'namespace Library.Commons;')),
+    [unroled(commons, 1, 'StreamWriter')],
+  )
+  // A file beside the module's factory and root, in no component: no built-in role either.
+  const moduleFile = 'Library.Lending/Probe.cs'
+  assert.deepEqual(
+    violationsWith(moduleFile, memberFile('Library.Lending', 'internal static object Client() => new HttpClient();')),
+    [unroled(moduleFile, 5, 'HttpClient')],
+  )
+  assert.deepEqual(
+    violationsWith(commons, memberFile('Library.Commons', 'internal static int Thread() => Environment.CurrentManagedThreadId;')),
+    [],
+  )
+})
+
 // The real tree today: the root's references to Commons and Catalogue are D40's allowance, so
 // lending-components reads as Node's 11/16, and every layer reference is a layers edge (#94: the lending
 // root wires the book and dailysheet adapters, as Node's component index.ts does, and HoldRejection is
