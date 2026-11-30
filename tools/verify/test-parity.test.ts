@@ -71,8 +71,30 @@ test('P9-6: an exception that matches no Node test, or that has a C# test, is st
 })
 
 test('P9-6: a computed title is skipped and counted, and a .test( method is no test', () => {
-  const titles = nodeTitles("test(`${name}: due() order`, () => {})\ntest('a' + b, () => {})\nassert.ok(pattern.test(text))\ntest('kept', () => {})\n", 'x.ts')
+  const titles = nodeTitles("test(`${name} ${kind}: due() order`, () => {})\ntest('a' + b, () => {})\nassert.ok(pattern.test(text))\ntest('kept', () => {})\n", 'x.ts')
   assert.deepEqual(titles, { titles: [{ title: 'kept', line: 4 }], skipped: 2, unreadable: [] })
+})
+
+test('#97: a port-contract title `${name}: <text>` is read as <text>; other template shapes stay skipped', () => {
+  const titles = nodeTitles(
+    "  test(`${name}: due() skips a sent row`, () => {})\n" +
+      "  test(`${name}: a ${'b'} c`, () => {})\n" +
+      "  test(`${name} due() order`, () => {})\n" +
+      "  test(`${name}: a \\` b`, () => {})\n",
+    'x.ts',
+  )
+  assert.deepEqual(titles, { titles: [{ title: 'due() skips a sent row', line: 1 }], skipped: 3, unreadable: [] })
+})
+
+test('#97: a port-contract title without a C# test of the same text fails', () => {
+  const result = parityOf({
+    'apps/node/test/support/port-contracts.ts': "import test from 'node:test'\n\nexport function outboxContract(name: string): void {\n  test(`${name}: due() skips a sent row`, () => {})\n}\n",
+    [CSHARP_TEST]: csharpTest('due() skips a dead-lettered row'),
+  }, [])
+  assert.deepEqual(result, {
+    violations: ['apps/node/test/support/port-contracts.ts:4: no C# test has DisplayName "due() skips a sent row"'],
+    skipped: 0,
+  })
 })
 
 test('P9-6: a non-ASCII character in a Node file reads back as itself', () => {
@@ -123,10 +145,10 @@ test('P9-6: the listed exceptions are the closing test and S-10', () => {
   ])
 })
 
-// The real repository today: the 17 port-contract tests have template titles (skipped and counted), and
-// every other Node test has a C# test of the same name or a listed exception.
+// The real repository today: every Node test, the 17 port-contract tests included (#97), has a C# test of
+// the same name or a listed exception, and no title is left computed.
 test('P9-6: the real repository has a C# test for every Node test', () => {
   const result = checkParity(repo)
-  assert.equal(result.skipped, 17)
+  assert.equal(result.skipped, 0)
   assert.deepEqual(result.violations, [])
 })
