@@ -1,7 +1,7 @@
 // TypeScript review 6.15 (D53): the lockfile check passes the real repository and fails each way a pull
 // request could change what `npm ci` installs.
 import assert from 'node:assert/strict'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -16,9 +16,8 @@ type Json = { [key: string]: unknown }
 function checkChanged(change: (files: { pkg: Json; lock: Json; dir: string }) => void): string[] {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'lockfile-'))
   try {
-    for (const name of ['package.json', 'package-lock.json']) cpSync(path.join(repo, name), path.join(dir, name))
-    const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as Json
-    const lock = JSON.parse(readFileSync(path.join(dir, 'package-lock.json'), 'utf8')) as Json
+    const pkg = JSON.parse(readFileSync(path.join(repo, 'package.json'), 'utf8')) as Json
+    const lock = JSON.parse(readFileSync(path.join(repo, 'package-lock.json'), 'utf8')) as Json
     change({ pkg, lock, dir })
     writeFileSync(path.join(dir, 'package.json'), JSON.stringify(pkg))
     writeFileSync(path.join(dir, 'package-lock.json'), JSON.stringify(lock))
