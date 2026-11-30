@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -139,19 +139,17 @@ test('P9-6 review R6: test forms the gate cannot read are each a violation', () 
 })
 
 test("P9-6: the listed exceptions are the closing test, S-10, the Node recorder's three tests until J07-4 and the patron-profile HTTP tests until D-2", () => {
+  // The HTTP exceptions are every test in the route file, read from it rather than copied here.
+  const routeFile = path.join(repo, 'apps/node/test/lending/patronprofile.test.ts')
+  const routeTestTitles = nodeTitles(readFileSync(routeFile, 'utf8'), routeFile).titles.map((found) => found.title)
+  assert.equal(routeTestTitles.length, 7)
   assert.deepEqual(PARITY_EXCEPTIONS.map((exception) => exception.title), [
     'the contract databases are closed when done',
     "S-10: commons' table list matches the data contract",
     "G5/F5: recordFlow creates its flow's log empty at once, and empties it again when the flow is recorded again",
     'G5: recordFlow throws without a flowLog, and for a name that is not a flow name',
     'G5: the dispatcher records a delivery before its handler, again on a retry, and nothing for a held receipt or an unhandled event',
-    'J07-3: a hold the policy rejects returns 422 with the policy reason and changes nothing',
-    'J07-3: an open-ended hold leaves numberOfDays out, and a researcher may place one',
-    'J07-3: a hold for a patron the library does not know returns 404',
-    'J07-3: a malformed hold request returns 400 with a reason and changes nothing',
-    'J07-3: an unknown route returns 404 and another method on the holds route returns 405',
-    'J07-3: only a request on a route is recorded, from the request on',
-    'J07-3: the same routes are served on a real socket',
+    ...routeTestTitles,
   ])
 })
 

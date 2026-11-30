@@ -11,6 +11,17 @@ import { filesUnder, plainString } from './dotnet-extract.ts'
 import { scanFailure } from './gate.ts'
 import { tokenize, type Token } from './imports.ts'
 
+/** J07-3's route tests (apps/node/test/lending/patronprofile.test.ts), exceptions until D-2. */
+const HTTP_ROUTE_TESTS = [
+  'J07-3: a hold the policy rejects returns 422 with the policy reason and changes nothing',
+  'J07-3: an open-ended hold leaves numberOfDays out, and a researcher may place one',
+  'J07-3: a hold for a patron the library does not know returns 404',
+  'J07-3: a malformed hold request returns 400 with a reason and changes nothing',
+  'J07-3: an unknown route returns 404 and another method on the holds route returns 405',
+  'J07-3: only a request on a route is recorded, from the request on',
+  'J07-3: the same routes are served on a real socket',
+]
+
 /** Node tests that need no C# test of the same name, each with its reason. An entry that goes stale fails. */
 export const PARITY_EXCEPTIONS: ReadonlyArray<{ title: string; reason: string }> = [
   { title: 'the contract databases are closed when done', reason: 'C# closes them in [TestCleanup]' },
@@ -23,13 +34,7 @@ export const PARITY_EXCEPTIONS: ReadonlyArray<{ title: string; reason: string }>
   { title: 'G5: the dispatcher records a delivery before its handler, again on a retry, and nothing for a held receipt or an unhandled event', reason: 'the C# flow recorder is J07-4' },
   // J07-3 builds Node's patron-profile HTTP routes; the .NET HTTP API is D-2 (D44), and then these
   // seven go stale and fail until removed.
-  { title: 'J07-3: a hold the policy rejects returns 422 with the policy reason and changes nothing', reason: 'the .NET HTTP API is D-2' },
-  { title: 'J07-3: an open-ended hold leaves numberOfDays out, and a researcher may place one', reason: 'the .NET HTTP API is D-2' },
-  { title: 'J07-3: a hold for a patron the library does not know returns 404', reason: 'the .NET HTTP API is D-2' },
-  { title: 'J07-3: a malformed hold request returns 400 with a reason and changes nothing', reason: 'the .NET HTTP API is D-2' },
-  { title: 'J07-3: an unknown route returns 404 and another method on the holds route returns 405', reason: 'the .NET HTTP API is D-2' },
-  { title: 'J07-3: only a request on a route is recorded, from the request on', reason: 'the .NET HTTP API is D-2' },
-  { title: 'J07-3: the same routes are served on a real socket', reason: 'the .NET HTTP API is D-2' },
+  ...HTTP_ROUTE_TESTS.map((title) => ({ title, reason: 'the .NET HTTP API is D-2' })),
 ]
 
 export type ParityResult = {
