@@ -565,6 +565,22 @@ pinned, and runs the three stages the VM's `repo-tool check all` runs: the tests
 requires both jobs, `check` and `dotnet`, on a branch up to date with `main` (the repository's OpenTofu settings:
 `check` since 2026-11-28, `dotnet` since 2026-11-29).
 
+**Secrets (V-5, D52).** The `check` job's first step, before any repository code runs, scans every new
+commit for secrets with gitleaks 8.30.1, downloaded from its release and checked against the sha256 the
+review recorded (its releases are unsigned; [review](../security/gitleaks-review.md)). A pull request
+scans its base to its head, a push to `main` the commits it adds. `scripts/ci/secret-scan.sh` fails
+closed, because gitleaks itself prints "no leaks found" and exits 0 when git fails (upstream #1981,
+#2129): the range must hold at least one commit, any error line fails the step, the findings print
+redacted (the logs are public), and a `.gitleaks.toml`, a `.gitleaksignore` or an inline
+`gitleaks:allow` cannot suppress a finding. Its limits: it detects a secret after it is public, it
+does not prevent it (GitHub's secret scanning and push protection are on as well, and the lead scans
+with the same version before every first push); a secret added only in a merge's conflict resolution
+is not scanned; a default rule must know the secret's shape; and a pull request from a fork could
+change the workflow itself, so `.github/**` changes are read by a person. **`main`'s protection**
+(GitHub settings, read 2026-11-30): a pull request (no approving review is required by the setting;
+the owner gives the word to merge), `check` and `dotnet` green on a branch up to date with `main`, no
+force-push and no deletion, for administrators too.
+
 A second job, `dotnet` (#45), builds and tests `apps/dotnet` under the conditions of the .NET and NuGet
 reviews: it runs the build-file gate before any `dotnet` command, downloads the SDK 10.0.404 tarball and the
 15 reviewed packages and checks each against its pinned SHA-512 (no `setup-dotnet` action, a feed folder that
