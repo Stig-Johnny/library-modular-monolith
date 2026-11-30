@@ -1,6 +1,10 @@
 namespace Library.Commons;
 
-public sealed record DispatcherOptions(Bus Bus, Clock Clock, int MaxAttempts);
+public sealed record DispatcherOptions(
+    Bus Bus,
+    Clock Clock,
+    int MaxAttempts,
+    FlowRecorder? Recorder = null);
 
 public interface Dispatcher
 {
@@ -22,12 +26,14 @@ internal sealed class DispatcherImplementation : Dispatcher
     private readonly Bus _bus;
     private readonly Clock _clock;
     private readonly int _maxAttempts;
+    private readonly FlowRecorder _recorder;
 
     public DispatcherImplementation(DispatcherOptions options)
     {
         _bus = options.Bus;
         _clock = options.Clock;
         _maxAttempts = options.MaxAttempts;
+        _recorder = options.Recorder ?? FlowRecorders.None;
     }
 
     public int DispatchOnce()
@@ -75,6 +81,15 @@ internal sealed class DispatcherImplementation : Dispatcher
                         {
                             if (receiptStore.Has(row.Event.EventId, handler.HandlerId)) return;
                             runs += 1;
+                            // G5: recorded before the handler runs, so a call the handler makes is
+                            // logged after the delivery that caused it; a retried delivery is logged
+                            // again (evidence, not noise).
+                            _recorder.Record(new FlowMessage(
+                                row.Publisher.Component,
+                                handler.Component,
+                                "event",
+                                row.Event.Type,
+                                row.Event.EventId));
                             handler.Handler(row.Event);
                             receiptStore.Record(row.Event.EventId, handler.HandlerId);
                         });

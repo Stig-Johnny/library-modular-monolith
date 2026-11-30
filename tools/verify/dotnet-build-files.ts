@@ -444,7 +444,8 @@ const DEFERRED_WORK = new Set(['async', 'await', 'yield', 'Task', 'ValueTask', '
   'AppDomain', 'AppContext', 'ProcessExit', 'UnhandledException', 'CancelKeyPress', 'PosixSignalRegistration'])
 // The transaction's own check names the two task types it refuses.
 const DEFERRED_WORK_CHECK = 'src/Library.Commons/StatementStores.cs'
-const REFLECTION = new Set(['UnsafeAccessor', 'UnsafeAccessorAttribute', 'Activator', 'BindingFlags', 'InvokeMember',
+// The C# test rule (dotnet-tests.ts, D50) refuses these too, with the other reflection names it adds.
+export const REFLECTION: ReadonlySet<string> = new Set(['UnsafeAccessor', 'UnsafeAccessorAttribute', 'Activator', 'BindingFlags', 'InvokeMember',
   'GetField', 'GetFields', 'GetMethod', 'GetMethods', 'GetProperty', 'GetProperties', 'GetMember', 'GetMembers',
   'GetConstructor', 'GetConstructors', 'JsonSerializer', 'JsonSerializerOptions', 'JsonTypeInfo',
   // Security review S22: the reflection serializer's extension methods name no JsonSerializer.

@@ -23,15 +23,6 @@ const EXCEPTIONS_BY_REASON: ReadonlyArray<{ reason: string; titles: readonly str
     reason: 'tools/verify/dotnet-extract.ts checks Tables.All against the data contract',
     titles: ["S-10: commons' table list matches the data contract"],
   },
-  // J07-2 builds the Node recorder only; the C# recorder and its tests come in J07-4 (D41).
-  {
-    reason: 'the C# flow recorder is J07-4',
-    titles: [
-      "G5/F5: recordFlow creates its flow's log empty at once, and empties it again when the flow is recorded again",
-      'G5: recordFlow throws without a flowLog, and for a name that is not a flow name',
-      'G5: the dispatcher records a delivery before its handler, again on a retry, and nothing for a held receipt or an unhandled event',
-    ],
-  },
   // J07-3 builds Node's patron-profile HTTP routes (test/lending/patronprofile.test.ts); the .NET
   // HTTP API is D-2 (D44).
   {

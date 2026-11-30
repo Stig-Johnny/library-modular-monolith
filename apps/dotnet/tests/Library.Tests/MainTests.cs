@@ -1,11 +1,13 @@
 using Library.Commons;
+using Library.Tests.Support;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Library.Tests;
 
-// The lead's tests for P9-5 (D35), ported from apps/node/test/main.test.ts with the same names and values.
+// The lead's tests for P9-5 (D35), ported from apps/node/test/main.test.ts with the same names and values; the
+// two RecordFlow tests are J07-4's (G5, D50).
 [TestClass]
-public sealed class MainTests
+public sealed class MainTests : LibraryFlowTest
 {
     [TestMethod(DisplayName = "S-2: drain throws when deliveries never settle")]
     public void S2DrainThrowsWhenDeliveriesNeverSettle()
@@ -37,6 +39,43 @@ public sealed class MainTests
 
         LibraryMain.DrainUntilSettled(dispatcher, new OutboxStore[] { outbox }, 3);
         Assert.AreEqual(1, dispatcher.Calls);
+    }
+
+    [TestMethod(DisplayName = "G5/F5: recordFlow creates its flow's log empty at once, and empties it again when the flow is recorded again")]
+    public void G5F5RecordFlowCreatesItsFlowsLogEmptyAtOnceAndEmptiesItAgainWhenTheFlowIsRecordedAgain()
+    {
+        (LibraryApp library, _, string flowLogDirectory) = OpenTestLibrary();
+        string file = FlowLogFile(flowLogDirectory, "add-book-instance");
+
+        library.RecordFlow("add-book-instance");
+        Assert.IsTrue(File.Exists(file), "the log exists as soon as the flow is recorded");
+        Assert.AreEqual("", File.ReadAllText(file));
+
+        // A recorded command is one line in exactly the format flows.ts reads.
+        AddBook(library, "0321125215");
+        Assert.AreEqual(
+            "{\"flow\":\"add-book-instance\",\"seq\":1,\"sender\":\"actor\",\"receiver\":\"catalogue\",\"kind\":\"call\",\"name\":\"AddBook\",\"publication\":null}\n",
+            File.ReadAllText(file));
+
+        library.RecordFlow("add-book-instance");
+        Assert.AreEqual("", File.ReadAllText(file));
+    }
+
+    [TestMethod(DisplayName = "G5: recordFlow throws without a flowLog, and for a name that is not a flow name")]
+    public void G5RecordFlowThrowsWithoutAFlowLogAndForANameThatIsNotAFlowName()
+    {
+        using (LibraryApp unlogged = LibraryMain.CreateLibrary(
+                   new LibraryDependencies(":memory:", ":memory:", new FakeClock(), new CountingIds())))
+        {
+            InvalidOperationException missing = Assert.ThrowsExactly<InvalidOperationException>(
+                () => unlogged.RecordFlow("add-book-instance"));
+            Assert.AreEqual("RecordFlow needs a flow log directory", missing.Message);
+        }
+
+        (LibraryApp library, _, _) = OpenTestLibrary();
+        ArgumentException invalid = Assert.ThrowsExactly<ArgumentException>(
+            () => library.RecordFlow("../add-book-instance"));
+        Assert.AreEqual("not a flow name: ../add-book-instance", invalid.Message);
     }
 
     private static OutboxRow DueRow(string type, string eventId)

@@ -1,6 +1,6 @@
 ---
 title: Code standards
-status: updated by hand, 2026-11-27 (owner: "It is important that we generate quality code")
+status: updated by hand, 2026-11-30 (J07-4 adds the C# test rule; 2026-11-27, owner: "It is important that we generate quality code")
 ---
 
 # Code standards
@@ -18,6 +18,7 @@ should-fix, not a matter of taste.
 | Code type-checks under `tsc --strict` with `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noUnusedLocals` and `noUnusedParameters` | G7 (type check built, runs in every `check all`) |
 | No copy-pasted code of 60 or more normalised tokens; each exception names its one clone, with an owner, a reason and an expiry | G6 |
 | A cast (`as`) has a one-line reason above it; an export is imported by another `src/` file (a face's from outside its directory; tests do not count); no assertion other than `assert.fail` inside an `if` in a test; no test imports main.ts's flow log writer, a `node:fs` writer (the test support may make and remove its log directory), or any built-in, package or file outside the few it needs to read (the recorder, not the test, writes the evidence) | G8 |
+| A C# test only reads files: `File`, `Path` and `Directory` only as `File.ReadAllText`, `File.Exists`, `Path.Combine` and `Path.GetTempPath` (the test support also makes and removes its log directory); no other file type, process, environment, reflection, P/Invoke, or `System` or `Microsoft` name outside the allowed namespaces (D50); in `src`, only `Library/Main.cs` names `File`, `Directory` and `Path` | C# test rule (`tools/verify/dotnet-tests.ts`), C# G2 (`dotnet-extract.ts`) |
 
 ## What every review checks
 

@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { loadContracts } from './contracts.ts'
 import { dotnetSummaryLines, extractDotnet } from './dotnet-extract.ts'
+import { checkDotnetTests } from './dotnet-tests.ts'
 import { extractActual, summaryLines } from './extract.ts'
 import { checkModules } from './g1-modules.ts'
 import { checkLayers } from './g2-layers.ts'
@@ -110,13 +111,18 @@ if (import.meta.main) {
   }
   let exitCode = result.exitCode
 
-  // P9-6: the C# app against the same contracts (D39), and a C# test for every Node test.
+  // P9-6: the C# app against the same contracts (D39), and a C# test for every Node test. D50: the C# tests
+  // only read files (G8 rule 5's twin).
   const dotnetSrc = path.join(repo, 'apps/dotnet/src')
   if (existsSync(dotnetSrc)) {
     const dotnet = extractDotnet(dotnetSrc, contractsDir)
+    const dotnetTests = checkDotnetTests(path.join(repo, 'apps/dotnet/tests'))
     const parity = checkParity(repo)
     for (const violation of dotnet.violations) {
       console.log(`DOTNET apps/dotnet/src/${violation.file}:${violation.line}: ${violation.message}`)
+    }
+    for (const violation of dotnetTests) {
+      console.log(`DOTNET apps/dotnet/tests/${violation.file}:${violation.line}: ${violation.message}`)
     }
     for (const violation of parity.violations) {
       console.log(`PARITY ${violation}`)
@@ -125,8 +131,9 @@ if (import.meta.main) {
     for (const line of dotnetSummaryLines(dotnet)) {
       console.log(line)
     }
-    console.log(`DOTNET: ${dotnet.violations.length} violation(s); PARITY: ${parity.violations.length} violation(s)`)
-    if (dotnet.violations.length + parity.violations.length > 0) exitCode = 1
+    const dotnetCount = dotnet.violations.length + dotnetTests.length
+    console.log(`DOTNET: ${dotnetCount} violation(s); PARITY: ${parity.violations.length} violation(s)`)
+    if (dotnetCount + parity.violations.length > 0) exitCode = 1
   }
   process.exitCode = exitCode
 }

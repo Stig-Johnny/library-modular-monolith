@@ -791,6 +791,67 @@ public sealed class DispatcherTests
         Assert.IsTrue(receipts.Has("event-1", "recorder"));
     }
 
+    // Review R5 of J07-2, ported for J07-4: the flow tests show the recorder working on the happy path only.
+    // These are the dispatcher's own rules: a delivery is recorded before its handler runs, a retried delivery
+    // is recorded again, and a delivery the receipt skips or an event no handler takes records nothing.
+    [TestMethod(DisplayName = "G5: the dispatcher records a delivery before its handler, again on a retry, and nothing for a held receipt or an unhandled event")]
+    public void G5TheDispatcherRecordsADeliveryBeforeItsHandlerAgainOnARetryAndNothingForAHeldReceiptOrAnUnhandledEvent()
+    {
+        Manifest lendingManifest = new Manifest(
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+            {
+                ["patron"] = new string[] { "BookPlacedOnHold", "PatronCreated" },
+            },
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal));
+        Manifest bookManifest = ManifestFor(handleComponent: "book", handleType: "BookPlacedOnHold");
+        MemoryModule lending = Memory.CreateMemoryModule(lendingManifest);
+        MemoryModule book = Memory.CreateMemoryModule(bookManifest);
+        FakeClock clock = new FakeClock();
+        Bus bus = Buses.CreateBus(new BusOptions(
+            new Dictionary<string, ModulePorts>(StringComparer.Ordinal)
+            {
+                ["lending"] = lending,
+                ["book"] = book,
+            }));
+        List<string> seen = new List<string>();
+        int calls = 0;
+
+        bus.Subscribe(
+            new HandlerRegistration("flaky", "book", "book", "BookPlacedOnHold"),
+            @event =>
+            {
+                calls += 1;
+                seen.Add("handler " + @event.EventId);
+                if (calls == 1) throw new InvalidOperationException("temporary failure");
+            });
+        bus.Seal();
+
+        Dispatcher dispatcher = Dispatchers.CreateDispatcher(
+            new DispatcherOptions(bus, clock, 5, new ListRecorder(seen)));
+
+        Append(lending.Outbox, MakeEvent("BookPlacedOnHold", "event-1", "aggregate-1"));
+        Append(lending.Outbox, MakeEvent("PatronCreated", "event-2", "aggregate-2"));
+        Append(lending.Outbox, MakeEvent("BookPlacedOnHold", "event-3", "aggregate-3"));
+        // event-3 was delivered before a crash: its receipt exists, so the delivery is skipped.
+        book.Receipts.Record("event-3", "flaky");
+
+        Assert.AreEqual(1, dispatcher.DispatchOnce());
+        clock.Advance(100);
+        Assert.AreEqual(1, dispatcher.DispatchOnce());
+
+        CollectionAssert.AreEqual(
+            new string[]
+            {
+                "patron book event BookPlacedOnHold event-1",
+                "handler event-1",
+                "patron book event BookPlacedOnHold event-1",
+                "handler event-1",
+            },
+            seen);
+        Assert.IsTrue(lending.Outbox.IsSent("event-2"));
+        Assert.IsTrue(lending.Outbox.IsSent("event-3"));
+    }
+
     private static Manifest ManifestFor(
         string? publishComponent = null,
         string? publishType = null,
@@ -836,6 +897,19 @@ public sealed class DispatcherTests
         string component = "publisher")
     {
         outbox.Append(new OutboxEntry(@event, new PublisherIdentity(module, component)));
+    }
+
+    // The flow recorder the G5 test reads: each message as one line, in the order recorded.
+    private sealed class ListRecorder : FlowRecorder
+    {
+        private readonly List<string> _seen;
+
+        public ListRecorder(List<string> seen) => _seen = seen;
+
+        public void Record(FlowMessage message)
+        {
+            _seen.Add(message.Sender + " " + message.Receiver + " " + message.Kind + " " + message.Name + " " + message.Publication);
+        }
     }
 
     private sealed class CrashOnceOutbox : OutboxStore
