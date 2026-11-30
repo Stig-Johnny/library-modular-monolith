@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { ImportError, checkCharacters } from './imports.ts'
+import { ImportError, checkCharacters, type Token } from './imports.ts'
 import type * as TS from '../../node_modules/typescript/lib/typescript.js'
 
 const VERSION = '6.0.3'
