@@ -25,6 +25,7 @@ in production. The runtime layer has to make that visible, contained and reversi
 ## Consequences
 
 - The pilot (P2) has the outbox and receipts; the rest of this table arrives in P3, before the full
-  port, so later jobs are built on it.
+  port, so later jobs are built on it. Schema changes are the exception: plan step M1 builds them,
+  before P7, because until then every database starts empty (D47).
 - These signals are what the "review minutes" metric cannot see: they measure whether accepted code
   behaves.

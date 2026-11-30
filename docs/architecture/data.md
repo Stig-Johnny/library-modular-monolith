@@ -41,3 +41,7 @@ Notes: `catalogue_book_instance` stores `book_type` and `library_branch_id`, whi
 does not persist. `patrons` and `books` carry a `version` column (the original versions Book only,
 F10). `patronprofile` owns no table. In PostgreSQL (P7) the same diagram becomes one schema and one
 role per module, and the database enforces it.
+
+Schemas today: each factory creates its tables with `CREATE TABLE IF NOT EXISTS`, and every test and
+demo session starts from an empty database, so there are no migrations yet. Plan step M1 adds them
+before P7 (D47, ADR 0006).
