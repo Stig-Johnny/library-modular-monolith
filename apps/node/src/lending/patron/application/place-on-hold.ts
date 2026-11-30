@@ -23,7 +23,14 @@ export type PlaceOnHoldInput = {
 
 export type PlaceOnHoldRejection = HoldRejection | ValidationError
 
+// One home for a rejection the HTTP route must map to 404 (J07-3).
+export const PATRON_NOT_FOUND = 'patron not found'
+
 const DAY_IN_MILLISECONDS = 86_400_000
+// The original has no bound; without one a request for millions of days makes `till` an unsafe
+// integer that every later read of the patron refuses (J07-3 review R1). A year is longer than any
+// hold a library gives.
+const MAXIMUM_HOLD_DAYS = 365
 
 function publishHoldFailed(
   ports: ApplicationPorts,
@@ -48,19 +55,21 @@ export function placeOnHold(
   const { holdDays } = input
   if (
     holdDays !== null &&
-    (!Number.isSafeInteger(holdDays) || holdDays < 1)
+    (!Number.isSafeInteger(holdDays) ||
+      holdDays < 1 ||
+      holdDays > MAXIMUM_HOLD_DAYS)
   ) {
     return err(
       new ValidationError(
         'holdDays',
-        'holdDays must be a whole number of at least 1',
+        `holdDays must be a whole number from 1 to ${MAXIMUM_HOLD_DAYS}`,
       ),
     )
   }
 
   const patron = ports.patrons.find(input.patronId)
   if (patron === undefined) {
-    return err({ reason: 'patron not found' })
+    return err({ reason: PATRON_NOT_FOUND })
   }
 
   const book = ports.findAvailableBook(input.bookId)

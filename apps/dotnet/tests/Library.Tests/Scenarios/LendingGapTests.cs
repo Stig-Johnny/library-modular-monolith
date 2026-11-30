@@ -565,20 +565,23 @@ public sealed class LendingGapTests
     [TestMethod(DisplayName = "S11/R6: a holdDays whose till would leave the safe-integer range is a ValidationError on holdDays")]
     public void S11R6AHoldDaysWhoseTillWouldLeaveTheSafeIntegerRangeIsAValidationError()
     {
-        // Node: place-on-hold.ts:49-52 and :81-84 keep till a double; the C# port refuses it instead of wrapping.
+        // Both ports now refuse these values for one reason, the 365-day bound (D49); this C#-only test
+        // keeps the values that once reached the safe-integer edge.
         App app = CreateApp();
         PatronCreated patron = app.Lending.CreatePatron(new CreatePatronInput(PatronType.Regular));
         AddBook(app.Opened, "book-1");
         AddBook(app.Opened, "book-2");
 
-        // The clock starts at 1000, so the largest hold keeps 1000 + days * Day within 2^53 - 1.
-        long largest = (Events.MaxSafeInteger - 1000) / Day;
+        // J07-3 review R1: the longest hold is 365 days (MaximumHoldDays), far inside 2^53 - 1; every
+        // longer one is refused, up to the old safe-integer bound and past it. The clock starts at 1000.
+        const long largest = 365;
         Result<BookPlacedOnHold, PlaceOnHoldRejection> longest = app.Lending.PlaceOnHold(
             new PlaceOnHoldInput(patron.PatronId, BookIdOf("book-1"), largest));
         Assert.IsTrue(longest.IsOk, "expected the longest hold to be placed");
         Assert.AreEqual(1000 + largest * Day, longest.Value.Till);
 
-        foreach (double holdDays in new double[] { largest + 1, 1e15, Events.MaxSafeInteger })
+        long safeIntegerBound = (Events.MaxSafeInteger - 1000) / Day;
+        foreach (double holdDays in new double[] { largest + 1, safeIntegerBound, safeIntegerBound + 1, 1e15, Events.MaxSafeInteger })
         {
             Result<BookPlacedOnHold, PlaceOnHoldRejection> result = app.Lending.PlaceOnHold(
                 new PlaceOnHoldInput(patron.PatronId, BookIdOf("book-2"), holdDays));

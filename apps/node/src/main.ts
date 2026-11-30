@@ -7,6 +7,9 @@ import {
   type Clock,
   type Dispatcher,
   type FlowRecorder,
+  type HttpListener,
+  type HttpRequest,
+  type HttpResponse,
   type IdGenerator,
   type OutboxStore,
 } from './commons/index.ts'
@@ -28,6 +31,8 @@ export type Library = {
   lending: ReturnType<typeof createLending>
   /** Starts the log of one flow (G5); every message from here on is written to it. */
   recordFlow(flow: string): void
+  http(request: HttpRequest): HttpResponse
+  listen(options: { host: string; port: number }): Promise<HttpListener>
   drain(): void
   close(): void
 }
@@ -149,6 +154,12 @@ export function createLibrary(dependencies: LibraryDependencies): Library {
       }
       if (!FLOW_NAME.test(flow)) throw new Error(`not a flow name: ${flow}`)
       flowRecorder = openFlowLog(flowLog.dir, flow)
+    },
+    http(request) {
+      return lending.http(request)
+    },
+    listen(options) {
+      return lending.listen(options)
     },
     drain() {
       drainUntilSettled(

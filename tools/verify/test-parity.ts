@@ -11,17 +11,47 @@ import { filesUnder, plainString } from './dotnet-extract.ts'
 import { scanFailure } from './gate.ts'
 import { tokenize, type Token } from './imports.ts'
 
-/** Node tests that need no C# test of the same name, each with its reason. An entry that goes stale fails. */
-export const PARITY_EXCEPTIONS: ReadonlyArray<{ title: string; reason: string }> = [
-  { title: 'the contract databases are closed when done', reason: 'C# closes them in [TestCleanup]' },
+/**
+ * Node tests that need no C# test of the same name, grouped by why. An entry that goes stale (its
+ * Node test is gone, or a C# test of that name exists) fails, so each group is removed when its
+ * reason ends.
+ */
+const EXCEPTIONS_BY_REASON: ReadonlyArray<{ reason: string; titles: readonly string[] }> = [
+  { reason: 'C# closes them in [TestCleanup]', titles: ['the contract databases are closed when done'] },
   // S-10 reads the data contract, which a C# test cannot parse; the extractor checks Tables.All instead.
-  { title: "S-10: commons' table list matches the data contract", reason: 'tools/verify/dotnet-extract.ts checks Tables.All against the data contract' },
-  // J07-2 builds the Node recorder only; the C# recorder and its tests come in J07-4 (D41), and then
-  // these three go stale and fail until removed.
-  { title: "G5/F5: recordFlow creates its flow's log empty at once, and empties it again when the flow is recorded again", reason: 'the C# flow recorder is J07-4' },
-  { title: 'G5: recordFlow throws without a flowLog, and for a name that is not a flow name', reason: 'the C# flow recorder is J07-4' },
-  { title: 'G5: the dispatcher records a delivery before its handler, again on a retry, and nothing for a held receipt or an unhandled event', reason: 'the C# flow recorder is J07-4' },
+  {
+    reason: 'tools/verify/dotnet-extract.ts checks Tables.All against the data contract',
+    titles: ["S-10: commons' table list matches the data contract"],
+  },
+  // J07-2 builds the Node recorder only; the C# recorder and its tests come in J07-4 (D41).
+  {
+    reason: 'the C# flow recorder is J07-4',
+    titles: [
+      "G5/F5: recordFlow creates its flow's log empty at once, and empties it again when the flow is recorded again",
+      'G5: recordFlow throws without a flowLog, and for a name that is not a flow name',
+      'G5: the dispatcher records a delivery before its handler, again on a retry, and nothing for a held receipt or an unhandled event',
+    ],
+  },
+  // J07-3 builds Node's patron-profile HTTP routes (test/lending/patronprofile.test.ts); the .NET
+  // HTTP API is D-2 (D44).
+  {
+    reason: 'the .NET HTTP API is D-2',
+    titles: [
+      'J07-3: a hold the policy rejects returns 422 with the policy reason and changes nothing',
+      'J07-3: an open-ended hold leaves numberOfDays out, and a researcher may place one',
+      'J07-3: a hold for a patron the library does not know returns 404',
+      'J07-3: a malformed hold request returns 400 with a reason and changes nothing',
+      'J07-3: an unknown route returns 404 and another method on the holds route returns 405',
+      'J07-3: only a request on a route is recorded, from the request on',
+      'J07-3: the same routes are served on a real socket',
+    ],
+  },
 ]
+
+/** The exceptions, one per Node test title. */
+export const PARITY_EXCEPTIONS: ReadonlyArray<{ title: string; reason: string }> = EXCEPTIONS_BY_REASON.flatMap(
+  ({ reason, titles }) => titles.map((title) => ({ title, reason })),
+)
 
 export type ParityResult = {
   /** Each with the Node file and line it is about, relative to the repository, where it has one. */

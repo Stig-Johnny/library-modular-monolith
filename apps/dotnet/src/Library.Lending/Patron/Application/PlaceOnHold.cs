@@ -1,3 +1,4 @@
+using System.Globalization;
 using Library.Commons;
 
 namespace Library.Lending.Patron;
@@ -8,6 +9,10 @@ namespace Library.Lending.Patron;
 internal static class PlaceOnHoldUseCase
 {
     private const long Day = 86_400_000;
+
+    // Node's MAXIMUM_HOLD_DAYS: without a bound a request for millions of days makes Till an unsafe
+    // integer that every later read of the patron refuses (J07-3 review R1).
+    private const int MaximumHoldDays = 365;
 
     public static Result<BookPlacedOnHold, PlaceOnHoldRejection> Run(
         PlaceOnHoldInput input,
@@ -85,14 +90,14 @@ internal static class PlaceOnHoldUseCase
         return Result<BookPlacedOnHold, PlaceOnHoldRejection>.Err(
             new RejectedHoldInput(new ValidationError(
                 "holdDays",
-                "holdDays must be a whole number of at least 1")));
+                "holdDays must be a whole number from 1 to " + MaximumHoldDays.ToString(CultureInfo.InvariantCulture))));
     }
 
     private static bool IsWholeNumberOfDays(double value)
     {
         if (double.IsNaN(value) || double.IsInfinity(value)) return false;
         if (value < 1) return false;
-        if (value > Events.MaxSafeInteger) return false;
+        if (value > MaximumHoldDays) return false;
         return Math.Floor(value) == value;
     }
 }

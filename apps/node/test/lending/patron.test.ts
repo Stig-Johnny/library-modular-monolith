@@ -450,7 +450,8 @@ test('S4-S12: policies run in order and the first rejection wins', () => {
 
 test('S11: holdDays must be a whole number of at least one', () => {
   const { opened, lending } = createApp()
-  for (const holdDays of [0, -1, 1.5]) {
+  // J07-3 review R1: 366 and 2e8 days are refused too (MAXIMUM_HOLD_DAYS).
+  for (const holdDays of [0, -1, 1.5, 366, 200_000_000]) {
     const result = lending.placeOnHold({
       patronId: patronId('missing'),
       bookId: bookId('book-1'),

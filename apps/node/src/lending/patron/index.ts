@@ -44,8 +44,10 @@ export type {
   FindCheckedOutBook,
 } from './application/ports.ts'
 export type { CreatePatronInput } from './application/create-patron.ts'
+export { PATRON_NOT_FOUND } from './application/place-on-hold.ts'
 export type {
   PlaceOnHoldInput,
+  PlaceOnHoldRejection,
 } from './application/place-on-hold.ts'
 
 type PatronDependencies = {

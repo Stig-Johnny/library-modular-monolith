@@ -89,6 +89,29 @@ declare module 'node:fs' {
   export function rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void
 }
 
+// J07-3: the patron-profile web layer serves its routes (G2 allows node:http in web/ only).
+declare module 'node:http' {
+  interface IncomingMessage {
+    readonly method: string | undefined
+    readonly url: string | undefined
+    setEncoding(encoding: 'utf8'): void
+    on(event: 'data', listener: (chunk: string) => void): void
+    on(event: 'end', listener: () => void): void
+    on(event: 'error', listener: (error: Error) => void): void
+  }
+  interface ServerResponse {
+    writeHead(status: number, headers: Record<string, string>): void
+    end(body: string): void
+  }
+  interface Server {
+    listen(port: number, host: string, callback: () => void): void
+    address(): { port: number } | string | null
+    close(callback: (error?: Error) => void): void
+    once(event: 'error', listener: (error: Error) => void): void
+  }
+  export function createServer(listener: (request: IncomingMessage, response: ServerResponse) => void): Server
+}
+
 declare module 'node:sqlite' {
   type SqlValue = string | number | bigint | null | Uint8Array
   class StatementSync {
@@ -122,3 +145,9 @@ declare const process: {
 }
 
 declare function structuredClone<T>(value: T): T
+
+// J07-3: one test calls the patron-profile routes over a real socket.
+declare function fetch(
+  url: string,
+  init: { method: string; headers: Record<string, string>; body: string },
+): Promise<{ readonly status: number; readonly headers: { get(name: string): string | null }; text(): Promise<string> }>
