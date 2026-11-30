@@ -417,6 +417,28 @@ test('C: each broken fixture reports exactly one violation', () => {
         message: 'import not in modules: catalogue -> lending',
       },
     },
+    // V-6 step 4 (#144): an import or require after a spread. The hand scanner took the spread's last dot for a
+    // member access, so it saw no edge and no require; the parser's path sees both.
+    {
+      name: 'spread-import-edge',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/index.ts',
+        line: 1,
+        rule: 'G1-module-edge',
+        message: 'import not in modules: catalogue -> lending',
+      },
+    },
+    {
+      name: 'spread-require',
+      expected: {
+        gate: 'G1',
+        file: 'catalogue/index.ts',
+        line: 1,
+        rule: 'G1-scan',
+        message: 'require is not allowed',
+      },
+    },
     {
       name: 'reexport-edge',
       expected: {

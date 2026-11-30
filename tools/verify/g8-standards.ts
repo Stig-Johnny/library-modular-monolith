@@ -20,7 +20,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { scanFailure } from './gate.ts'
-import { RELATIVE_SPECIFIER, tokenize, type Token } from './imports.ts'
+import { RELATIVE_SPECIFIER, tokenize } from './imports.ts'
+import type { Token } from './scanned.ts'
 
 /** `rule` is the id in tools/verify/rules.ts (D52). */
 export type StandardsViolation = { rule: string; file: string; line: number; message: string }
@@ -77,7 +78,7 @@ function load(root: string, base: string, lenient: boolean): Source[] {
   return typeScriptFiles(root).map((absolute) => {
     const raw = readFileSync(absolute, 'utf8')
     const text = lenient ? raw.replace(NOT_ASCII, '?') : raw
-    return { file: path.relative(base, absolute), absolute, text, tokens: tokenize(text, absolute).tokens }
+    return { file: path.relative(base, absolute), absolute, text, tokens: tokenize(text, absolute) }
   })
 }
 

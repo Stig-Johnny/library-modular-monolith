@@ -9,7 +9,8 @@ import { group } from './checked.ts'
 import { codeView } from './dotnet-build-files.ts'
 import { filesUnder, plainString } from './dotnet-extract.ts'
 import { scanFailure } from './gate.ts'
-import { tokenize, type Token } from './imports.ts'
+import { tokenize } from './imports.ts'
+import type { Token } from './scanned.ts'
 
 /**
  * Node tests that need no C# test of the same name, grouped by why. An entry that goes stale (its
@@ -53,7 +54,7 @@ export type ParityResult = {
   skipped: number
 }
 
-// The Node tokenizer refuses these (imports.ts); a test may hold one on purpose, in a string. Each becomes
+// The Node tokenizer refuses these (imports.ts tokenize); a test may hold one on purpose, in a string. Each becomes
 // its \u{...} escape, which a string reads back as the same character.
 const NOT_TOKENIZABLE = /[^\t\n\x20-\x7e]/gu
 
@@ -92,7 +93,7 @@ function isTestImport(tokens: readonly Token[], index: number): boolean {
 /** The literal titles of one Node file's test(...) calls, the computed ones counted, and every unreadable form. */
 export function nodeTitles(source: string, file: string): NodeTitles {
   const escaped = source.replace(NOT_TOKENIZABLE, (char) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`)
-  const { tokens } = tokenize(escaped, file)
+  const tokens = tokenize(escaped, file)
   const found: NodeTitles = { titles: [], skipped: 0, unreadable: [] }
   const lines = source.split('\n')
   tokens.forEach((token, index) => {

@@ -57,11 +57,14 @@ test('casts without a reason, unused exports (a same-named local and a test-only
 })
 
 // V-6 step 3: an import without `from` is not TypeScript, so the parser refuses its whole file; it has a fixture of
-// its own, so that the other test-file findings above do not depend on it.
-test('a test import G8 cannot read fails', () => {
-  assert.deepEqual(check('unread'), [
-    'checks/import-checks.ts:1: a test import G8 cannot read: a test that can write files can write the flow log itself',
-  ])
+// its own, so that the other test-file findings above do not depend on it. V-6 step 4 (the DIVERGENCES row for
+// fixtures/g8/unread/checks/import-checks.ts): G8 reads through the parser now, so the file fails as a whole (G8-scan)
+// at the same line, where the hand lexer read it and rule 5 refused the import.
+test('a test file G8 cannot read fails', () => {
+  const base = path.join(fixtures, 'unread')
+  const violations = checkStandards(path.join(base, 'src'), path.join(base, 'checks'), base)
+  assert.deepEqual(violations.map((violation) => [violation.rule, violation.file, violation.line]), [['G8-scan', 'checks/import-checks.ts', 1]])
+  assert.match(violations[0]?.message ?? '', /^cannot analyse file: /)
 })
 
 test('a cast with its reason, `as const`, renames, used exports, assert.fail, a test importing another name from main.ts and a test reading files pass', () => {

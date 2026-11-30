@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 
 import { elementAt } from './checked.ts'
 import { loadContracts, requireContract, type Contract } from './contracts.ts'
-import { graphOrViolation, handReader, sortViolations, type SourceReader, type Violation } from './gate.ts'
+import { graphOrViolation, parserReader, sortViolations, type SourceReader, type Violation } from './gate.ts'
 import { locate, relativeName } from './layout.ts'
 
 type SqlToken = {
@@ -420,7 +420,7 @@ export function designedTables(contracts: Contract[]): Array<{ owner: string; ta
 const TRANSACTION_CONTROLS: ReadonlySet<string> = new Set(['BEGIN IMMEDIATE', 'COMMIT', 'ROLLBACK'])
 
 /** Check the SQL templates and database calls against the data contract (`reader`: see gate.ts). */
-export function checkData(srcDir: string, contractsDir: string, reader: SourceReader = handReader): Violation[] {
+export function checkData(srcDir: string, contractsDir: string, reader: SourceReader = parserReader): Violation[] {
   if (!existsSync(srcDir)) return []
 
   const designed = designedTables(loadContracts(contractsDir))

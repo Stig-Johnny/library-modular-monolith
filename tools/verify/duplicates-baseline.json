@@ -72,11 +72,11 @@
   {
     "files": [
       "tools/verify/g4-data.ts",
-      "tools/verify/imports.ts"
+      "tools/verify/imports-legacy.ts"
     ],
     "fingerprint": "48779932",
     "owner": "Claude (lead)",
-    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review). V-6 step 4 moved this code unchanged from imports.ts to imports-legacy.ts, which step 5 deletes.",
     "expires": "2026-12-31"
   },
   {
@@ -91,72 +91,72 @@
   },
   {
     "files": [
-      "tools/verify/imports.ts",
-      "tools/verify/imports.ts"
+      "tools/verify/imports-legacy.ts",
+      "tools/verify/imports-legacy.ts"
     ],
     "fingerprint": "a7c5d6ce",
     "owner": "Claude (lead)",
-    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review). V-6 step 4 moved this code unchanged from imports.ts to imports-legacy.ts, which step 5 deletes.",
     "expires": "2026-12-31"
   },
   {
     "files": [
-      "tools/verify/imports.ts",
-      "tools/verify/imports.ts"
+      "tools/verify/imports-legacy.ts",
+      "tools/verify/imports-legacy.ts"
     ],
     "fingerprint": "9f2b6630",
     "owner": "Claude (lead)",
-    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review). V-6 step 4 moved this code unchanged from imports.ts to imports-legacy.ts, which step 5 deletes.",
     "expires": "2026-12-31"
   },
   {
     "files": [
-      "tools/verify/imports.ts",
-      "tools/verify/imports.ts"
+      "tools/verify/imports-legacy.ts",
+      "tools/verify/imports-legacy.ts"
     ],
     "fingerprint": "2ed840b4",
     "owner": "Claude (lead)",
-    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review). V-6 step 4 moved this code unchanged from imports.ts to imports-legacy.ts, which step 5 deletes.",
     "expires": "2026-12-31"
   },
   {
     "files": [
-      "tools/verify/imports.ts",
-      "tools/verify/imports.ts"
+      "tools/verify/imports-legacy.ts",
+      "tools/verify/imports-legacy.ts"
     ],
     "fingerprint": "7107d805",
     "owner": "Claude (lead)",
-    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review). V-6 step 4 moved this code unchanged from imports.ts to imports-legacy.ts, which step 5 deletes.",
     "expires": "2026-12-31"
   },
   {
     "files": [
-      "tools/verify/imports.ts",
-      "tools/verify/imports.ts"
+      "tools/verify/imports-legacy.ts",
+      "tools/verify/imports-legacy.ts"
     ],
     "fingerprint": "8e06c88e",
     "owner": "Claude (lead)",
-    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review). V-6 step 4 moved this code unchanged from imports.ts to imports-legacy.ts, which step 5 deletes.",
     "expires": "2026-12-31"
   },
   {
     "files": [
-      "tools/verify/imports.ts",
-      "tools/verify/imports.ts"
+      "tools/verify/imports-legacy.ts",
+      "tools/verify/imports-legacy.ts"
     ],
     "fingerprint": "3f642dcf",
     "owner": "Claude (lead)",
-    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review). V-6 step 4 moved this code unchanged from imports.ts to imports-legacy.ts, which step 5 deletes.",
     "expires": "2026-12-31"
   },
   {
     "files": [
-      "tools/verify/imports.ts",
-      "tools/verify/imports.ts"
+      "tools/verify/imports-legacy.ts",
+      "tools/verify/imports-legacy.ts"
     ],
     "fingerprint": "2627d33c",
     "owner": "Claude (lead)",
-    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
+    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review). V-6 step 4 moved this code unchanged from imports.ts to imports-legacy.ts, which step 5 deletes.",
     "expires": "2026-12-31"
   },
   {

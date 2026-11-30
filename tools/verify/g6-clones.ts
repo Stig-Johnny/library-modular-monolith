@@ -5,7 +5,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { scanFailure } from './gate.ts'
-import { tokenize, type Token } from './imports.ts'
+import { tokenize } from './imports.ts'
+import type { Token } from './scanned.ts'
 
 export const MINIMUM_CLONE_TOKENS = 60
 
@@ -137,19 +138,15 @@ function lineAt(source: Normalised, index: number): number {
   return line
 }
 
-/** The hand lexer's tokens of one file: what G6 reads. */
-function lexedTokens(text: string, file: string): Token[] {
-  return tokenize(text, file).tokens
-}
-
 /**
  * Every maximal run of at least MINIMUM_CLONE_TOKENS equal shapes, between or within files. `read` is only for
- * V-6's equivalence test, which also passes the parser's token stream; the gate always uses the hand lexer.
+ * V-6's equivalence test, which also passes the hand lexer's stream (imports-legacy.ts); the gate always reads the
+ * parser's (imports.ts tokenize).
  */
 export function findClones(
   roots: string[],
   displayBase: string,
-  read: (text: string, file: string) => Token[] = lexedTokens,
+  read: (text: string, file: string) => Token[] = tokenize,
 ): Clone[] {
   const sources: Normalised[] = []
   for (const root of roots) {
