@@ -449,6 +449,10 @@ test('P9-6 review R4: a manifest built any other way than the one literal is ref
     at('new Manifest(...) outside the module manifests (CatalogueModule.cs, LendingModule.cs)'),
   )
   assert.deepEqual(
+    violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static readonly object Other = new global::Library.Commons.Manifest(null!, null!);')),
+    at('new Manifest(...) outside the module manifests (CatalogueModule.cs, LendingModule.cs)'),
+  )
+  assert.deepEqual(
     violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static readonly Manifest Other = new(null!, null!);')),
     at('target-typed new(...): name the type, so a manifest cannot be built where the events check does not read it (P9-6 review R4)'),
   )
@@ -475,6 +479,8 @@ test('P9-6 review R5: each factory statement passes G4\'s factory check, ?1-styl
   const at = (...messages: string[]): DotnetResult['violations'] => messages.map((message) => ({ file: FACTORY_FILE, line: 11, message }))
   assert.deepEqual(sql('database.Prepare("SELECT * FROM lending_outbox WHERE event_id = ?1 AND seq = ?2");'), [])
   assert.deepEqual(sql(`database.Exec("ATTACH DATABASE 'catalogue.sqlite' AS c");`), at('factory SQL: SQL G4 cannot analyse (ATTACH)'))
+  // P9-6 confirm C1: a null-conditional call is checked too.
+  assert.deepEqual(sql(`database?.Exec("ATTACH DATABASE 'catalogue.sqlite' AS c");`), at('factory SQL: SQL G4 cannot analyse (ATTACH)'))
   assert.deepEqual(
     sql('database.Prepare("SELECT * FROM c.catalogue_book");'),
     at('factory SQL: table not in data: c', 'factory SQL: table of another owner: catalogue_book (owned by catalogue)'),

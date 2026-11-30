@@ -394,13 +394,15 @@ function record(found: Found, edge: string, source: Source, offset: number): voi
 
 /**
  * Each manifest construction in a file, `new Manifest(` or `new Library.Commons.Manifest(` (any dotted
- * prefix): the offset of its `new` and the index after its `(`.
+ * prefix, with or without `global::`): the offset of its `new` and the index after its `(`.
  */
 function manifestConstructions(tokens: readonly CsToken[]): Array<{ offset: number; start: number }> {
   return tokens.flatMap((token, index) => {
     if (token.value !== 'new') return []
-    const name = dottedName(tokens, index + 1)
-    const open = index + 2 * name.length
+    // P9-6 confirm C3: `new global::Library.Commons.Manifest(` names the same type.
+    const first = tokens[index + 1]?.value === 'global' && tokens[index + 2]?.value === '::' ? index + 3 : index + 1
+    const name = dottedName(tokens, first)
+    const open = first + 2 * name.length - 1
     return name[name.length - 1] === 'Manifest' && tokens[open]?.value === '(' ? [{ offset: token.offset, start: open + 1 }] : []
   })
 }
@@ -510,7 +512,9 @@ function factoryEdges(source: Source, module: string, found: Found, sql: SqlOwne
   // P9-6 review R5, G4's factory half: each Exec and Prepare literal passes Node's static statement check,
   // with the module as owner, as checkData runs a database.ts statement.
   source.tokens.forEach((token, index) => {
-    if ((token.value !== 'Exec' && token.value !== 'Prepare') || source.tokens[index - 1]?.value !== '.') return
+    // P9-6 confirm C1: `database?.Exec(...)` calls it as surely as `database.Exec(...)`.
+    const access = source.tokens[index - 1]?.value
+    if ((token.value !== 'Exec' && token.value !== 'Prepare') || (access !== '.' && access !== '?.')) return
     const reader: Reader = { tokens: source.tokens, text: source.text, at: index + 1 }
     const statement = take(reader, '(') ? takeString(reader) : null
     if (statement === null || !take(reader, ')')) {
