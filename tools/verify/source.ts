@@ -57,13 +57,14 @@ if (diagnosticsOf(sourceFileOf('canary.ts', 'import {'), 'canary.ts').length ===
 
 /**
  * One file's syntax tree, or ImportError at the first problem: a character outside ASCII and LF first (the text
- * check stays, D37), then a declaration file name (the parser keys ambient context on it, 6.11), then the first
+ * check stays, D37), then a file TypeScript reads as a declaration file (ambient context; 6.11), then the first
  * parse diagnostic at its line.
  */
 export function parse(text: string, file: string): TS.SourceFile {
   checkCharacters(text, file)
-  if (/\.d\.[mc]?ts$/.test(file)) throw new ImportError(file, 1, 'cannot analyse file: declaration files are not read')
   const sourceFile = sourceFileOf(file, text)
+  // TypeScript also reads names such as x.d.css.ts as declaration files (review P2-1): refuse what it decided.
+  if (sourceFile.isDeclarationFile) throw new ImportError(file, 1, 'cannot analyse file: declaration files are not read')
   const first = diagnosticsOf(sourceFile, file)[0]
   if (first === undefined) return sourceFile
   const line = typeof first.start === 'number' ? ts.getLineAndCharacterOfPosition(sourceFile, first.start).line + 1 : 1

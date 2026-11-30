@@ -37,7 +37,9 @@ test('V-6: the text check still comes first: a non-ASCII character fails before 
 })
 
 test('V-6: a declaration file name is refused, since the parser reads it as ambient (addendum 6.11)', () => {
-  importErrorAt(() => parse('export const a = 1\n', 'types.d.ts'), 1, /declaration files are not read/)
+  for (const name of ['types.d.ts', 'types.d.mts', 'x.d.css.ts', 'dir/a.d.json.ts']) {
+    importErrorAt(() => parse('export const a = 1\n', name), 1, /declaration files are not read/)
+  }
 })
 
 test('V-6: a parse result without a diagnostics list fails closed (addendum 6.14)', () => {
@@ -45,18 +47,32 @@ test('V-6: a parse result without a diagnostics list fails closed (addendum 6.14
   importErrorAt(() => diagnosticsOf({ parseDiagnostics: 'none' }, 'shape.ts'), 1, /no diagnostics list/)
 })
 
-test('V-6: source.ts uses nothing of typescript outside the addendum 6.11 list', () => {
+test('V-6: source.ts uses nothing of typescript outside the addendum 6.11 list, and never hands ts on', () => {
   const text = readFileSync(path.join(import.meta.dirname, 'source.ts'), 'utf8')
-  const used = new Set([...text.matchAll(/\bts\.([A-Za-z_]\w*)/g)].map((match) => match[1] ?? ''))
-  const typed = new Set([...text.matchAll(/\bTS\.([A-Za-z_]\w*)/g)].map((match) => match[1] ?? ''))
-  assert.deepEqual([...used, ...typed].filter((name) => !ALLOWED.has(name)), [])
-  assert.ok(used.has('createSourceFile'), 'the scan found no ts.<name> at all')
+  // Every standalone `ts` or `TS` is the one declaration or `ts.<name>` with an allowed name: no alias, no
+  // destructuring, no ts['name'], no export (review P2-2).
+  const uses = [...text.matchAll(/(?<![.\w$])(ts|TS)\b(?!\.[A-Za-z_])/g)].map((match) => text.slice(match.index ?? 0, (match.index ?? 0) + 40))
+  assert.deepEqual(uses.filter((use) => !/^ts = \(await import\('|^TS from '/.test(use)), [])
+  const named = [...text.matchAll(/(?<![.\w$])(?:ts|TS)\.([A-Za-z_$][\w$]*)/g)].map((match) => match[1] ?? '')
+  assert.deepEqual(named.filter((name) => !ALLOWED.has(name)), [])
+  assert.ok(named.includes('createSourceFile'), 'the scan found no ts.<name> at all')
+  assert.doesNotMatch(text, /^export\b[^\n]*\bts\b/m)
 })
 
+/** Every .ts file under tools/verify, tests, types and fixtures included, relative to it. */
+function verifyFiles(directory = import.meta.dirname): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(directory, entry.name)
+    if (entry.isDirectory()) return verifyFiles(full)
+    return entry.name.endsWith('.ts') ? [path.relative(import.meta.dirname, full)] : []
+  })
+}
+
 test('V-6: exactly one module loads typescript, by its explicit path (addendum 6.12)', () => {
-  const gates = readdirSync(import.meta.dirname).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
-  // A value load: a dynamic import, or a static import that is not `import type` (which is erased).
-  const loads = /import\(\s*'[^']*typescript[^']*'|^import (?!type\b)[^\n]*from\s+'[^']*typescript[^']*'/m
-  const loaders = gates.filter((name) => loads.test(readFileSync(path.join(import.meta.dirname, name), 'utf8')))
+  // A specifier after import, from, export ... from, require( or a call's result, in any quote and across
+  // lines (review P2-3); this file's own patterns name no specifier.
+  const specifier = /(?:\b(?:from|import|require)|\))\s*\(?\s*(['"`])([^'"`]*)\1/g
+  const loaders = verifyFiles().filter((name) =>
+    [...readFileSync(path.join(import.meta.dirname, name), 'utf8').matchAll(specifier)].some((match) => (match[2] ?? '').includes('typescript')))
   assert.deepEqual(loaders, ['source.ts'])
 })
