@@ -192,7 +192,7 @@ test('P9-6/D39: a module edge the modules diagram lacks fails at its file and li
     ),
   })
   assert.deepEqual(result.violations, [
-    { file: 'Library.Catalogue/Application/Lend.cs', line: 1, message: 'module edge not in modules: catalogue --> lending' },
+    { file: 'Library.Catalogue/Application/Lend.cs', line: 1, rule: 'CS-module-edge', message: 'module edge not in modules: catalogue --> lending' },
   ])
   assert.deepEqual(result.modules.notDesigned, ['catalogue --> lending'])
   assert.equal(result.modules.built.length, 6)
@@ -212,7 +212,7 @@ test('P9-6/D39: a component edge through a using directive fails', () => {
     ),
   })
   assert.deepEqual(result.violations, [
-    { file: 'Library.Lending/Patron/Application/Hold.cs', line: 1, message: 'component edge not in lending-components: patron --> book' },
+    { file: 'Library.Lending/Patron/Application/Hold.cs', line: 1, rule: 'CS-component-edge', message: 'component edge not in lending-components: patron --> book' },
   ])
 })
 
@@ -229,7 +229,7 @@ test('P9-6/D39: a component edge through a qualified name fails (Book.LendingBoo
     ),
   })
   assert.deepEqual(result.violations, [
-    { file: 'Library.Lending/Patron/Application/Hold.cs', line: 5, message: 'component edge not in lending-components: patron --> book' },
+    { file: 'Library.Lending/Patron/Application/Hold.cs', line: 5, rule: 'CS-component-edge', message: 'component edge not in lending-components: patron --> book' },
   ])
 })
 
@@ -246,7 +246,7 @@ test('P9-6/D39: an ancestor namespace\'s type named without a using is a referen
     ),
   })
   assert.deepEqual(result.violations, [
-    { file: 'Library.Lending/Patron/Infrastructure/Patrons.cs', line: 5, message: 'component edge not in lending-components: patron --> root' },
+    { file: 'Library.Lending/Patron/Infrastructure/Patrons.cs', line: 5, rule: 'CS-component-edge', message: 'component edge not in lending-components: patron --> root' },
   ])
 })
 
@@ -259,6 +259,7 @@ test('P9-6: a namespace that does not match the file\'s folder fails', () => {
     {
       file: 'Library.Catalogue/Domain/Isbn.cs',
       line: 1,
+      rule: 'CS-layout',
       message: 'namespace Library.Catalogue.Domain does not match the file\'s place: Library.Catalogue/Domain/Isbn.cs is in namespace Library.Catalogue',
     },
   ])
@@ -267,7 +268,7 @@ test('P9-6: a namespace that does not match the file\'s folder fails', () => {
 test('P9-6: a file without a namespace may not declare a type', () => {
   const result = extractTree({ ...GOOD, 'Library.Commons/Loose.cs': lines('public sealed class Loose', '{', '}') })
   assert.deepEqual(result.violations, [
-    { file: 'Library.Commons/Loose.cs', line: 1, message: 'a file that declares a type declares its namespace' },
+    { file: 'Library.Commons/Loose.cs', line: 1, rule: 'CS-layout', message: 'a file that declares a type declares its namespace' },
   ])
 })
 
@@ -286,14 +287,14 @@ test('P9-6: a Library namespace no file declares fails; System names are ignored
     ),
   })
   assert.deepEqual(result.violations, [
-    { file: 'Library.Catalogue/Application/Ghost.cs', line: 2, message: 'unknown namespace or type: Library.Commons.Ghosts' },
+    { file: 'Library.Catalogue/Application/Ghost.cs', line: 2, rule: 'CS-unknown-name', message: 'unknown namespace or type: Library.Commons.Ghosts' },
   ])
 })
 
 test('P9-6: a project directory the extractor does not know fails', () => {
   const result = extractTree({ ...GOOD, 'Library.Extras/Extra.cs': lines('namespace Library.Extras;', '', 'public sealed class Extra', '{', '}') })
   assert.deepEqual(result.violations, [
-    { file: 'Library.Extras', line: 1, message: 'unknown project (projects: Library, Library.Commons, Library.Catalogue, Library.Lending)' },
+    { file: 'Library.Extras', line: 1, rule: 'CS-layout', message: 'unknown project (projects: Library, Library.Commons, Library.Catalogue, Library.Lending)' },
   ])
 })
 
@@ -306,6 +307,7 @@ test('P9-6: a manifest entry that is not a string literal fails closed and yield
     {
       file: 'Library.Lending/LendingModule.cs',
       line: 10,
+      rule: 'CS-manifest-literal',
       message: 'manifest is not literal: new Manifest(<publishes>, <handles>) with literal dictionaries',
     },
   ])
@@ -318,7 +320,7 @@ test('P9-6/D39: an event edge the events diagram lacks fails', () => {
     'Library.Lending/LendingModule.cs': lendingModule('["book"] = new string[] { "BookDuplicateHoldFound", "BookReturned" },'),
   })
   assert.deepEqual(result.violations, [
-    { file: 'Library.Lending/LendingModule.cs', line: 10, message: 'event edge not in events: book --> BookReturned' },
+    { file: 'Library.Lending/LendingModule.cs', line: 10, rule: 'CS-event-edge', message: 'event edge not in events: book --> BookReturned' },
   ])
 })
 
@@ -331,22 +333,23 @@ test('P9-6/D39: a created table in no designed edge fails', () => {
     ),
   })
   assert.deepEqual(result.violations, [
-    { file: 'Library.Lending/LendingDatabase.cs', line: 11, message: 'factory SQL: table not in data: lending_cache' },
-    { file: 'Library.Lending/LendingDatabase.cs', line: 11, message: 'table not in data: lending --> lending_cache' },
+    { file: 'Library.Lending/LendingDatabase.cs', line: 11, rule: 'CS-factory-sql', message: 'factory SQL: table not in data: lending_cache' },
+    { file: 'Library.Lending/LendingDatabase.cs', line: 11, rule: 'CS-data-edge', message: 'table not in data: lending --> lending_cache' },
   ])
 })
 
 test('P9-6: an owner list naming a table never created fails, and so does one that is not literal', () => {
   const missing = extractTree({ ...GOOD, 'Library.Lending/LendingDatabase.cs': lendingDatabase('', '"books", "patrons"') })
   assert.deepEqual(missing.violations, [
-    { file: 'Library.Lending/LendingDatabase.cs', line: 14, message: 'owner list names a table never created: patrons' },
+    { file: 'Library.Lending/LendingDatabase.cs', line: 14, rule: 'CS-factory-sql', message: 'owner list names a table never created: patrons' },
   ])
   const computed = extractTree({ ...GOOD, 'Library.Lending/LendingDatabase.cs': lendingDatabase('', '"books", Name') })
   assert.deepEqual(computed.violations, [
-    { file: 'Library.Lending/LendingDatabase.cs', line: 9, message: 'table not in data: lending --> books' },
+    { file: 'Library.Lending/LendingDatabase.cs', line: 9, rule: 'CS-data-edge', message: 'table not in data: lending --> books' },
     {
       file: 'Library.Lending/LendingDatabase.cs',
       line: 12,
+      rule: 'CS-factory-sql',
       message: 'owner list is not literal: CreateOwnerSql("<owner>", new string[] { "<table>", ... }, ...)',
     },
   ])
@@ -373,24 +376,24 @@ test('P9-6/D40: the lending root may name Commons and Catalogue types; no other 
     'Library.Lending/LendingModule.cs': lines('using Library;', lendingModule('["book"] = new string[] { "BookDuplicateHoldFound" },')),
   })
   assert.deepEqual(main.violations, [
-    { file: 'Library.Lending/LendingModule.cs', line: 1, message: 'module edge not in modules: lending --> main' },
-    { file: 'Library.Lending/LendingModule.cs', line: 1, message: 'component edge not in lending-components: root --> main' },
+    { file: 'Library.Lending/LendingModule.cs', line: 1, rule: 'CS-module-edge', message: 'module edge not in modules: lending --> main' },
+    { file: 'Library.Lending/LendingModule.cs', line: 1, rule: 'CS-component-edge', message: 'component edge not in lending-components: root --> main' },
   ])
 })
 
 test('P9-6/S-10: Tables.All must list exactly the data contract\'s tables, as a literal', () => {
   const short = extractTree({ ...GOOD, 'Library.Commons/Tables.cs': tableList([...DATA_TABLES.slice(1), 'lending_cache']) })
   assert.deepEqual(short.violations, [
-    { file: 'Library.Commons/Tables.cs', line: 1, message: 'Tables.All lacks a table of data: catalogue_book' },
-    { file: 'Library.Commons/Tables.cs', line: 18, message: 'Tables.All lists a table not in data: lending_cache' },
+    { file: 'Library.Commons/Tables.cs', line: 1, rule: 'CS-table-list', message: 'Tables.All lacks a table of data: catalogue_book' },
+    { file: 'Library.Commons/Tables.cs', line: 18, rule: 'CS-table-list', message: 'Tables.All lists a table not in data: lending_cache' },
   ])
   const computed = extractTree({ ...GOOD, 'Library.Commons/Tables.cs': tableList(DATA_TABLES).replace('"books"', 'Books') })
   assert.deepEqual(computed.violations, [
-    { file: 'Library.Commons/Tables.cs', line: 1, message: 'Tables.All is not a literal list: All { get; } = new[] { "<table>", ... }' },
+    { file: 'Library.Commons/Tables.cs', line: 1, rule: 'CS-table-list', message: 'Tables.All is not a literal list: All { get; } = new[] { "<table>", ... }' },
   ])
   const withoutList = Object.fromEntries(Object.entries(GOOD).filter(([file]) => file !== 'Library.Commons/Tables.cs'))
   assert.deepEqual(extractTree(withoutList).violations, [
-    { file: 'Library.Commons/Tables.cs', line: 1, message: 'Tables.All is missing (S-10)' },
+    { file: 'Library.Commons/Tables.cs', line: 1, rule: 'CS-table-list', message: 'Tables.All is missing (S-10)' },
   ])
 })
 
@@ -412,6 +415,7 @@ test('P9-6 review R1: global using is refused, wherever it stands', () => {
     {
       file: 'Library.Lending/Book/Domain/Usings.cs',
       line: 1,
+      rule: 'CS-refused-form',
       message: 'global using applies to every file of the project; write a using in each file (P9-6 review R1)',
     },
   ])
@@ -421,6 +425,7 @@ test('P9-6 review R2: a raw, verbatim or interpolated literal in a factory is re
   const refused = {
     file: FACTORY_FILE,
     line: 11,
+    rule: 'CS-factory-sql',
     message: 'a factory string literal must be a plain "..." literal, so this check reads its SQL; a raw, verbatim or interpolated literal, or another escape, hides it (P9-6 review R2)',
   }
   for (const statement of [
@@ -436,6 +441,7 @@ test('P9-6 review R3: an extension method and an extension block are refused', (
   const refused = {
     file: PATRON_FILE,
     line: 5,
+    rule: 'CS-refused-form',
     message: 'an extension method reaches its namespace\'s callers without a name the extractor can see (P9-6 review R3)',
   }
   assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static string Key(this PatronId id) => id.Value;')), [refused])
@@ -443,22 +449,22 @@ test('P9-6 review R3: an extension method and an extension block are refused', (
 })
 
 test('P9-6 review R4: a manifest built any other way than the one literal is refused', () => {
-  const at = (message: string): DotnetResult['violations'] => [{ file: PATRON_FILE, line: 5, message }]
+  const at = (rule: string, message: string): DotnetResult['violations'] => [{ rule, file: PATRON_FILE, line: 5, message }]
   assert.deepEqual(
     violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static readonly object Other = new Library.Commons.Manifest(null!, null!);')),
-    at('new Manifest(...) outside the module manifests (CatalogueModule.cs, LendingModule.cs)'),
+    at('CS-manifest-literal', 'new Manifest(...) outside the module manifests (CatalogueModule.cs, LendingModule.cs)'),
   )
   assert.deepEqual(
     violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static readonly object Other = new global::Library.Commons.Manifest(null!, null!);')),
-    at('new Manifest(...) outside the module manifests (CatalogueModule.cs, LendingModule.cs)'),
+    at('CS-manifest-literal', 'new Manifest(...) outside the module manifests (CatalogueModule.cs, LendingModule.cs)'),
   )
   assert.deepEqual(
     violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static readonly Manifest Other = new(null!, null!);')),
-    at('target-typed new(...): name the type, so a manifest cannot be built where the events check does not read it (P9-6 review R4)'),
+    at('CS-refused-form', 'target-typed new(...): name the type, so a manifest cannot be built where the events check does not read it (P9-6 review R4)'),
   )
   assert.deepEqual(
     violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static Manifest Copy(Manifest manifest) => manifest with { Publishes = null! };')),
-    at('a with-expression on a manifest builds one the events check cannot read (P9-6 review R4)'),
+    at('CS-refused-form', 'a with-expression on a manifest builds one the events check cannot read (P9-6 review R4)'),
   )
   // A with-expression that sets no Manifest member (LendingPatron's `patron with { Holds = ... }`) is fine.
   assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static PatronId Copy(PatronId id) => id with { Value = "x" };')), [])
@@ -470,13 +476,13 @@ test('P9-6 review R4: a manifest built any other way than the one literal is ref
     '}',
   )
   assert.deepEqual(violationsWith('Library.Lending/LendingModule.cs', second), [
-    { file: 'Library.Lending/LendingModule.cs', line: 21, message: 'manifest is not literal: one new Manifest(...) per manifest file' },
+    { file: 'Library.Lending/LendingModule.cs', line: 21, rule: 'CS-manifest-literal', message: 'manifest is not literal: one new Manifest(...) per manifest file' },
   ])
 })
 
 test('P9-6 review R5: each factory statement passes G4\'s factory check, ?1-style placeholders included', () => {
   const sql = (statement: string): DotnetResult['violations'] => violationsWith(FACTORY_FILE, lendingDatabase(statement, '"books"'))
-  const at = (...messages: string[]): DotnetResult['violations'] => messages.map((message) => ({ file: FACTORY_FILE, line: 11, message }))
+  const at = (...messages: string[]): DotnetResult['violations'] => messages.map((message) => ({ rule: 'CS-factory-sql', file: FACTORY_FILE, line: 11, message }))
   assert.deepEqual(sql('database.Prepare("SELECT * FROM lending_outbox WHERE event_id = ?1 AND seq = ?2");'), [])
   assert.deepEqual(sql(`database.Exec("ATTACH DATABASE 'catalogue.sqlite' AS c");`), at('factory SQL: SQL G4 cannot analyse (ATTACH)'))
   // P9-6 confirm C1: a null-conditional call is checked too.
@@ -496,6 +502,7 @@ test('P9-6 review R7: a top-level Lending file other than the root, the factory 
     {
       file: 'Library.Lending/Helpers.cs',
       line: 1,
+      rule: 'CS-layout',
       message: 'a top-level Lending file is one of LendingModule.cs, LendingDatabase.cs, TestAccess.cs, as Node\'s lending/ holds only index.ts, database.ts and module.ts',
     },
   ])
@@ -503,17 +510,17 @@ test('P9-6 review R7: a top-level Lending file other than the root, the factory 
 
 test('P9-6 review R8: a virtual table is a created table, and ALTER TABLE is refused', () => {
   assert.deepEqual(violationsWith(FACTORY_FILE, lendingDatabase('database.Exec("CREATE VIRTUAL TABLE lending_search USING fts5(body)");', '"books"')), [
-    { file: FACTORY_FILE, line: 11, message: 'factory SQL: SQL G4 cannot analyse (statement)' },
-    { file: FACTORY_FILE, line: 11, message: 'table not in data: lending --> lending_search' },
+    { file: FACTORY_FILE, line: 11, rule: 'CS-factory-sql', message: 'factory SQL: SQL G4 cannot analyse (statement)' },
+    { file: FACTORY_FILE, line: 11, rule: 'CS-data-edge', message: 'table not in data: lending --> lending_search' },
   ])
   assert.deepEqual(violationsWith(FACTORY_FILE, lendingDatabase('database.Exec("ALTER TABLE books RENAME TO lending_books");', '"books"')), [
-    { file: FACTORY_FILE, line: 11, message: 'factory SQL: SQL G4 cannot analyse (statement)' },
+    { file: FACTORY_FILE, line: 11, rule: 'CS-factory-sql', message: 'factory SQL: SQL G4 cannot analyse (statement)' },
   ])
 })
 
 test('P9-6 review R10: using static, a using alias and global:: are references; a ?. member is not', () => {
   const patronToBook = (line: number): DotnetResult['violations'] => [
-    { file: PATRON_FILE, line, message: 'component edge not in lending-components: patron --> book' },
+    { file: PATRON_FILE, line, rule: 'CS-component-edge', message: 'component edge not in lending-components: patron --> book' },
   ]
   const usingFile = (directive: string): string => lines(directive, '', 'namespace Library.Lending.Patron;', '', 'internal static class Probe', '{', '}')
   assert.deepEqual(violationsWith(PATRON_FILE, usingFile('using static Library.Lending.Book.LendingBook;')), patronToBook(1))
@@ -541,13 +548,13 @@ const LAYER_FILE = 'Library.Catalogue/Domain/Probe.cs'
 
 test('#94 G2: a domain file naming an application type (unqualified, same namespace) fails', () => {
   assert.deepEqual(catalogueWith(LAYER_FILE, 'internal static Books? Find() => null;'), [
-    { file: LAYER_FILE, line: 5, message: 'layer reference not in layers: domain -> application (catalogue)' },
+    { file: LAYER_FILE, line: 5, rule: 'CS-layer-edge', message: 'layer reference not in layers: domain -> application (catalogue)' },
   ])
 })
 
 test('#94 G2: a domain file naming an infrastructure type by its qualified name fails', () => {
   assert.deepEqual(catalogueWith(LAYER_FILE, 'internal static Library.Catalogue.BooksAdapter? Find() => null;'), [
-    { file: LAYER_FILE, line: 5, message: 'layer reference not in layers: domain -> infrastructure (catalogue)' },
+    { file: LAYER_FILE, line: 5, rule: 'CS-layer-edge', message: 'layer reference not in layers: domain -> infrastructure (catalogue)' },
   ])
 })
 
@@ -565,22 +572,22 @@ test('#94 G2: a Lending component\'s layers are checked within the component', (
     [rule]: lines('namespace Library.Lending.Patron;', '', 'internal static class Rule', '{', '    internal static Probe? Find() => null;', '}'),
   })
   assert.deepEqual(result.violations, [
-    { file: rule, line: 5, message: 'layer reference not in layers: domain -> application (patron)' },
+    { file: rule, line: 5, rule: 'CS-layer-edge', message: 'layer reference not in layers: domain -> application (patron)' },
   ])
 })
 
 test('#94 G2: a folder under a component that is not a layer fails', () => {
   assert.deepEqual(violationsWith('Library.Catalogue/Helpers/Probe.cs', memberFile('Library.Catalogue', 'internal static int Count => 0;')), [
-    { file: 'Library.Catalogue/Helpers/Probe.cs', line: 1, message: 'Library.Catalogue/Helpers is not a layer folder (Domain, Application, Infrastructure, Web)' },
+    { file: 'Library.Catalogue/Helpers/Probe.cs', line: 1, rule: 'CS-layout', message: 'Library.Catalogue/Helpers is not a layer folder (Domain, Application, Infrastructure, Web)' },
   ])
   assert.deepEqual(violationsWith('Library.Lending/Patron/Helpers/Probe.cs', memberFile('Library.Lending.Patron', 'internal static int Count => 0;')), [
-    { file: 'Library.Lending/Patron/Helpers/Probe.cs', line: 1, message: 'Library.Lending/Patron/Helpers is not a layer folder (Domain, Application, Infrastructure, Web)' },
+    { file: 'Library.Lending/Patron/Helpers/Probe.cs', line: 1, rule: 'CS-layout', message: 'Library.Lending/Patron/Helpers is not a layer folder (Domain, Application, Infrastructure, Web)' },
   ])
 })
 
 test('#94 G2: a layer may not use a built-in, by using, by name or Guid.NewGuid', () => {
   const builtin = (line: number, name: string): DotnetResult['violations'] => [
-    { file: LAYER_FILE, line, message: `built-in not allowed in domain: ${name} (use a port: Clock, IdGenerator, the module's capability)` },
+    { file: LAYER_FILE, line, rule: 'CS-builtin', message: `built-in not allowed in domain: ${name} (use a port: Clock, IdGenerator, the module's capability)` },
   ]
   assert.deepEqual(
     violationsWith(LAYER_FILE, lines('using System.IO;', '', 'namespace Library.Catalogue;', '', 'internal static class Probe', '{', '}')),
@@ -653,7 +660,7 @@ test('#94 G2: a member named like a type, after `.`, is neither a layer referenc
 
 /** One built-in finding, as G2's C# rule words it for a role. */
 function builtinAt(file: string, line: number, role: string, name: string): DotnetResult['violations'][number] {
-  return { file, line, message: `built-in not allowed in ${role}: ${name} (use a port: Clock, IdGenerator, the module's capability)` }
+  return { file, line, rule: 'CS-builtin', message: `built-in not allowed in ${role}: ${name} (use a port: Clock, IdGenerator, the module's capability)` }
 }
 
 /** A Catalogue layer file with one using (line 1) and, on line 7, one member. */
@@ -692,6 +699,7 @@ test('#94 review Y1: Catalogue\'s top holds only its module file, its factory an
     {
       file: 'Library.Catalogue/Disk.cs',
       line: 1,
+      rule: 'CS-layout',
       message: 'a top-level Catalogue file is one of CatalogueModule.cs, CatalogueDatabase.cs, TestAccess.cs, as Node\'s catalogue/ holds only index.ts, database.ts and module.ts',
     },
   ])
@@ -704,6 +712,7 @@ test('#94 review Y1: a layer names its module\'s factory only as a type, from in
   const refused = (file: string): DotnetResult['violations'] => [{
     file,
     line: 5,
+    rule: 'CS-layer-edge',
     message: 'layer names its module\'s factory: CatalogueDatabase (Node: database.ts only from its module face, or as a type from infrastructure)',
   }]
   assert.deepEqual(withFactory(LAYER_FILE, 'internal static CatalogueDatabase? Find() => null;'), refused(LAYER_FILE))
@@ -717,7 +726,7 @@ test('#94 review Y2: an attribute names its type with or without the Attribute s
   for (const attribute of ['[Mapped]', '[Mapped(1)]', '[Library.Catalogue.Mapped]']) {
     const result = extractTree({ ...GOOD, ...mapped, [LAYER_FILE]: lines('namespace Library.Catalogue;', '', attribute, 'internal static class Probe', '{', '}') })
     assert.deepEqual(result.violations, [
-      { file: LAYER_FILE, line: 3, message: 'layer reference not in layers: domain -> infrastructure (catalogue)' },
+      { file: LAYER_FILE, line: 3, rule: 'CS-layer-edge', message: 'layer reference not in layers: domain -> infrastructure (catalogue)' },
     ], attribute)
   }
 })
@@ -741,6 +750,7 @@ test('#94 review Y4: P/Invoke is refused in every file of src', () => {
   const native = (file: string, line: number, word: string): DotnetResult['violations'][number] => ({
     file,
     line,
+    rule: 'CS-refused-form',
     message: `${word}: P/Invoke (DllImport, LibraryImport, extern, System.Runtime.InteropServices) runs native code no gate reads (#94 review Y4)`,
   })
   const usingFile = lines('using System.Runtime.InteropServices;', '', 'namespace Library.Lending.Patron;', '', 'internal static class Probe', '{', '}')
@@ -750,6 +760,7 @@ test('#94 review Y4: P/Invoke is refused in every file of src', () => {
     {
       file: PATRON_FILE,
       line: 1,
+      rule: 'CS-builtin',
       message: "built-in not allowed in application: System.Runtime.InteropServices (use a port: Clock, IdGenerator, the module's capability)",
     },
   ])
@@ -793,7 +804,7 @@ test('#94 review Y5: the built-in rule also holds in a face, the lending root an
 test('#94 review Y6: a layer naming its own component\'s face fails, in Catalogue and in a Lending component', () => {
   const catalogue = extractTree({ ...GOOD, ...CATALOGUE_MODULE, [LAYER_FILE]: memberFile('Library.Catalogue', 'internal static CatalogueFacade? Find() => null;') })
   assert.deepEqual(catalogue.violations, [
-    { file: LAYER_FILE, line: 5, message: 'layer references its own component\'s face: CatalogueFacade (catalogue)' },
+    { file: LAYER_FILE, line: 5, rule: 'CS-layer-edge', message: 'layer references its own component\'s face: CatalogueFacade (catalogue)' },
   ])
   // A file directly in a Lending component folder is that component's face (Node's lending/patron/index.ts).
   const lending = extractTree({
@@ -802,7 +813,7 @@ test('#94 review Y6: a layer naming its own component\'s face fails, in Catalogu
     [PATRON_RULE]: lines('namespace Library.Lending.Patron;', '', 'internal static class Rule', '{', '    internal static PatronFace? Find() => null;', '}'),
   })
   assert.deepEqual(lending.violations, [
-    { file: PATRON_RULE, line: 5, message: 'layer references its own component\'s face: PatronFace (patron)' },
+    { file: PATRON_RULE, line: 5, rule: 'CS-layer-edge', message: 'layer references its own component\'s face: PatronFace (patron)' },
   ])
 })
 
@@ -810,7 +821,7 @@ test('#94 review Y6: a type declared in two layers fails', () => {
   const partial = lines('namespace Library.Catalogue;', '', 'internal static partial class Probe', '{', '}')
   const result = extractTree({ ...GOOD, 'Library.Catalogue/Application/Probe.cs': partial, [LAYER_FILE]: partial })
   assert.deepEqual(result.violations, [
-    { file: LAYER_FILE, line: 1, message: 'type Probe is declared in two layers (application, domain)' },
+    { file: LAYER_FILE, line: 1, rule: 'CS-layer-edge', message: 'type Probe is declared in two layers (application, domain)' },
   ])
 })
 
@@ -889,7 +900,7 @@ test('D50: Main.cs may name File, Directory and Path; another file type, a Syste
 test('D50 (F1): Commons and a module factory may not name a file or network type; the thread check stays allowed', () => {
   const commons = 'Library.Commons/Probe.cs'
   const unroled = (file: string, line: number, name: string): DotnetResult['violations'][number] =>
-    ({ file, line, message: `file or network type outside Library/Main.cs: ${name} (D50)` })
+    ({ file, line, rule: 'CS-file-types', message: `file or network type outside Library/Main.cs: ${name} (D50)` })
   assert.deepEqual(
     violationsWith(commons, memberFile('Library.Commons', 'internal static void Write() => File.AppendAllText("x", "y");')),
     [unroled(commons, 5, 'File')],

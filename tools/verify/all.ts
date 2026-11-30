@@ -11,7 +11,42 @@ import { checkEvents } from './g3-events.ts'
 import { checkData } from './g4-data.ts'
 import { checkClones, loadCloneExceptions, type CloneException } from './g6-clones.ts'
 import { checkStandards } from './g8-standards.ts'
+import { kindOf } from './rules.ts'
 import { checkParity } from './test-parity.ts'
+
+/**
+ * D52's switch: `worker` leaves out the violations of the worker rules (tools/verify/rules.ts), null
+ * leaves out nothing. The design rules always run, so the switch has no other value.
+ */
+export type Without = 'worker' | null
+
+const USAGE = 'usage: node tools/verify/all.ts [--without worker]'
+
+/** The command line: nothing, or `--without worker`; anything else throws the usage. */
+export function parseWithout(args: string[]): Without {
+  if (args.length === 0) return null
+  if (args.length === 2 && args[0] === '--without' && args[1] === 'worker') return 'worker'
+  throw new Error(USAGE)
+}
+
+/** Keeps the violations the switch does not leave out and counts the ones it drops. */
+function ruleSwitch(without: Without): { keep<T extends { rule: string }>(violations: T[]): T[]; dropped(): number } {
+  let dropped = 0
+  return {
+    keep<T extends { rule: string }>(violations: T[]): T[] {
+      if (without === null) return violations
+      const kept = violations.filter((violation) => kindOf(violation.rule) !== without)
+      dropped += violations.length - kept.length
+      return kept
+    },
+    dropped: () => dropped,
+  }
+}
+
+/** The one line the switch prints: how many violations it left out. */
+export function droppedLine(without: 'worker', dropped: number): string {
+  return `--without ${without}: dropped ${dropped} violation(s) of ${without} rules`
+}
 
 /** The design-vs-code lines, or nothing when the source cannot be extracted (the gates report it). */
 function designLines(srcDir: string, contractsDir: string): string[] {
@@ -43,18 +78,22 @@ export function repositoryStandards(repo: string, today: string): StandardsOptio
   }
 }
 
-/** Run every gate that exists and format one report line per result. */
+/** The result of a run: its report lines, its exit code, and how many violations the switch dropped. */
+export type RunResult = { lines: string[]; exitCode: number; dropped: number }
+
+/** Run every gate that exists and format one report line per result; `without` is D52's switch. */
 export function runAll(
   srcDir: string,
   contractsDir: string,
   standards: StandardsOptions | null = null,
-): { lines: string[]; exitCode: number } {
+  without: Without = null,
+): RunResult {
   let contractCount: number
   try {
     contractCount = loadContracts(contractsDir).length
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    return { lines: [`contracts: ${message}`], exitCode: 1 }
+    return { lines: [`contracts: ${message}`], exitCode: 1, dropped: 0 }
   }
 
   const lines = [`contracts: ${contractCount} parsed`]
@@ -62,19 +101,20 @@ export function runAll(
   if (!existsSync(srcDir)) {
     lines.push('G1, G2, G3, G4: src/ does not exist yet; nothing to check')
     lines.push(...designLines(srcDir, contractsDir))
-    return { lines, exitCode: 0 }
+    return { lines, exitCode: 0, dropped: 0 }
   }
 
-  const g1 = checkModules(srcDir, contractsDir)
-  const g2 = checkLayers(srcDir, contractsDir)
-  const g3 = checkEvents(srcDir, contractsDir)
-  const g4 = checkData(srcDir, contractsDir)
+  const rules = ruleSwitch(without)
+  const g1 = rules.keep(checkModules(srcDir, contractsDir))
+  const g2 = rules.keep(checkLayers(srcDir, contractsDir))
+  const g3 = rules.keep(checkEvents(srcDir, contractsDir))
+  const g4 = rules.keep(checkData(srcDir, contractsDir))
   const g6 = standards === null
     ? []
-    : checkClones(standards.cloneRoots, standards.repo, standards.cloneExceptions, standards.today)
+    : rules.keep(checkClones(standards.cloneRoots, standards.repo, standards.cloneExceptions, standards.today))
   const g8 = standards === null
     ? []
-    : checkStandards(srcDir, path.join(path.dirname(srcDir), 'test'), standards.repo)
+    : rules.keep(checkStandards(srcDir, path.join(path.dirname(srcDir), 'test'), standards.repo))
 
   for (const violation of [...g1, ...g2, ...g3, ...g4]) {
     lines.push(
@@ -95,45 +135,51 @@ export function runAll(
   )
   lines.push(...designLines(srcDir, contractsDir))
   const failures = g1.length + g2.length + g3.length + g4.length + g6.length + g8.length
-  return { lines, exitCode: failures > 0 ? 1 : 0 }
+  return { lines, exitCode: failures > 0 ? 1 : 0, dropped: rules.dropped() }
+}
+
+/**
+ * P9-6: the C# app in `repo` against the same contracts (D39), and a C# test for every Node test. D50: the C#
+ * tests only read files (G8 rule 5's twin). No lines when apps/dotnet/src does not exist.
+ */
+export function runDotnet(repo: string, contractsDir: string, without: Without = null): RunResult {
+  const dotnetSrc = path.join(repo, 'apps/dotnet/src')
+  if (!existsSync(dotnetSrc)) return { lines: [], exitCode: 0, dropped: 0 }
+  const rules = ruleSwitch(without)
+  const dotnet = extractDotnet(dotnetSrc, contractsDir)
+  const sources = rules.keep(dotnet.violations)
+  const tests = rules.keep(checkDotnetTests(path.join(repo, 'apps/dotnet/tests')))
+  const parity = checkParity(repo)
+  const parityViolations = rules.keep(parity.violations)
+  const lines = [
+    ...sources.map((violation) => `DOTNET apps/dotnet/src/${violation.file}:${violation.line}: ${violation.message}`),
+    ...tests.map((violation) => `DOTNET apps/dotnet/tests/${violation.file}:${violation.line}: ${violation.message}`),
+    ...parityViolations.map((violation) => `PARITY ${violation.text}`),
+    `PARITY skipped ${parity.skipped} Node tests with computed names`,
+    ...dotnetSummaryLines(dotnet),
+  ]
+  const dotnetCount = sources.length + tests.length
+  lines.push(`DOTNET: ${dotnetCount} violation(s); PARITY: ${parityViolations.length} violation(s)`)
+  return { lines, exitCode: dotnetCount + parityViolations.length > 0 ? 1 : 0, dropped: rules.dropped() }
 }
 
 if (import.meta.main) {
   const repo = path.resolve(import.meta.dirname, '../..')
   const contractsDir = path.join(repo, 'docs/architecture')
-  const result = runAll(
+  const without = parseWithout(process.argv.slice(2))
+  const node = runAll(
     path.join(repo, 'apps/node/src'),
     contractsDir,
     repositoryStandards(repo, new Date().toISOString().slice(0, 10)),
+    without,
   )
-  for (const line of result.lines) {
+  for (const line of node.lines) {
     console.log(line)
   }
-  let exitCode = result.exitCode
-
-  // P9-6: the C# app against the same contracts (D39), and a C# test for every Node test. D50: the C# tests
-  // only read files (G8 rule 5's twin).
-  const dotnetSrc = path.join(repo, 'apps/dotnet/src')
-  if (existsSync(dotnetSrc)) {
-    const dotnet = extractDotnet(dotnetSrc, contractsDir)
-    const dotnetTests = checkDotnetTests(path.join(repo, 'apps/dotnet/tests'))
-    const parity = checkParity(repo)
-    for (const violation of dotnet.violations) {
-      console.log(`DOTNET apps/dotnet/src/${violation.file}:${violation.line}: ${violation.message}`)
-    }
-    for (const violation of dotnetTests) {
-      console.log(`DOTNET apps/dotnet/tests/${violation.file}:${violation.line}: ${violation.message}`)
-    }
-    for (const violation of parity.violations) {
-      console.log(`PARITY ${violation}`)
-    }
-    console.log(`PARITY skipped ${parity.skipped} Node tests with computed names`)
-    for (const line of dotnetSummaryLines(dotnet)) {
-      console.log(line)
-    }
-    const dotnetCount = dotnet.violations.length + dotnetTests.length
-    console.log(`DOTNET: ${dotnetCount} violation(s); PARITY: ${parity.violations.length} violation(s)`)
-    if (dotnetCount + parity.violations.length > 0) exitCode = 1
+  const dotnet = runDotnet(repo, contractsDir, without)
+  for (const line of dotnet.lines) {
+    console.log(line)
   }
-  process.exitCode = exitCode
+  if (without !== null) console.log(droppedLine(without, node.dropped + dotnet.dropped))
+  process.exitCode = Math.max(node.exitCode, dotnet.exitCode)
 }

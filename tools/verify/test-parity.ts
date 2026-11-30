@@ -44,9 +44,11 @@ export const PARITY_EXCEPTIONS: ReadonlyArray<{ title: string; reason: string }>
   ({ reason, titles }) => titles.map((title) => ({ title, reason })),
 )
 
+/** A parity finding: `rule` is the id in tools/verify/rules.ts (D52); `text` starts with the Node file and line it is about, relative to the repository, where it has one. */
+export type ParityViolation = { rule: string; text: string }
+
 export type ParityResult = {
-  /** Each with the Node file and line it is about, relative to the repository, where it has one. */
-  violations: string[]
+  violations: ParityViolation[]
   /** test(...) calls whose title is computed (a template literal), which no C# name can be compared with. */
   skipped: number
 }
@@ -147,7 +149,7 @@ export function csharpNames(source: string): string[] {
 export function checkParity(repo: string, exceptions = PARITY_EXCEPTIONS): ParityResult {
   const nodeDir = path.join(repo, 'apps/node/test')
   const dotnetDir = path.join(repo, 'apps/dotnet/tests')
-  const violations: string[] = []
+  const violations: ParityViolation[] = []
   const titles: Array<{ title: string; file: string; line: number }> = []
   let skipped = 0
 
@@ -159,11 +161,11 @@ export function checkParity(repo: string, exceptions = PARITY_EXCEPTIONS): Parit
       skipped += found.skipped
       for (const title of found.titles) titles.push({ ...title, file: `apps/node/test/${file}` })
       for (const form of found.unreadable) {
-        violations.push(`apps/node/test/${file}:${form.line}: a test form the parity gate cannot read: ${form.form}`)
+        violations.push({ rule: 'PARITY-unreadable', text: `apps/node/test/${file}:${form.line}: a test form the parity gate cannot read: ${form.form}` })
       }
     } catch (error) {
       const failure = scanFailure(error, repo)
-      violations.push(`${failure.file}:${failure.line}: cannot read the test titles: ${failure.message}`)
+      violations.push({ rule: 'PARITY-unreadable', text: `${failure.file}:${failure.line}: cannot read the test titles: ${failure.message}` })
     }
   }
 
@@ -172,16 +174,16 @@ export function checkParity(repo: string, exceptions = PARITY_EXCEPTIONS): Parit
   const excepted = new Set(exceptions.map((exception) => exception.title))
   for (const title of titles) {
     if (!names.has(title.title) && !excepted.has(title.title)) {
-      violations.push(`${title.file}:${title.line}: no C# test has DisplayName "${title.title}"`)
+      violations.push({ rule: 'PARITY-missing', text: `${title.file}:${title.line}: no C# test has DisplayName "${title.title}"` })
     }
   }
 
   const nodeTitleSet = new Set(titles.map((title) => title.title))
   for (const exception of exceptions) {
     if (!nodeTitleSet.has(exception.title)) {
-      violations.push(`exception "${exception.title}" matches no Node test: remove it from PARITY_EXCEPTIONS`)
+      violations.push({ rule: 'PARITY-exception', text: `exception "${exception.title}" matches no Node test: remove it from PARITY_EXCEPTIONS` })
     } else if (names.has(exception.title)) {
-      violations.push(`exception "${exception.title}" has a C# test: remove it from PARITY_EXCEPTIONS`)
+      violations.push({ rule: 'PARITY-exception', text: `exception "${exception.title}" has a C# test: remove it from PARITY_EXCEPTIONS` })
     }
   }
   return { violations, skipped }

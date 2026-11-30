@@ -72,7 +72,8 @@ function allowedUse(file: string, tokens: readonly CsToken[], index: number, typ
 
 /** The findings of one test file, `file` relative to apps/dotnet/tests. */
 function testFileViolations(file: string, text: string): DotnetViolation[] {
-  const at = (offset: number, message: string): DotnetViolation => ({ file, line: lineAt(text, offset), message: `${message}: ${WHY}` })
+  const at = (offset: number, message: string): DotnetViolation =>
+    ({ rule: 'CS-test-reads-only', file, line: lineAt(text, offset), message: `${message}: ${WHY}` })
   const tokens = csTokens(codeView(text).replace(/@(?=[A-Za-z_])/g, ' '))
   const violations = outsideNamespaces(file, text, TEST_MICROSOFT).map(({ offset, name }) =>
     at(offset, `a test may not use ${name} (System names only from the namespaces G2 allows; Microsoft only MSTest and Microsoft.Data.Sqlite)`))

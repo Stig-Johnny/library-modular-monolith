@@ -23,6 +23,7 @@ test('B: each broken fixture reports exactly one violation', () => {
         gate: 'G3',
         file: 'catalogue/module.ts',
         line: 1,
+        rule: 'G3-event-edge',
         message: 'manifest misses publish: catalogue -> BookInstanceAddedToCatalogue',
       },
     },
@@ -32,6 +33,7 @@ test('B: each broken fixture reports exactly one violation', () => {
         gate: 'G3',
         file: 'catalogue/module.ts',
         line: 2,
+        rule: 'G3-event-edge',
         message: 'publish not in events: catalogue -> BookReturned',
       },
     },
@@ -41,6 +43,7 @@ test('B: each broken fixture reports exactly one violation', () => {
         gate: 'G3',
         file: 'catalogue/module.ts',
         line: 3,
+        rule: 'G3-event-edge',
         message: 'handler not in events: BookPlacedOnHold -> catalogue',
       },
     },
@@ -50,6 +53,7 @@ test('B: each broken fixture reports exactly one violation', () => {
         gate: 'G3',
         file: 'catalogue/module.ts',
         line: 3,
+        rule: 'G3-manifest-component',
         message: 'unknown component in manifest: patron',
       },
     },
@@ -59,6 +63,7 @@ test('B: each broken fixture reports exactly one violation', () => {
         gate: 'G3',
         file: 'catalogue/module.ts',
         line: 2,
+        rule: 'G3-manifest-shape',
         message:
           'event listed twice: catalogue publishes BookInstanceAddedToCatalogue',
       },
@@ -69,6 +74,7 @@ test('B: each broken fixture reports exactly one violation', () => {
         gate: 'G3',
         file: 'catalogue/module.ts',
         line: 1,
+        rule: 'G3-manifest-shape',
         message: 'manifest not in the accepted shape',
       },
     },
@@ -78,6 +84,7 @@ test('B: each broken fixture reports exactly one violation', () => {
         gate: 'G3',
         file: 'lending/module.ts',
         line: 1,
+        rule: 'G3-event-edge',
         message: 'manifest misses handler: BookReturned -> dailysheet',
       },
     },
@@ -88,6 +95,7 @@ test('B: each broken fixture reports exactly one violation', () => {
         gate: 'G3',
         file: 'catalogue/module.ts',
         line: 2,
+        rule: 'G3-manifest-shape',
         message: 'manifest not in the accepted shape',
       },
     },
@@ -97,6 +105,7 @@ test('B: each broken fixture reports exactly one violation', () => {
         gate: 'G3',
         file: 'lending/module.ts',
         line: 36,
+        rule: 'G3-manifest-shape',
         message: 'component listed twice: handles book',
       },
     },
@@ -106,6 +115,7 @@ test('B: each broken fixture reports exactly one violation', () => {
         gate: 'G3',
         file: 'catalogue/index.ts',
         line: 1,
+        rule: 'G3-module-missing',
         message: 'module.ts missing for catalogue',
       },
     },
@@ -134,7 +144,7 @@ test('G3: an unreadable manifest is a violation', () => {
     mkdirSync(path.join(dir, 'catalogue'))
     writeFileSync(path.join(dir, 'catalogue', 'module.ts'), "export const manifest = { publishes: { catalogue: ['Caf\u00e9'] }, handles: {} } as const\n")
     assert.deepEqual(checkEvents(dir, contractsDir), [
-      { gate: 'G3', file: 'catalogue/module.ts', line: 1, message: 'manifest not in the accepted shape' },
+      { gate: 'G3', file: 'catalogue/module.ts', line: 1, rule: 'G3-manifest-shape', message: 'manifest not in the accepted shape' },
     ])
   } finally {
     rmSync(dir, { recursive: true, force: true })

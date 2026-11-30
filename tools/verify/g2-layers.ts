@@ -36,7 +36,7 @@ export function checkLayers(srcDir: string, contractsDir: string): Violation[] {
   const contracts = loadContracts(contractsDir)
   const layerEdges = edgeSet(contracts, 'layers')
 
-  const graph = graphOrViolation(srcDir, 'G2')
+  const graph = graphOrViolation(srcDir, 'G2', 'G2-scan')
   if (Array.isArray(graph)) return graph
 
   const violations: Violation[] = []
@@ -45,18 +45,14 @@ export function checkLayers(srcDir: string, contractsDir: string): Violation[] {
     const from: Location | null = locate(edge.from, srcDir)
     if (from === null) continue
 
-    let message: string | null = null
+    let found: { rule: string; message: string } | null = null
 
     if (edge.to.startsWith('node:')) {
-      if (
-        from.role === 'factory' &&
-        edge.kind === 'export' &&
-        edge.to === 'node:sqlite'
-      ) {
-        message = 'database.ts may not re-export node:sqlite'
-      } else {
-        message = builtinViolation(from, edge.to, edge.typeOnly)
-      }
+      const message =
+        from.role === 'factory' && edge.kind === 'export' && edge.to === 'node:sqlite'
+          ? 'database.ts may not re-export node:sqlite'
+          : builtinViolation(from, edge.to, edge.typeOnly)
+      if (message !== null) found = { rule: 'G2-builtin', message }
     } else {
       const to: Location | null = locate(edge.to, srcDir)
       if (
@@ -66,23 +62,23 @@ export function checkLayers(srcDir: string, contractsDir: string): Violation[] {
         from.component === to.component
       ) {
         if (to.role === 'face') {
-          message = `layer imports its own index.ts: ${relativeName(edge.to, srcDir)}`
+          found = { rule: 'G2-own-face', message: `layer imports its own index.ts: ${relativeName(edge.to, srcDir)}` }
         } else if (
           to.role === 'layer' &&
           from.layer !== to.layer &&
           !layerEdges.has(`${from.layer} -> ${to.layer}`)
         ) {
-          message = `import not in layers: ${from.layer} -> ${to.layer} (${from.component})`
+          found = { rule: 'G2-layer-edge', message: `import not in layers: ${from.layer} -> ${to.layer} (${from.component})` }
         }
       }
     }
 
-    if (message !== null) {
+    if (found !== null) {
       violations.push({
         gate: 'G2',
         file: relativeName(edge.from, srcDir),
         line: edge.line,
-        message,
+        ...found,
       })
     }
   }

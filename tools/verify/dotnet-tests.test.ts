@@ -34,15 +34,16 @@ function testClass(member: string, directive = 'using Microsoft.VisualStudio.Tes
 }
 
 function notAllowed(file: string, line: number, what: string): DotnetViolation {
-  return { file, line, message: `a test may use only ${ALLOWED_USE}, not ${what}: ${WHY}` }
+  return { rule: 'CS-test-reads-only', file, line, message: `a test may use only ${ALLOWED_USE}, not ${what}: ${WHY}` }
 }
 
 function refusedWord(line: number, name: string, kind: string): DotnetViolation {
-  return { file: TEST_FILE, line, message: `a test may not use ${name} (${kind}): ${WHY}` }
+  return { rule: 'CS-test-reads-only', file: TEST_FILE, line, message: `a test may not use ${name} (${kind}): ${WHY}` }
 }
 
 function outsideNamespace(line: number, name: string): DotnetViolation {
   return {
+    rule: 'CS-test-reads-only',
     file: TEST_FILE,
     line,
     message: `a test may not use ${name} (System names only from the namespaces G2 allows; Microsoft only MSTest and Microsoft.Data.Sqlite): ${WHY}`,

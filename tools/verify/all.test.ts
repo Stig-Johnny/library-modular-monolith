@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
 
-import { repositoryStandards, runAll } from './all.ts'
+import { droppedLine, parseWithout, repositoryStandards, runAll, type StandardsOptions } from './all.ts'
 import { elementAt } from './checked.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
@@ -88,4 +88,45 @@ test('E: the real repository parses its contracts and passes', () => {
   })
   assert.deepEqual(totals, [6, 16, 26])
   assert.equal(result.exitCode, 0)
+})
+
+/** G6 and G8 on a fixture project: no clone roots, so only G8 reads it. */
+function fixtureStandards(project: string): StandardsOptions {
+  return { repo: project, cloneRoots: [], cloneExceptions: [], today: '2026-11-30' }
+}
+
+test('D52: --without worker drops a worker rule\'s violation and keeps a design rule\'s', () => {
+  // The G8 fixture breaks G8-cast-reason (worker) and, outside the source layout, G1-source-layout (design).
+  const project = path.join(fixturesDir, 'g8/bad')
+  const all = runAll(path.join(project, 'src'), contractsDir, fixtureStandards(project))
+  const without = runAll(path.join(project, 'src'), contractsDir, fixtureStandards(project), 'worker')
+  const cast = 'G8 src/shop/domain/price.ts:4: a cast (`as`) needs a one-line reason in a comment on the line above'
+  const layout = 'G1 src/shop/index.ts:1: file outside the source layout'
+  assert.ok(all.lines.includes(cast))
+  assert.ok(all.lines.includes(layout))
+  assert.equal(all.dropped, 0)
+  assert.ok(!without.lines.includes(cast))
+  assert.ok(without.lines.includes(layout))
+  assert.equal(without.dropped, all.lines.filter((line) => line.startsWith('G8 ')).length)
+  assert.deepEqual(without.lines.filter((line) => line.startsWith('G1 ')), all.lines.filter((line) => line.startsWith('G1 ')))
+  assert.equal(without.exitCode, 1)
+})
+
+test('D52: --without worker takes a worker rule\'s violation out of the exit code', () => {
+  const project = path.join(fixturesDir, 'without/worker-only')
+  const all = runAll(path.join(project, 'src'), contractsDir, fixtureStandards(project))
+  const without = runAll(path.join(project, 'src'), contractsDir, fixtureStandards(project), 'worker')
+  assert.ok(all.lines.includes('G8 src/main.ts:3: a cast (`as`) needs a one-line reason in a comment on the line above'))
+  assert.equal(all.exitCode, 1)
+  assert.equal(without.exitCode, 0)
+  assert.equal(without.dropped, 1)
+  assert.ok(without.lines.includes('G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s); G6: 0 violation(s); G8: 0 violation(s)'))
+  assert.equal(droppedLine('worker', without.dropped), '--without worker: dropped 1 violation(s) of worker rules')
+})
+
+test('D52: the switch takes --without worker or nothing; it cannot turn the design rules off', () => {
+  assert.equal(parseWithout([]), null)
+  assert.equal(parseWithout(['--without', 'worker']), 'worker')
+  assert.throws(() => parseWithout(['--without', 'design']), /usage: node tools\/verify\/all\.ts \[--without worker\]/)
+  assert.throws(() => parseWithout(['--without']), /usage/)
 })

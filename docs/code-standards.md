@@ -1,6 +1,6 @@
 ---
 title: Code standards
-status: updated by hand, 2026-11-30 (J07-4 adds the C# test rule; 2026-11-27, owner: "It is important that we generate quality code")
+status: updated by hand, 2026-11-30 (V-1 adds each rule's kind and id, D52; J07-4 adds the C# test rule; 2026-11-27, owner: "It is important that we generate quality code")
 ---
 
 # Code standards
@@ -11,14 +11,28 @@ should-fix, not a matter of taste.
 
 ## What the gates check
 
-| Rule | Gate |
-|---|---|
-| Imports follow the module, component and layer diagrams | G1, G2 |
-| Events and SQL follow the event and data diagrams | G3, G4 |
-| Code type-checks under `tsc --strict` with `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noUnusedLocals` and `noUnusedParameters` | G7 (type check built, runs in every `check all`) |
-| No copy-pasted code of 60 or more normalised tokens; each exception names its one clone, with an owner, a reason and an expiry | G6 |
-| A cast (`as`) has a one-line reason above it; an export is imported by another `src/` file (a face's from outside its directory; tests do not count); no assertion other than `assert.fail` inside an `if` in a test; no test imports main.ts's flow log writer, a `node:fs` writer (the test support may make and remove its log directory), or any built-in, package or file outside the few it needs to read (the recorder, not the test, writes the evidence) | G8 |
-| A C# test only reads files: `File`, `Path` and `Directory` only as `File.ReadAllText`, `File.Exists`, `Path.Combine` and `Path.GetTempPath` (the test support also makes and removes its log directory); no other file type, process, environment, reflection, P/Invoke, or `System` or `Microsoft` name outside the allowed namespaces (D50); in `src`, only `Library/Main.cs` names `File`, `Directory` and `Path` | C# test rule (`tools/verify/dotnet-tests.ts`), C# G2 (`dotnet-extract.ts`) |
+Each rule is `design` (good design or trustworthy evidence for any team) or `worker` (a guard rail for
+the DeepSeek worker, D19, with the finding that motivated it); a rule that keeps the evidence or the
+sandbox honest is always `design` (D52). The register is `tools/verify/rules.ts`, with each rule's
+summary and motivation; `node tools/verify/all.ts --without worker` leaves out only the `worker` rows.
+
+| Rule | Gate | Kind | Rule ids |
+|---|---|---|---|
+| Imports follow the module, component and layer diagrams; every file sits in the source layout; no import cycle | G1, G2 | design | `G1-source-layout`, `G1-module-edge`, `G1-past-face`, `G1-component-edge`, `G1-cycle`, `G2-own-face`, `G2-layer-edge` |
+| The import scanner fails closed (what it cannot read, packages, dynamic loading, regex literals); manifests and database factories are imported only where the design says | G1, G2, G4 | design | `G1-scan`, `G2-scan`, `G4-scan`, `G1-loading`, `G1-manifest-import`, `G1-database-import` |
+| Built-ins only where [layers](architecture/layers.md) allows them (`node:fs` only in `main.ts`, D46) | G2 | design | `G2-builtin` |
+| Events and SQL follow the event and data diagrams; SQL goes through its module's capability | G3, G4 | design | `G3-module-missing`, `G3-manifest-shape`, `G3-manifest-component`, `G3-event-edge`, `G4-sql-tag`, `G4-factory-call`, `G4-sql-unreadable`, `G4-table-owner` |
+| Code type-checks under `tsc --strict` with `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noUnusedLocals` and `noUnusedParameters` | G7 (type check built, runs in every `check all`) | design | none: tsc runs as a whole step, outside `all.ts` |
+| No copy-pasted code of 60 or more normalised tokens; each exception names its one clone, with an owner, a reason and an expiry | G6 | design | `G6-scan`, `G6-clone`, `G6-exception` |
+| A cast (`as`) in `src/` has a one-line reason above it | G8 | worker | `G8-cast-reason` |
+| An export is imported by another `src/` file (a face's from outside its directory; tests do not count) | G8 | worker | `G8-unused-export` |
+| No assertion other than `assert.fail` inside an `if` in a test | G8 | worker | `G8-assert-in-if` |
+| No test imports main.ts's flow log writer, a `node:fs` writer (the test support may make and remove its log directory), or any built-in, package or file outside the few it needs to read (the recorder, not the test, writes the evidence); G8 reads every file it checks | G8 | design | `G8-flow-log-writer`, `G8-test-reads-only`, `G8-scan` |
+| A C# test only reads files: `File`, `Path` and `Directory` only as `File.ReadAllText`, `File.Exists`, `Path.Combine` and `Path.GetTempPath` (the test support also makes and removes its log directory); no other file type, process, environment, reflection, P/Invoke, or `System` or `Microsoft` name outside the allowed namespaces (D50); in `src`, only `Library/Main.cs` names `File`, `Directory` and `Path` | C# test rule (`tools/verify/dotnet-tests.ts`), C# G2 (`dotnet-extract.ts`) | design | `CS-test-reads-only`, `CS-file-types` |
+| The C# app follows the same diagrams (modules, components, events, data, layers, built-ins), and its files, manifests, factories and table list are ones the extractor can read | C# extractor (`dotnet-extract.ts`) | design | `CS-layout`, `CS-unknown-name`, `CS-module-edge`, `CS-component-edge`, `CS-event-edge`, `CS-data-edge`, `CS-layer-edge`, `CS-builtin`, `CS-refused-form`, `CS-factory-sql`, `CS-manifest-literal`, `CS-table-list` |
+| Every Node test has a C# test of the same name, outside the named exceptions | parity (`test-parity.ts`) | design | `PARITY-unreadable`, `PARITY-missing`, `PARITY-exception` |
+| `apps/dotnet` holds only pinned, reviewed build files, C# and Markdown; no build file above it | .NET build files (`dotnet-build-files.ts`) | design | `NET-ancestor`, `NET-tree`, `NET-pin`, `NET-project`, `NET-lock` |
+| Strict C# (D30) and the C# placement rules: nothing the VM's assembly scan refuses (unsafe memory, collection expressions, params spans), no SQLite extension, no code the gates could misread, internals only to the tests, no deferred work, no reflection, SQL only through the capability | .NET build files (`dotnet-build-files.ts`) | design | `CS-unsafe`, `CS-collection-expressions`, `CS-params-span`, `CS-sqlite-extension`, `CS-unreadable-code`, `CS-internals`, `CS-synchronous`, `CS-reflection`, `CS-sql-placement` |
 
 ## What every review checks
 

@@ -1,6 +1,6 @@
 ---
 title: Verification
-status: updated by hand 2026-11-30 (J07-4, the lead's half) — G1, G2, G3, G4 (static and runtime halves), G6, G8, G7's type check, the C# extractor with test-name parity, G5's comparer, Node's recorder and the compare step built; G5's C# recorder and the .NET compare step (J07-4); the rest of G7 designed
+status: updated by hand 2026-11-30 (V-1: rule kinds and the --without worker switch; J07-4, the lead's half) — G1, G2, G3, G4 (static and runtime halves), G6, G8, G7's type check, the C# extractor with test-name parity, G5's comparer, Node's recorder and the compare step built; G5's C# recorder and the .NET compare step (J07-4); the rest of G7 designed
 ---
 
 # Verification
@@ -14,6 +14,13 @@ message; `node --test` checks that), the static parts of G3 and G4, G3's start-u
 G6 (clones) and G8 (code standards) run on the real repository (D19). G5's comparer (J07-1) and
 Node's recorder (J07-2) and the compare step (J07-5) are built; the C# recorder (J07-4) are built, and G7's coverage
 and mutation parts are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
+
+**Rule kinds (D52):** 59 design and 3 worker rules, registered in `tools/verify/rules.ts`, the one list; every
+violation a gate reports carries its rule's id, and [code standards](../code-standards.md) shows each rule's kind.
+A `worker` rule is a guard rail for the DeepSeek worker (D19); a rule that keeps the evidence or the sandbox
+honest is always `design`. `node tools/verify/all.ts --without worker` leaves the worker rules' violations out
+of the report and the exit code and prints one line with how many it dropped; CI and the VM run every rule.
+`tools/verify/rules.test.ts` fails when these counts or that table differ from the register.
 
 ## Gates
 

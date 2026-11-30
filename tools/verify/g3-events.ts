@@ -178,6 +178,7 @@ function compareSection(
     if (seenComponents.has(entry.component)) {
       violations.push({
         gate: 'G3',
+        rule: 'G3-manifest-shape',
         file,
         line: entry.line,
         message: `component listed twice: ${section} ${entry.component}`,
@@ -190,6 +191,7 @@ function compareSection(
     if (!allowed.has(entry.component)) {
       violations.push({
         gate: 'G3',
+        rule: 'G3-manifest-component',
         file,
         line: entry.line,
         message: `unknown component in manifest: ${entry.component}`,
@@ -206,6 +208,7 @@ function compareSection(
       if (seen.has(event.name)) {
         violations.push({
           gate: 'G3',
+          rule: 'G3-manifest-shape',
           file,
           line: event.line,
           message: `event listed twice: ${entry.component} ${section} ${event.name}`,
@@ -225,6 +228,7 @@ function compareSection(
       if (!fromManifest.has(event)) {
         violations.push({
           gate: 'G3',
+          rule: 'G3-event-edge',
           file,
           line: 1,
           message:
@@ -239,6 +243,7 @@ function compareSection(
       if (!fromContract.has(event)) {
         violations.push({
           gate: 'G3',
+          rule: 'G3-event-edge',
           file,
           line,
           message:
@@ -273,6 +278,7 @@ export function checkEvents(srcDir: string, contractsDir: string): Violation[] {
       if (existsSync(indexFile)) {
         violations.push({
           gate: 'G3',
+          rule: 'G3-module-missing',
           file: relativeName(indexFile, srcDir),
           line: 1,
           message: `module.ts missing for ${module}`,
@@ -289,12 +295,13 @@ export function checkEvents(srcDir: string, contractsDir: string): Violation[] {
     } catch (error) {
       // Review addition: a file the scanner cannot read is a G3 violation, not a crash of all.ts.
       if (error instanceof ImportError) {
-        violations.push({ gate: 'G3', file: relative, line: error.line, message: 'manifest not in the accepted shape' })
+        violations.push({ gate: 'G3', rule: 'G3-manifest-shape', file: relative, line: error.line, message: 'manifest not in the accepted shape' })
         continue
       }
       if (!(error instanceof ManifestShapeError)) throw error
       violations.push({
         gate: 'G3',
+        rule: 'G3-manifest-shape',
         file: relative,
         line: error.line,
         message: 'manifest not in the accepted shape',
