@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { group } from './checked.ts'
 import { codeView } from './dotnet-build-files.ts'
 import { filesUnder, plainString } from './dotnet-extract.ts'
 import { scanFailure } from './gate.ts'
@@ -31,6 +32,11 @@ const NOT_TOKENIZABLE = /[^\t\n\x20-\x7e]/gu
 // The C# literal after `DisplayName =` in the code view (a `0`), then the end of the argument: a
 // concatenation or a call there makes the name computed.
 const DISPLAY_NAME = /\bDisplayName\s*=\s*(?=0\s*[,)])/g
+
+// #97: a port contract names its tests `${name}: <text>` (support/port-contracts.ts), and C# names the same
+// tests <text> (Support/PortContracts.cs). Only this one-line shape is read: one placeholder, then ": " and
+// text with no escape, backtick or further placeholder; any other computed title stays skipped and counted.
+const CONTRACT_TITLE = /\btest\(`\$\{[A-Za-z_$][A-Za-z0-9_$]*\}: ([^`$\\]+)`\s*,/
 
 // P9-6 review R6: node:test forms this gate does not read as a title. Today every Node test file imports
 // exactly `import test from 'node:test'` and calls test(...) only, so each other form is refused.
@@ -60,6 +66,7 @@ export function nodeTitles(source: string, file: string): NodeTitles {
   const escaped = source.replace(NOT_TOKENIZABLE, (char) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`)
   const { tokens } = tokenize(escaped, file)
   const found: NodeTitles = { titles: [], skipped: 0, unreadable: [] }
+  const lines = source.split('\n')
   tokens.forEach((token, index) => {
     const next = tokens[index + 1]
     const literal = tokens[index + 2]?.type === 'string'
@@ -88,8 +95,11 @@ export function nodeTitles(source: string, file: string): NodeTitles {
     }
     const title = tokens[index + 2]
     const after = tokens[index + 3]
+    const contract = CONTRACT_TITLE.exec(lines[token.line - 1] ?? '')
     if (title?.type === 'string' && (isPunctuation(after, ',') || isPunctuation(after, ')'))) {
       found.titles.push({ title: title.value, line: title.line })
+    } else if (contract !== null) {
+      found.titles.push({ title: group(contract, 1), line: token.line })
     } else {
       found.skipped += 1
     }
