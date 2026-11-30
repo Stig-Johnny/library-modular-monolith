@@ -9,13 +9,12 @@ using CatalogueBook = Library.Catalogue.Book;
 
 namespace Library.Tests.Support;
 
-// The C# form of the Node port's test/support/library.ts: the whole application for the flow tests, both
+// The application half of the Node port's test/support/library.ts (its ids half is Library.cs): the whole
+// application for the flow tests, both
 // modules wired by the composition root, in memory, with a fake clock and predictable ids. Node's type
 // Library is LibraryApp in C#: the name Library already means the namespace.
 public abstract class LibraryFlowTest
 {
-    protected const long Day = 86_400_000;
-
     private readonly List<LibraryApp> _opened = new List<LibraryApp>();
 
     // Node closes the library at the end of each test; here every opened library is closed even when
