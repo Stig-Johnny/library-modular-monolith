@@ -528,8 +528,79 @@ test('P9-6 review R10: using static, a using alias and global:: are references; 
   assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static object? Find(Probe? hold) => hold?.Book.LendingBook;')), [])
 })
 
+// G2 for C# (#94): Catalogue's application port and infrastructure adapter, for the layer fixtures.
+const CATALOGUE_PORTS = { 'Library.Catalogue/Application/Ports.cs': lines('namespace Library.Catalogue;', '', 'internal interface Books', '{', '}') }
+const CATALOGUE_STORE = { 'Library.Catalogue/Infrastructure/Store.cs': lines('namespace Library.Catalogue;', '', 'internal sealed class BooksAdapter : Books', '{', '}') }
+
+/** The violations of GOOD with Catalogue's port and adapter and one more Catalogue file declaring Probe. */
+function catalogueWith(file: string, member: string): DotnetResult['violations'] {
+  return extractTree({ ...GOOD, ...CATALOGUE_PORTS, ...CATALOGUE_STORE, [file]: memberFile('Library.Catalogue', member) }).violations
+}
+
+const LAYER_FILE = 'Library.Catalogue/Domain/Probe.cs'
+
+test('#94 G2: a domain file naming an application type (unqualified, same namespace) fails', () => {
+  assert.deepEqual(catalogueWith(LAYER_FILE, 'internal static Books? Find() => null;'), [
+    { file: LAYER_FILE, line: 5, message: 'layer reference not in layers: domain -> application (catalogue)' },
+  ])
+})
+
+test('#94 G2: a domain file naming an infrastructure type by its qualified name fails', () => {
+  assert.deepEqual(catalogueWith(LAYER_FILE, 'internal static Library.Catalogue.BooksAdapter? Find() => null;'), [
+    { file: LAYER_FILE, line: 5, message: 'layer reference not in layers: domain -> infrastructure (catalogue)' },
+  ])
+})
+
+test('#94 G2: application -> domain and infrastructure -> application are layers edges and pass', () => {
+  // GOOD's BookId is Catalogue's domain; CATALOGUE_STORE's adapter already implements the application port.
+  assert.deepEqual(catalogueWith('Library.Catalogue/Application/Probe.cs', 'internal static BookId? Find() => null;'), [])
+  assert.deepEqual(catalogueWith('Library.Catalogue/Infrastructure/Probe.cs', 'internal static Books? Find() => null;'), [])
+})
+
+test('#94 G2: a Lending component\'s layers are checked within the component', () => {
+  const rule = 'Library.Lending/Patron/Domain/Rule.cs'
+  const result = extractTree({
+    ...GOOD,
+    [PATRON_FILE]: memberFile('Library.Lending.Patron', 'internal static PatronId? Find() => null;'),
+    [rule]: lines('namespace Library.Lending.Patron;', '', 'internal static class Rule', '{', '    internal static Probe? Find() => null;', '}'),
+  })
+  assert.deepEqual(result.violations, [
+    { file: rule, line: 5, message: 'layer reference not in layers: domain -> application (patron)' },
+  ])
+})
+
+test('#94 G2: a folder under a component that is not a layer fails', () => {
+  assert.deepEqual(violationsWith('Library.Catalogue/Helpers/Probe.cs', memberFile('Library.Catalogue', 'internal static int Count => 0;')), [
+    { file: 'Library.Catalogue/Helpers/Probe.cs', line: 1, message: 'Library.Catalogue/Helpers is not a layer folder (Domain, Application, Infrastructure, Web)' },
+  ])
+  assert.deepEqual(violationsWith('Library.Lending/Patron/Helpers/Probe.cs', memberFile('Library.Lending.Patron', 'internal static int Count => 0;')), [
+    { file: 'Library.Lending/Patron/Helpers/Probe.cs', line: 1, message: 'Library.Lending/Patron/Helpers is not a layer folder (Domain, Application, Infrastructure, Web)' },
+  ])
+})
+
+test('#94 G2: a layer may not use a built-in, by using, by name or Guid.NewGuid', () => {
+  const builtin = (line: number, name: string): DotnetResult['violations'] => [
+    { file: LAYER_FILE, line, message: `built-in not allowed in domain: ${name} (use a port: Clock, IdGenerator, the module's capability)` },
+  ]
+  assert.deepEqual(
+    violationsWith(LAYER_FILE, lines('using System.IO;', '', 'namespace Library.Catalogue;', '', 'internal static class Probe', '{', '}')),
+    builtin(1, 'System.IO'),
+  )
+  assert.deepEqual(violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static string Read() => File.ReadAllText("x");')), builtin(5, 'File'))
+  assert.deepEqual(violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static Guid Next() => Guid.NewGuid();')), builtin(5, 'Guid.NewGuid'))
+  assert.deepEqual(violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static void Log() => Console.WriteLine("x");')), builtin(5, 'Console'))
+})
+
+test('#94 G2: a member named like a type, after `.`, is neither a layer reference nor a built-in', () => {
+  assert.deepEqual(catalogueWith(LAYER_FILE, 'internal static object? Find(Probe probe) => probe.Books;'), [])
+  assert.deepEqual(catalogueWith(LAYER_FILE, 'internal static object? Find(Probe probe) => probe.File;'), [])
+})
+
 // The real tree today: the root's references to Commons and Catalogue are D40's allowance, so
-// lending-components reads as Node's 11/16.
+// lending-components reads as Node's 11/16. #94's layer check finds three C# layer violations Node does not
+// have (an open finding for the lead): Book's and DailySheet's application handlers build their
+// infrastructure adapters, which Node's component index.ts does, and HoldRejection is declared in Patron's
+// application layer, where Node's domain/patron.ts declares it.
 test('P9-6: the real C# tree against the contracts', () => {
   const result = extractDotnet(path.join(repo, 'apps/dotnet/src'), contractsDir)
   assert.deepEqual(dotnetSummaryLines(result), [
@@ -545,5 +616,9 @@ test('P9-6: the real C# tree against the contracts', () => {
     'patronprofile --> patron',
     'root --> patronprofile',
   ])
-  assert.deepEqual(result.violations, [])
+  assert.deepEqual(result.violations, [
+    { file: 'Library.Lending/Book/Application/Handlers.cs', line: 13, message: 'layer reference not in layers: application -> infrastructure (book)' },
+    { file: 'Library.Lending/DailySheet/Application/Handlers.cs', line: 12, message: 'layer reference not in layers: application -> infrastructure (dailysheet)' },
+    { file: 'Library.Lending/Patron/Domain/LendingPatron.cs', line: 63, message: 'layer reference not in layers: domain -> application (patron)' },
+  ])
 })
