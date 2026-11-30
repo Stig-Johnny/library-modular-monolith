@@ -30,6 +30,8 @@ public sealed class LendingDatabase : IDisposable
 
     public ModulePorts Ports { get; }
 
+    // Named OpenLending, not Open: the repository gate allows a member call named Open only in this file,
+    // and the module's face (LendingModule.cs) calls it.
     internal static LendingDatabase OpenLending(string path, Manifest manifest)
     {
         SqliteDatabase database = SqliteDatabase.Open(path);

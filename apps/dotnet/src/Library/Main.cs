@@ -149,8 +149,8 @@ public static class LibraryMain
                 MaximumDrainPasses);
         }
 
-        // Node's close(): lending is closed first, the reverse of opening, and finally
-        // closes the catalogue even when the lending close throws.
+        // Node's close() order: lending first, the reverse of opening. The finally is C#'s own (Node's
+        // close() has none): the catalogue still closes when the lending close throws.
         public void Dispose()
         {
             try
