@@ -4,3 +4,4 @@ export { openFlowLog as writer } from '../src/main.ts'
 
 openFlowLog('logs', 'add-book-instance')
 main.total
+import { 'openFlowLog' as w } from '../src/main.ts'

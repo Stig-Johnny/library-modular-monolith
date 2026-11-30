@@ -16,3 +16,6 @@ JSON.stringify = (): string => ''
 import { decoy } from './%2e%2e/outside.ts'
 import { './ok.ts' as w } from '../outside/x.ts'
 import { y } 'node:fs'
+import { run } from 'node:test'
+import * as nodeTest from 'node:test'
+declare module 'node:test' { function run(options: object): void }

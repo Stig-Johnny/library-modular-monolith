@@ -11,9 +11,11 @@
 //    P2-A, P2-B): node:fs only by name and only existsSync and readFileSync (support/library.ts also
 //    mkdtempSync and rmSync, for its log directory); no other built-in or package; relative imports
 //    only from src/, test/ and two verify tools, spelled plainly; every file under test/ a regular
-//    .ts file; no dynamic import(), process, globalThis, require, getBuiltinModule or JSON (the
-//    recorder writes each line with JSON.stringify). A detector, not a proof: obfuscated access to
-//    another global the recorder uses is for review.
+//    .ts file; no import G8 cannot read; node:test only as its default `test`, and no `declare` (a
+//    test-side declaration could type node:test's run(), which runs any file); no dynamic import(),
+//    process, globalThis, require, getBuiltinModule or JSON (the recorder writes each line with
+//    JSON.stringify). A detector, not a proof: obfuscated access to another global the recorder
+//    uses is for review.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
@@ -263,10 +265,13 @@ function moduleStatements(source: Source): ModuleStatement[] {
     const pairs: { local: string; exported: string }[] = []
     for (let at = 0; at < body.length; at += 1) {
       const name = body[at]
-      if (name?.type !== 'identifier' || ['type', 'as', 'from'].includes(name.value)) continue
+      // A string-named binding (`{ 'openFlowLog' as w }`) names the export too (review P3-E).
+      if (name === undefined || (name.type !== 'identifier' && name.type !== 'string')) continue
+      if (name.type === 'identifier' && ['type', 'as', 'from'].includes(name.value)) continue
       if (isIdentifier(body[at - 1], 'as')) continue
       const renamed = isIdentifier(body[at + 1], 'as') ? body[at + 2] : undefined
-      pairs.push({ local: name.value, exported: renamed?.type === 'identifier' ? renamed.value : name.value })
+      const exported = renamed?.type === 'identifier' || renamed?.type === 'string' ? renamed.value : name.value
+      pairs.push({ local: name.value, exported })
     }
     statements.push(isImport ? { kind: 'import', line: token.line, target, names: pairs.map((pair) => pair.local) } : { kind: 'reexport', line: token.line, target, names: pairs })
   }
@@ -394,6 +399,9 @@ function testBuiltins(source: Source, dirs: TestDirs): StandardsViolation[] {
   const { tokens } = source
   for (const [index, token] of tokens.entries()) {
     if (token.type === 'identifier' && TEST_GLOBALS.has(token.value)) fail(token.line, `a test may not use ${token.value}`)
+    // tools/verify/types declares the built-ins a test may use; a test's own declaration could add
+    // node:test's run(), which runs any file (review P2-D).
+    if (isIdentifier(token, 'declare') && tokens[index + 1]?.type === 'identifier') fail(token.line, 'a test may not declare types for a module or global')
     if (isIdentifier(token, 'import') && isPunctuation(tokens[index + 1], '(')) fail(token.line, 'a test may not use a dynamic import()')
     const statement = staticStatement(tokens, index)
     if (statement === null) {
@@ -419,6 +427,12 @@ function testBuiltins(source: Source, dirs: TestDirs): StandardsViolation[] {
     }
     if (!TEST_BUILTINS.has(specifier)) {
       fail(token.line, `a test may not import ${specifier}`)
+      continue
+    }
+    if (specifier === 'node:test') {
+      const body = tokens.slice(index + 1, end)
+      const onlyDefault = statement.isImport && body.length === 2 && body[0]?.type === 'identifier' && isIdentifier(body[1], 'from')
+      if (!onlyDefault) fail(token.line, "a test imports node:test's default `test` only (review P2-D)")
       continue
     }
     if (specifier !== 'node:fs') continue
