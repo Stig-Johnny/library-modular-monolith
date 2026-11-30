@@ -397,6 +397,10 @@ VM on an Apple-silicon host is usually arm64, which for 7.0.2 means
 10. **Re-review** on any version change, patch releases included, on any new lockfile entry, and on
     the other triggers below.
 
+11-16. **The V-6 parser API, the hash pin on `lib/typescript.js`, fail-closed parse diagnostics, the
+    lockfile check and new re-review triggers**: conditions 6.11 to 6.16 are in the
+    [addendum](typescript-review-addendum-v6.md) (APPROVE-WITH-CONDITIONS, 2026-11-30; owner: D53).
+
 ## Residual risk
 
 1. **A compromised publisher or pipeline.** No npm provenance, unsigned release commits and an

@@ -78,8 +78,17 @@ jobs:
           node-version: 24.22.3
           package-manager-cache: false
 
+      # TypeScript review 6.15 (D53): before anything is installed, the lockfile and package.json may install
+      # only the reviewed tarball from the registry, and there is no .npmrc (plain Node, no package).
+      - name: Check the install is exactly the reviewed typescript 6.0.3
+        run: |
+          set -euo pipefail
+          node --disallow-code-generation-from-strings tools/verify/lockfile.ts | tee "$RUNNER_TEMP/lockfile.out"
+          # The check ran, not only exited 0 (review P3).
+          grep -qx 'LOCKFILE: 0 problem(s)' "$RUNNER_TEMP/lockfile.out"
+
       - name: Install the reviewed typescript 6.0.3 only, running no install scripts
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Check the compiler files against the hashes the review pinned
         run: |
