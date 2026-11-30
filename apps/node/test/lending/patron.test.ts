@@ -11,6 +11,7 @@ import {
   createBus,
   createDispatcher,
   libraryBranchIdOf,
+  noFlowRecorder,
   ValidationError,
   type Bus,
   type DomainEvent,
@@ -43,7 +44,7 @@ function createApp(): {
     },
   }
   const bus = createBus({ modules: { lending: opened.ports } })
-  const lending = createLending({ lending: opened, bus, clock, ids })
+  const lending = createLending({ lending: opened, bus, clock, ids, recorder: noFlowRecorder })
   bus.seal()
   return { opened, bus, clock, lending }
 }

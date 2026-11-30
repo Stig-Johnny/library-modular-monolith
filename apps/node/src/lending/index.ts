@@ -13,10 +13,8 @@ import {
 import {
   createPatronApplication,
   createPatronQueries,
-  noFlowRecorder,
   type CreatePatronInput,
   type FindAvailableBook,
-  type FlowRecorder,
   type PatronApplication,
   type PatronCreated,
   type PatronQueries,
@@ -36,14 +34,19 @@ type Lending = BookQueries &
 type LendingDependencies = Omit<
   BookHandlerDependencies,
   'capability'
-> & { lending: LendingDatabase; recorder?: FlowRecorder }
+> & {
+  lending: LendingDatabase
+  // Required, and typed through patron's dependencies like Bus and Clock above: the root has no
+  // edge to commons (modules.md), so it can neither import the recorder type nor a default one.
+  recorder: Parameters<typeof createPatronApplication>[0]['recorder']
+}
 
 export function openLending(path: string): LendingDatabase {
   return openLendingDatabase(path, manifest)
 }
 
 export function createLending(dependencies: LendingDependencies): Lending {
-  const { lending, bus, clock, ids, recorder = noFlowRecorder } = dependencies
+  const { lending, bus, clock, ids, recorder } = dependencies
   const queries = createBookQueries(lending.book)
   const sheet = createDailysheetQueries(lending.dailysheet)
   const patronQueries = createPatronQueries(lending.patron)

@@ -10,14 +10,13 @@ import type {
   ApplicationPorts,
 } from './application/ports.ts'
 import type { Book, BookInstance } from './domain/index.ts'
-import {
-  noFlowRecorder,
-  type Bus,
-  type Clock,
-  type FlowRecorder,
-  type IdGenerator,
-  type Result,
-  type ValidationError,
+import type {
+  Bus,
+  Clock,
+  FlowRecorder,
+  IdGenerator,
+  Result,
+  ValidationError,
 } from '../commons/index.ts'
 
 export type { BookId, BookType } from './domain/index.ts'
@@ -35,7 +34,8 @@ type CatalogueDependencies = {
   bus: Bus
   clock: Clock
   ids: IdGenerator
-  recorder?: FlowRecorder
+  // Required, as in lending: a module wired without one could not appear in a flow's log.
+  recorder: FlowRecorder
 }
 
 export function openCatalogue(path: string): CatalogueDatabase {
@@ -45,7 +45,7 @@ export function openCatalogue(path: string): CatalogueDatabase {
 export function createCatalogue(
   dependencies: CatalogueDependencies,
 ): Catalogue {
-  const { catalogue, bus, clock, ids, recorder = noFlowRecorder } = dependencies
+  const { catalogue, bus, clock, ids, recorder } = dependencies
   const ports: ApplicationPorts = {
     books: createBooks(catalogue.capability),
     publish: bus.publisherFor('catalogue', 'catalogue'),

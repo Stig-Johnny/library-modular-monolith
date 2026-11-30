@@ -9,6 +9,7 @@ import {
 import {
   createBus,
   newEvent,
+  noFlowRecorder,
   PublisherError,
   ValidationError,
 } from '../../src/commons/index.ts'
@@ -26,6 +27,7 @@ function createApp(): {
     catalogue: opened,
     bus,
     clock: new FakeClock(1000),
+    recorder: noFlowRecorder,
     ids: {
       next(): string {
         next += 1

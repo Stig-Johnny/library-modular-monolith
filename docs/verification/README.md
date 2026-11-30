@@ -27,7 +27,7 @@ and not built. A gate counts as working only once its broken fixture fails for t
 | **G6 Clones** | — | A clone of 60 or more normalised tokens (names and literals replaced; import and re-export statements left out) in `src/` or `tools/verify` (not tests or fixtures), unless `tools/verify/duplicates-baseline.json` waives that one clone by its fingerprint, with an owner, a rationale and an expiry. An expired exception fails, and so does one that matches no clone any more. Built (D19) |
 | **G7 Types and tests** | — | `tsc --noEmit --strict` fails (built); a test fails; a domain file under 90 % line coverage, counting files no test loads as 0 %; a policy mutant survives |
 | **.NET build files** | — | Before any `dotnet` command, in the VM and in CI: a file in `apps/dotnet` that is not a pinned build file (`tools/verify/dotnet-build-files.ts` holds their SHA-256), a C# source or Markdown; a pinned file that differs or is missing; a lock-file package that is not one of the 15 reviewed ones at its reviewed content hash; a build file (`Directory.*`, `global.json`, `NuGet.Config`, `.editorconfig`, `.globalconfig`, `*.rsp`) in the repository root or `apps/`, where a build below would find it; a dotfile other than `.editorconfig` and `.gitignore` (D31); a name outside A-Z a-z 0-9 `_ . -`; a project file element outside the allow-list of dotnet-sdk-review.md C8; SQLite extension loading; and, by D30, `MemoryMarshal`, `Unsafe`, `CollectionsMarshal`, `unsafe`, `[InlineArray]`, `params` span parameters, collection expressions and the common calls that bind to a `params` span overload. Since P9-2 (#75) also the C# placement rules, which keep the SQL capability the only way from module code to its tables (since P9-6, #91, the C# extractor below holds G4's data and factory halves for C#, and since #94 G2's layer and built-in rules): outside its named Commons files, production code may not name the SQLite driver or build a `SqlText`; `Exec` and `Prepare` appear only in a module's `<Module>Database.cs`, each with one plain string literal; `async`, `await`, `yield`, tasks, threads, timers, exit callbacks, reflection and the reflection serializer, preprocessor directives, a backslash in code, non-ASCII code and line breaks or spaces the compiler reads differently are refused; code inside interpolation holes is read as code. A text scanner is a detector: a bypass that needs deliberately obfuscated C# is a follow-up (D37). The VM's own pins and its scan of the built assemblies stay the hard control. Built (#45, #75) |
-| **G8 Code standards** | [code standards](../code-standards.md) | In `src/`: a cast (`as`) without a one-line reason on the line above; an export no other `src/` file imports (followed through re-exports; a face's export must be imported from outside its directory; a use by tests alone does not count; an exported error class counts once anything names it). In tests: an assertion other than `assert.fail` inside an `if`; an import of main.ts's flow log writer (`openFlowLog`), or of main.ts with `*` (G5, D46). Built (D19) |
+| **G8 Code standards** | [code standards](../code-standards.md) | In `src/`: a cast (`as`) without a one-line reason on the line above; an export no other `src/` file imports (followed through re-exports; a face's export must be imported from outside its directory; a use by tests alone does not count; an exported error class counts once anything names it). In tests: an assertion other than `assert.fail` inside an `if`; an import of main.ts's flow log writer (`openFlowLog`), or of main.ts with `*` (G5, D46); a built-in other than `node:assert/strict`, `node:fs`, `node:os`, `node:path`, `node:sqlite` and `node:test`; a `node:fs` name other than `existsSync` and `readFileSync` (`support/library.ts` also `mkdtempSync` and `rmSync`), or `node:fs` imported whole; a dynamic `import()`; `process`, `globalThis` or `require` (G5 review R1). Built (D19) |
 
 Each gate has a broken project under `tools/verify/fixtures/<gate>/`: an illegal import, a cycle, a
 layer violation, an undeclared handler, a cross-owner query, an `ATTACH`, a flow out of order, a
@@ -256,7 +256,10 @@ delivery is recorded again); the module faces, for each command from outside (`A
 `seq`; `close()` ends it. Without `flowLog`, `recordFlow` throws. The writer is a non-exported
 function in `main.ts`, the one file G2 allows `node:fs` (D46); `node:path` stays refused, so the
 path is joined by hand. The test support gives each test a fresh temporary directory and removes it
-on `close()`.
+on `close()`. The module faces take the recorder as a required dependency; lending's root types it
+through patron's dependencies, because it has no edge to `commons` (modules.md). A dispatcher test
+pins the delivery rules: recorded before the handler, again on a retry, never for a delivery its
+receipt skips or an event no handler takes.
 
 Each app's recorder will wrap the command entry points of every use case, every port adapter, the
 HTTP router and the bus, and write one record per message to `<logs>/<app>/<flow-name>.jsonl`
@@ -312,11 +315,15 @@ tests may also call `compareFlow` inline (D45).
 
 ### Making sure the tests match the diagrams (all three apps)
 
-- **The recorder, not the test, writes the evidence.** It sits in each app's bus and dispatcher
-  (`commons`) and writes one JSON line per delivered message: flow, sender, receiver, message name,
-  publication. A test cannot write or edit that log (G8 refuses a test that imports the recorder's
-  writer; in Node the writer is also not exported), so a test can only pass by making the app do
-  what the diagram says.
+- **The recorder, not the test, writes the evidence.** It sits in each app's dispatcher, module
+  faces and composition root (in Node, `main.ts` writes the file) and writes one JSON line per
+  message: flow, sender, receiver, message name, publication. G8 makes writing the log from a test
+  hard to do by accident or by shortcut: it refuses a test that imports the recorder's writer (in
+  Node also not exported), any built-in but the few a test needs to read, any `node:fs` function
+  but `existsSync` and `readFileSync` (the test support also makes and removes its log directory),
+  a dynamic `import()`, and `process`, `globalThis` and `require`. This is a detector, not a proof
+  (as D37 says of the scanners): a test could still patch a global the recorder uses, which review
+  catches, and the final-state assertions stay.
 - **One comparer for every language.** The log has one neutral format (the live view's, D21);
   `tools/verify` holds the only comparison code. Each app brings a recorder, not a comparer.
 - **A flow diagram names a flow, not a file.** Its third line is `%% test: <flow-name>`, the file's

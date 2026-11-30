@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { createBus, createDispatcher, newEvent } from '../../src/commons/index.ts'
+import { createBus, createDispatcher, newEvent, noFlowRecorder } from '../../src/commons/index.ts'
 import { createLending, openLending } from '../../src/lending/index.ts'
 import { bookId, patronId } from '../support/library.ts'
 import { FakeClock } from '../support/memory.ts'
@@ -20,7 +20,7 @@ function openSheet(): {
   let next = 0
   const ids = { next: (): string => `id-${(next += 1)}` }
   const bus = createBus({ modules: { lending: opened.ports } })
-  const lending = createLending({ lending: opened, bus, clock, ids })
+  const lending = createLending({ lending: opened, bus, clock, ids, recorder: noFlowRecorder })
   bus.seal()
   const dispatcher = createDispatcher({ bus, clock, maxAttempts: 5 })
   const publishAsPatron = bus.publisherFor('lending', 'patron')

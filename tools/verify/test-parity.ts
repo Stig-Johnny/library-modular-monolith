@@ -17,9 +17,10 @@ export const PARITY_EXCEPTIONS: ReadonlyArray<{ title: string; reason: string }>
   // S-10 reads the data contract, which a C# test cannot parse; the extractor checks Tables.All instead.
   { title: "S-10: commons' table list matches the data contract", reason: 'tools/verify/dotnet-extract.ts checks Tables.All against the data contract' },
   // J07-2 builds the Node recorder only; the C# recorder and its tests come in J07-4 (D41), and then
-  // these two go stale and fail until removed.
+  // these three go stale and fail until removed.
   { title: "G5/F5: recordFlow creates its flow's log empty at once, and empties it again when the flow is recorded again", reason: 'the C# flow recorder is J07-4' },
   { title: 'G5: recordFlow throws without a flowLog, and for a name that is not a flow name', reason: 'the C# flow recorder is J07-4' },
+  { title: 'G5: the dispatcher records a delivery before its handler, again on a retry, and nothing for a held receipt or an unhandled event', reason: 'the C# flow recorder is J07-4' },
 ]
 
 export type ParityResult = {

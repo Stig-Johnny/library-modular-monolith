@@ -1,0 +1,10 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import * as fs from 'node:fs'
+import fsDefault from 'node:fs'
+import { appendFile } from 'node:fs/promises'
+import { execSync } from 'node:child_process'
+import { mkdtempSync } from 'node:fs'
+export { rmSync } from 'node:fs'
+const loaded = await import('node:fs')
+process.getBuiltinModule('node:fs')
+globalThis.x

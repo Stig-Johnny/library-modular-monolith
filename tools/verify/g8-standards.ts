@@ -7,6 +7,11 @@
 //    face (`index.ts`) exports is imported from outside the face's own directory.
 // 4. No test imports main.ts's flow log writer, by name or with `*`: the recorder, not the test,
 //    writes the evidence (G5, D46).
+// 5. A test imports only the built-ins it needs to read: node:fs by name, and only existsSync and
+//    readFileSync (support/library.ts also mkdtempSync and rmSync, for its log directory); no other
+//    built-in or package, no dynamic import(), no process, globalThis or require. A test that could write
+//    a file could write a flow log itself (review R1). A detector, not a proof: a test can still
+//    patch a global the recorder uses.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
@@ -19,6 +24,14 @@ type Source = { file: string; absolute: string; text: string; tokens: Token[] }
 
 /** main.ts's non-exported flow log writer; the name is refused in a test even if it is exported later. */
 const FLOW_LOG_WRITER = 'openFlowLog'
+
+/** Rule 5: what a test may import that is not a relative file. */
+const TEST_BUILTINS = new Set(['node:assert/strict', 'node:fs', 'node:os', 'node:path', 'node:sqlite', 'node:test'])
+/** Rule 5: the node:fs names every test may import (reading only), and the extra ones per file. */
+const TEST_FS_NAMES = new Set(['existsSync', 'readFileSync'])
+/** Rule 5: the ways to a built-in that pass by the import statements (process.getBuiltinModule, ...). */
+const TEST_GLOBALS = new Set(['process', 'globalThis', 'require', 'getBuiltinModule'])
+const TEST_FS_EXTRA: ReadonlyMap<string, ReadonlySet<string>> = new Map([['support/library.ts', new Set(['mkdtempSync', 'rmSync'])]])
 
 function typeScriptFiles(root: string): string[] {
   if (!existsSync(root)) return []
@@ -298,7 +311,61 @@ function flowLogWriterImports(source: Source, mainFile: string): StandardsViolat
     }))
 }
 
-/** G8 over src/ (casts, unused exports) and test/ (assertions inside `if`, the flow log writer). */
+/** The names a non-relative import or re-export binds, by their exported name; null for `*` or a default. */
+function namedImports(body: Token[]): string[] | null {
+  // The body runs from after `import`/`export` to the specifier, so it ends with `from`.
+  const named = isIdentifier(body[body.length - 1], 'from') ? body.slice(0, -1) : body
+  const parts = isIdentifier(named[0], 'type') ? named.slice(1) : named
+  if (parts.length === 0) return []
+  if (!isPunctuation(parts[0], '{') || parts.some((part) => isPunctuation(part, '*'))) return null
+  const close = closing(parts, 0, '{', '}')
+  if (close < 0 || close !== parts.length - 1) return null
+  const names: string[] = []
+  // `{ a, type b, c as d }`: the imported names are a, b and c; `type`, `as` and the alias d are not.
+  for (let at = 1; at < close; at += 1) {
+    const name = parts[at]
+    if (name?.type !== 'identifier' || isIdentifier(parts[at - 1], 'as')) continue
+    if (name.value === 'as' || (name.value === 'type' && parts[at + 1]?.type === 'identifier')) continue
+    names.push(name.value)
+  }
+  return names
+}
+
+/** Rule 5: a test's built-in imports, dynamic imports and uses of process, globalThis or require (review R1). */
+function testBuiltins(source: Source, testDir: string): StandardsViolation[] {
+  const violations: StandardsViolation[] = []
+  const relative = path.relative(testDir, source.absolute).split(path.sep).join('/')
+  const fsNames = new Set([...TEST_FS_NAMES, ...(TEST_FS_EXTRA.get(relative) ?? [])])
+  const fail = (line: number, message: string): void => {
+    violations.push({ file: source.file, line, message: `${message}: a test that can write files can write the flow log itself` })
+  }
+  const { tokens } = source
+  for (const [index, token] of tokens.entries()) {
+    if (token.type === 'identifier' && TEST_GLOBALS.has(token.value)) fail(token.line, `a test may not use ${token.value}`)
+    const isImport = isIdentifier(token, 'import')
+    if (isImport && isPunctuation(tokens[index + 1], '(')) fail(token.line, 'a test may not use a dynamic import()')
+    if (!isImport && !isIdentifier(token, 'export')) continue
+    const end = isImport ? importSpecifier(tokens, index) : reexportSpecifier(tokens, index)
+    const specifier = tokens[end]
+    if (end < 0 || specifier?.type !== 'string' || specifier.value.startsWith('.')) continue
+    if (!TEST_BUILTINS.has(specifier.value)) {
+      fail(token.line, `a test may not import ${specifier.value}`)
+      continue
+    }
+    if (specifier.value !== 'node:fs') continue
+    const names = namedImports(tokens.slice(index + 1, end))
+    if (names === null) {
+      fail(token.line, 'a test must import node:fs by name')
+      continue
+    }
+    for (const name of names.filter((imported) => !fsNames.has(imported))) {
+      fail(token.line, `a test may not import ${name} from node:fs`)
+    }
+  }
+  return violations
+}
+
+/** G8 over src/ (casts, unused exports) and test/ (assertions inside `if`, the flow log writer, built-ins). */
 export function checkStandards(srcDir: string, testDir: string, base: string): StandardsViolation[] {
   let src: Source[]
   let tests: Source[]
@@ -316,5 +383,6 @@ export function checkStandards(srcDir: string, testDir: string, base: string): S
     ...unusedExports(src, exporters, [...src, ...tests]),
     ...tests.flatMap(assertionsInsideIf),
     ...tests.flatMap((source) => flowLogWriterImports(source, mainFile)),
+    ...tests.flatMap((source) => testBuiltins(source, testDir)),
   ].sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1))
 }

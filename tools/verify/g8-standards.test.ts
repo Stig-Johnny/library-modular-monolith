@@ -13,11 +13,22 @@ function check(name: string): string[] {
   )
 }
 
-test('casts without a reason, unused exports (a same-named local and a test-only use do not count), skippable assertions and a test reaching the flow log writer each fail', () => {
+test('casts without a reason, unused exports (a same-named local and a test-only use do not count), skippable assertions, a test reaching the flow log writer and a test reaching a file writer each fail', () => {
   assert.deepEqual(check('bad'), [
     "checks/flow-checks.ts:1: a test may not import main.ts's flow log writer (`openFlowLog`, or main.ts with `*`): the recorder, not the test, writes the evidence",
     "checks/flow-checks.ts:2: a test may not import main.ts's flow log writer (`openFlowLog`, or main.ts with `*`): the recorder, not the test, writes the evidence",
     "checks/flow-checks.ts:3: a test may not import main.ts's flow log writer (`openFlowLog`, or main.ts with `*`): the recorder, not the test, writes the evidence",
+    "checks/fs-checks.ts:1: a test may not import writeFileSync from node:fs: a test that can write files can write the flow log itself",
+    "checks/fs-checks.ts:2: a test must import node:fs by name: a test that can write files can write the flow log itself",
+    "checks/fs-checks.ts:3: a test must import node:fs by name: a test that can write files can write the flow log itself",
+    "checks/fs-checks.ts:4: a test may not import node:fs/promises: a test that can write files can write the flow log itself",
+    "checks/fs-checks.ts:5: a test may not import node:child_process: a test that can write files can write the flow log itself",
+    "checks/fs-checks.ts:6: a test may not import mkdtempSync from node:fs: a test that can write files can write the flow log itself",
+    "checks/fs-checks.ts:7: a test may not import rmSync from node:fs: a test that can write files can write the flow log itself",
+    "checks/fs-checks.ts:8: a test may not use a dynamic import(): a test that can write files can write the flow log itself",
+    "checks/fs-checks.ts:9: a test may not use process: a test that can write files can write the flow log itself",
+    "checks/fs-checks.ts:9: a test may not use getBuiltinModule: a test that can write files can write the flow log itself",
+    "checks/fs-checks.ts:10: a test may not use globalThis: a test that can write files can write the flow log itself",
     'checks/price-checks.ts:6: an assertion inside an `if` can be skipped; assert the condition, then the value',
     'checks/price-checks.ts:8: an assertion inside an `if` can be skipped; assert the condition, then the value',
     'src/shop/domain/price.ts:1: `Price` is exported but no other src/ file imports it',
@@ -29,6 +40,6 @@ test('casts without a reason, unused exports (a same-named local and a test-only
   ])
 })
 
-test('a cast with its reason, `as const`, renames, used exports, assert.fail and a test importing another name from main.ts pass', () => {
+test('a cast with its reason, `as const`, renames, used exports, assert.fail, a test importing another name from main.ts and a test reading files pass', () => {
   assert.deepEqual(check('clean'), [])
 })
