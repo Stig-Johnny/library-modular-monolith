@@ -20,6 +20,12 @@ import {
   type PatronQueries,
   type PlaceOnHoldInput,
 } from './patron/index.ts'
+import {
+  createPatronProfileRoutes,
+  serveHttp,
+  type HttpHandler,
+  type HttpListener,
+} from './patronprofile/index.ts'
 import { manifest } from './module.ts'
 
 type Lending = BookQueries &
@@ -29,6 +35,8 @@ type Lending = BookQueries &
     placeOnHold(
       input: PlaceOnHoldInput,
     ): ReturnType<PatronApplication['placeOnHold']>
+    http: HttpHandler
+    listen(options: { host: string; port: number }): Promise<HttpListener>
   }
 
 type LendingDependencies = Omit<
@@ -75,6 +83,21 @@ export function createLending(dependencies: LendingDependencies): Lending {
   patron.registerHandlers()
 
   const { transaction } = lending.ports
+  // G5: the route records patronprofile's call to patron; the face's placeOnHold below stays the
+  // direct actor command.
+  const http = createPatronProfileRoutes({
+    placeOnHold(input) {
+      recorder.record({
+        sender: 'patronprofile',
+        receiver: 'patron',
+        kind: 'call',
+        name: 'PlaceOnHold',
+        publication: null,
+      })
+      return transaction(() => patron.placeOnHold(input))
+    },
+    recorder,
+  })
   // G5: a command from outside is recorded as it arrives at the face, before its transaction, so
   // a rejected command is still in the flow's log.
   return {
@@ -100,6 +123,10 @@ export function createLending(dependencies: LendingDependencies): Lending {
         publication: null,
       })
       return transaction(() => patron.placeOnHold(input))
+    },
+    http,
+    listen(options) {
+      return serveHttp(http, options)
     },
   }
 }

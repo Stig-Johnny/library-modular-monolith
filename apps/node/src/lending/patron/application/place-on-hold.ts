@@ -23,6 +23,9 @@ export type PlaceOnHoldInput = {
 
 export type PlaceOnHoldRejection = HoldRejection | ValidationError
 
+// One home for a rejection the HTTP route must map to 404 (J07-3).
+export const PATRON_NOT_FOUND = 'patron not found'
+
 const DAY_IN_MILLISECONDS = 86_400_000
 
 function publishHoldFailed(
@@ -60,7 +63,7 @@ export function placeOnHold(
 
   const patron = ports.patrons.find(input.patronId)
   if (patron === undefined) {
-    return err({ reason: 'patron not found' })
+    return err({ reason: PATRON_NOT_FOUND })
   }
 
   const book = ports.findAvailableBook(input.bookId)
