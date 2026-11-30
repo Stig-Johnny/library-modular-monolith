@@ -1,19 +1,27 @@
-// Flow: docs/architecture/flows/place-on-hold.md. Final state only (J06).
+// Flow: docs/architecture/flows/place-on-hold.md. The hold arrives as the HTTP request the diagram
+// starts with (J07-3); the recorder logs the flow (G5), the test compares it with the diagram inline
+// (D45), and the final state is asserted as well. The rejection test below calls the use case.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { addCopy, DAY, openTestLibrary } from '../support/library.ts'
+import { addCopy, DAY, flowDifferences, openTestLibrary } from '../support/library.ts'
 
 test('S5/S16: a hold leaves the patron holding it, the book on hold by that patron, and the sheet showing it active', () => {
-  const { library, clock } = openTestLibrary()
+  const { library, clock, flowLogDir } = openTestLibrary()
   const copy = addCopy(library, { isbn: '0321125215', bookType: 'Circulating', libraryBranchId: 'branch-1' })
   library.drain()
   const { patronId } = library.lending.createPatron({ patronType: 'Regular' })
 
-  const placed = library.lending.placeOnHold({ patronId, bookId: copy, holdDays: 3 })
-  assert.ok(placed.ok)
+  library.recordFlow('place-on-hold')
+  const response = library.http({
+    method: 'POST',
+    path: `/profiles/${patronId}/holds`,
+    body: `{"bookId":"${copy}","libraryBranchId":"branch-1","numberOfDays":3}`,
+  })
+  assert.deepEqual(response, { status: 200, body: '' })
   library.drain()
 
+  assert.deepEqual(flowDifferences(flowLogDir, 'place-on-hold'), [])
   const till = clock.now() + 3 * DAY
   assert.deepEqual(library.lending.patronHolds(patronId), [{ bookId: copy, libraryBranchId: 'branch-1', till }])
   assert.notEqual(library.lending.findBookOnHold(copy, patronId), null)
