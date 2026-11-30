@@ -1,7 +1,10 @@
 # Library: a modular monolith whose diagrams CI will enforce
 
-Node/TypeScript port of [`ddd-by-examples/library`](https://github.com/ddd-by-examples/library)
-(Jakub Pilimon, Bartłomiej Słota; MIT). **Status: the pilot slice (add a copy, place a hold, the duplicate hold and its compensation) runs end to end on SQLite; gates G1 to G4, G6 and G8 and the strict type check run in the worker sandbox and in CI, which a merge requires.**
+Two ports of [`ddd-by-examples/library`](https://github.com/ddd-by-examples/library) (Jakub Pilimon,
+Bartłomiej Słota; MIT) from **one set of diagrams**: **Node/TypeScript** (`apps/node`) and
+**C#/.NET 10** (`apps/dotnet`); a Java port is planned (P10). **Status: the pilot slice (add a copy,
+place a hold, the duplicate hold and its compensation) runs end to end on SQLite in both; the gates
+check both apps against the same contracts, in the worker sandbox and in CI, which a merge requires.**
 
 - **Contracts are diagrams.** Module, layer, event, data and flow diagrams will be parsed in CI;
   code that drifts from them will fail the build.
@@ -13,6 +16,20 @@ Node/TypeScript port of [`ddd-by-examples/library`](https://github.com/ddd-by-ex
 
 **10-minute path:** this page → [Architecture](docs/architecture/README.md) →
 [Verification](docs/verification/README.md) → [What reading the original found](docs/java-reference/README.md#findings).
+An AI agent reviewing the code starts at [AGENTS.md](AGENTS.md).
+
+## Where the code is
+
+Everything is on `main`; work arrives through reviewed pull requests, and no other branch is long-lived.
+
+| Part | Where | Entry point |
+|---|---|---|
+| Node/TypeScript app | [`apps/node/src`](apps/node/src) (modules `catalogue`, `lending`; `commons`) | [`main.ts`](apps/node/src/main.ts): `createLibrary(...)` returns the app (`catalogue`, `lending`, `http`, `listen`, `drain`, `close`) |
+| Node tests | [`apps/node/test`](apps/node/test) (`node --test`) | [`test/flows/`](apps/node/test/flows) runs each pilot flow end to end |
+| C#/.NET app | [`apps/dotnet/src`](apps/dotnet/src): projects `Library.Commons`, `Library.Catalogue`, `Library.Lending`, `Library` | [`Library/Main.cs`](apps/dotnet/src/Library/Main.cs): `LibraryMain.CreateLibrary(LibraryDependencies)` returns a `LibraryApp` (`Catalogue`, `Lending`, `Drain`, `Dispose`) |
+| C# tests | [`apps/dotnet/tests/Library.Tests`](apps/dotnet/tests/Library.Tests) (MSTest on Microsoft.Testing.Platform) | [`Flows/`](apps/dotnet/tests/Library.Tests/Flows) and [`Scenarios/`](apps/dotnet/tests/Library.Tests/Scenarios), named after the Node tests |
+| Contracts (diagrams) | [`docs/architecture`](docs/architecture) | [`modules.md`](docs/architecture/modules.md), `layers.md`, `events.md`, `data.md`, [`flows/`](docs/architecture/flows) |
+| Gates | [`tools/verify`](tools/verify) | [`all.ts`](tools/verify/all.ts) runs every gate and the C# extractor |
 
 ## Why this exists
 
@@ -25,6 +42,7 @@ Storming, contracts kept as diagrams, gates that hold the code to them, and even
 
 | Document | Answers |
 |---|---|
+| [AGENTS.md](AGENTS.md) | For an AI agent: the layout, the rules, the commands, where to look first |
 | [Plan](docs/00-plan.md) | Phases, the pilot slice and how it is measured |
 | [Engineering approach](docs/engineering-approach.md) | Each principle, and the gate or review that holds the code to it |
 | [Event Storming](docs/domain/event-storming.md) | What happens in a library; where the boundary is |
@@ -39,13 +57,23 @@ Storming, contracts kept as diagrams, gates that hold the code to them, and even
 
 ```sh
 npm ci --ignore-scripts            # the one dev dependency, typescript 6.0.3
-npm test                           # tests (node --test)
-npm run verify                     # gates G1-G4, G6 and G8
+npm test                           # Node tests (node --test)
+npm run verify                     # gates G1-G4, G6 and G8, and the C# extractor and test-name parity
 npm run typecheck                  # tsc --strict
 ```
 
-There is no app to start yet: `apps/node/src/main.ts` exports `createLibrary`, which the flow tests drive. The
-HTTP API comes in P6 ([plan](docs/00-plan.md#phases)).
+The C# app builds with the reviewed .NET SDK 10.0.404 and a local feed of exactly the pinned packages;
+CI's `dotnet` job (`.github/workflows/ci.yml`) is the reference command line. In short, from `apps/dotnet`:
+
+```sh
+node tools/verify/dotnet-build-files.ts        # from the repository root: the build files are gated first
+dotnet build tests/Library.Tests/Library.Tests.csproj -c Release --configfile NuGet.Config -p:RestoreLockedMode=true
+dotnet exec <artifacts>/bin/Library.Tests/release/Library.Tests.dll   # the exact count is in tools/verify/expected-tests.json
+```
+
+There is no server to start yet: `createLibrary` (Node) and `CreateLibrary` (C#) build the app, which the
+flow tests drive. Node serves one HTTP route so far, `POST /profiles/{patronId}/holds` (J07-3); the demo's
+other routes and its server come with the Cloudflare demo ([plan](docs/00-plan.md#the-demo-on-cloudflare-d41-d48)).
 
 ## Credits
 
