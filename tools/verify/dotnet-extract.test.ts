@@ -597,10 +597,9 @@ test('#94 G2: a member named like a type, after `.`, is neither a layer referenc
 })
 
 // The real tree today: the root's references to Commons and Catalogue are D40's allowance, so
-// lending-components reads as Node's 11/16. #94's layer check finds three C# layer violations Node does not
-// have (an open finding for the lead): Book's and DailySheet's application handlers build their
-// infrastructure adapters, which Node's component index.ts does, and HoldRejection is declared in Patron's
-// application layer, where Node's domain/patron.ts declares it.
+// lending-components reads as Node's 11/16, and every layer reference is a layers edge (#94: the lending
+// root wires the book and dailysheet adapters, as Node's component index.ts does, and HoldRejection is
+// declared in patron's domain, as in Node's domain/patron.ts).
 test('P9-6: the real C# tree against the contracts', () => {
   const result = extractDotnet(path.join(repo, 'apps/dotnet/src'), contractsDir)
   assert.deepEqual(dotnetSummaryLines(result), [
@@ -616,9 +615,5 @@ test('P9-6: the real C# tree against the contracts', () => {
     'patronprofile --> patron',
     'root --> patronprofile',
   ])
-  assert.deepEqual(result.violations, [
-    { file: 'Library.Lending/Book/Application/Handlers.cs', line: 13, message: 'layer reference not in layers: application -> infrastructure (book)' },
-    { file: 'Library.Lending/DailySheet/Application/Handlers.cs', line: 12, message: 'layer reference not in layers: application -> infrastructure (dailysheet)' },
-    { file: 'Library.Lending/Patron/Domain/LendingPatron.cs', line: 63, message: 'layer reference not in layers: domain -> application (patron)' },
-  ])
+  assert.deepEqual(result.violations, [])
 })
