@@ -320,20 +320,24 @@ function flowLogWriterImports(source: Source, mainFile: string): StandardsViolat
     }))
 }
 
-/** The names a non-relative import or re-export binds, by their exported name; null for `*` or a default. */
+/**
+ * The values a non-relative import or re-export binds, by their exported name; null for `*` or a
+ * default. Types are left out: they are erased and can write nothing.
+ */
 function namedImports(body: Token[]): string[] | null {
   // The body runs from after `import`/`export` to the specifier, so it ends with `from`.
   const named = isIdentifier(body[body.length - 1], 'from') ? body.slice(0, -1) : body
-  const parts = isIdentifier(named[0], 'type') ? named.slice(1) : named
+  if (isIdentifier(named[0], 'type')) return []
+  const parts = named
   if (parts.length === 0) return []
   if (!isPunctuation(parts[0], '{') || parts.some((part) => isPunctuation(part, '*'))) return null
   const close = closing(parts, 0, '{', '}')
   if (close < 0 || close !== parts.length - 1) return null
   const names: string[] = []
-  // `{ a, type b, c as d }`: the imported names are a, b and c; `type`, `as` and the alias d are not.
+  // `{ a, type b, c as d }`: the imported values are a and c; the type b and the alias d are not.
   for (let at = 1; at < close; at += 1) {
     const name = parts[at]
-    if (name?.type !== 'identifier' || isIdentifier(parts[at - 1], 'as')) continue
+    if (name?.type !== 'identifier' || isIdentifier(parts[at - 1], 'as') || isIdentifier(parts[at - 1], 'type')) continue
     if (name.value === 'as' || (name.value === 'type' && parts[at + 1]?.type === 'identifier')) continue
     names.push(name.value)
   }
