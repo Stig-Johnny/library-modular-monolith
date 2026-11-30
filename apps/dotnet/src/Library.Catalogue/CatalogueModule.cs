@@ -8,7 +8,8 @@ public sealed record CatalogueDependencies(
     CatalogueDatabase Catalogue,
     Bus Bus,
     Clock Clock,
-    IdGenerator Ids);
+    IdGenerator Ids,
+    FlowRecorder? Recorder = null);
 
 public interface CatalogueFacade
 {
@@ -39,27 +40,38 @@ public static class CatalogueModule
             dependencies.Bus.PublisherFor("catalogue", "catalogue"),
             dependencies.Clock,
             dependencies.Ids);
-        return new TransactionalCatalogue(catalogue, ports);
+        FlowRecorder recorder = dependencies.Recorder ?? FlowRecorders.None;
+        return new TransactionalCatalogue(catalogue, ports, recorder);
     }
 
     private sealed class TransactionalCatalogue : CatalogueFacade
     {
         private readonly CatalogueDatabase _catalogue;
         private readonly ApplicationPorts _ports;
+        private readonly FlowRecorder _recorder;
 
-        public TransactionalCatalogue(CatalogueDatabase catalogue, ApplicationPorts ports)
+        public TransactionalCatalogue(
+            CatalogueDatabase catalogue,
+            ApplicationPorts ports,
+            FlowRecorder recorder)
         {
             _catalogue = catalogue;
             _ports = ports;
+            _recorder = recorder;
         }
 
         public Result<Book, ValidationError> AddBook(AddBookInput input)
         {
+            // G5: a command from outside is recorded as it arrives at the face, before its
+            // transaction, so a rejected command is still in the flow's log.
+            _recorder.Record(new FlowMessage("actor", "catalogue", "call", "AddBook", null));
             return _catalogue.Ports.Transaction.Run(() => AddBookUseCase.Run(input, _ports));
         }
 
         public Result<BookInstance, AddBookInstanceRejection> AddBookInstance(AddBookInstanceInput input)
         {
+            // G5: recorded before the transaction as AddBook is, so a rejected command is logged too.
+            _recorder.Record(new FlowMessage("actor", "catalogue", "call", "AddBookInstance", null));
             return _catalogue.Ports.Transaction.Run(() => AddBookInstanceUseCase.Run(input, _ports));
         }
     }

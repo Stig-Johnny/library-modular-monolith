@@ -11,7 +11,8 @@ public sealed record LendingDependencies(
     LendingDatabase Lending,
     Bus Bus,
     Clock Clock,
-    IdGenerator Ids);
+    IdGenerator Ids,
+    FlowRecorder? Recorder = null);
 
 public interface LendingFacade : BookQueries, PatronQueries, DailysheetQueries
 {
@@ -72,21 +73,30 @@ public static class LendingModule
     public static LendingFacade CreateLending(LendingDependencies dependencies)
     {
         LendingDatabase lending = dependencies.Lending;
+        FlowRecorder recorder = dependencies.Recorder ?? FlowRecorders.None;
         BookQueries bookQueries = new BookQueriesAdapter(lending.Book);
         PatronQueries patronQueries = new PatronQueriesAdapter(lending.Patron);
         DailysheetQueries sheet = new SheetQueriesAdapter(lending.Dailysheet);
+        // G5: patron's query is recorded here because only the root knows that book answers it. The
+        // query this face returns below stays unrecorded: a test reading state is not the flow.
+        FindAvailableBook findAvailableBook = bookId =>
+        {
+            recorder.Record(new FlowMessage("patron", "book", "call", "FindAvailableBook", null));
+            return bookQueries.FindAvailableBook(bookId);
+        };
         Patron.ApplicationPorts patronPorts = new Patron.ApplicationPorts(
             new PatronsAdapter(lending.Patron),
-            bookQueries.FindAvailableBook,
+            findAvailableBook,
             dependencies.Bus.PublisherFor("lending", "patron"),
             dependencies.Clock,
-            dependencies.Ids);
+            dependencies.Ids,
+            recorder);
 
         BookHandlers.Register(new BooksAdapter(lending.Book), dependencies.Bus, dependencies.Clock, dependencies.Ids);
         DailysheetHandlers.Register(new SheetsAdapter(lending.Dailysheet), dependencies.Bus);
         PatronHandlers.Register(patronPorts, dependencies.Bus);
 
-        return new TransactionalLending(lending, bookQueries, patronQueries, sheet, patronPorts);
+        return new TransactionalLending(lending, bookQueries, patronQueries, sheet, patronPorts, recorder);
     }
 
     private sealed class TransactionalLending : LendingFacade
@@ -96,28 +106,36 @@ public static class LendingModule
         private readonly PatronQueries _patrons;
         private readonly DailysheetQueries _sheet;
         private readonly Patron.ApplicationPorts _patron;
+        private readonly FlowRecorder _recorder;
 
         public TransactionalLending(
             LendingDatabase lending,
             BookQueries books,
             PatronQueries patrons,
             DailysheetQueries sheet,
-            Patron.ApplicationPorts patron)
+            Patron.ApplicationPorts patron,
+            FlowRecorder recorder)
         {
             _lending = lending;
             _books = books;
             _patrons = patrons;
             _sheet = sheet;
             _patron = patron;
+            _recorder = recorder;
         }
 
         public PatronCreated CreatePatron(CreatePatronInput input)
         {
+            // G5: a command from outside is recorded as it arrives at the face, before its
+            // transaction, so a rejected command is still in the flow's log.
+            _recorder.Record(new FlowMessage("actor", "patron", "call", "CreatePatron", null));
             return _lending.Ports.Transaction.Run(() => CreatePatronUseCase.Run(input, _patron));
         }
 
         public Result<BookPlacedOnHold, PlaceOnHoldRejection> PlaceOnHold(PlaceOnHoldInput input)
         {
+            // G5: recorded at the face before the transaction, as CreatePatron is.
+            _recorder.Record(new FlowMessage("actor", "patron", "call", "PlaceOnHold", null));
             return _lending.Ports.Transaction.Run(() => PlaceOnHoldUseCase.Run(input, _patron));
         }
 

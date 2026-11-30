@@ -120,7 +120,8 @@ internal static class OutboxJson
         return map;
     }
 
-    private static string Write(Action<Utf8JsonWriter> write)
+    // J07-4: internal so FlowRecords (FlowRecorder.cs) formats the flow log line with this one writer.
+    internal static string Write(Action<Utf8JsonWriter> write)
     {
         ArrayBufferWriter<byte> buffer = new ArrayBufferWriter<byte>();
         using (Utf8JsonWriter writer = new Utf8JsonWriter(buffer))

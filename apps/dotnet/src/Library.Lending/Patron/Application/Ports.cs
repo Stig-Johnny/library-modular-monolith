@@ -20,7 +20,8 @@ internal sealed record ApplicationPorts(
     FindAvailableBook FindAvailableBook,
     Publisher Publish,
     Clock Clock,
-    IdGenerator Ids);
+    IdGenerator Ids,
+    FlowRecorder Recorder);
 
 public sealed record CreatePatronInput(PatronType PatronType);
 
