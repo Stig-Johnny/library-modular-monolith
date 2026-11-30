@@ -1,6 +1,6 @@
 ---
 title: Verification
-status: updated by hand 2026-11-30 by the lead (P9-6) — G1, G2, G3, G4 (static and runtime halves), G6, G8, G7's type check and the C# extractor with test-name parity built; G5 and the rest of G7 designed
+status: updated by hand 2026-11-30 by the lead (J07-1) — G1, G2, G3, G4 (static and runtime halves), G6, G8, G7's type check, the C# extractor with test-name parity and G5's comparer built; G5's recorders and compare step, and the rest of G7, designed
 ---
 
 # Verification
@@ -11,8 +11,9 @@ CI. **Built so far:** the contract parser, G1 and G2 (each broken fixture fails 
 message; `node --test` checks that), the static parts of G3 and G4, G3's start-up half (the bus's
 `seal()`, J05), G4's runtime half (the per-owner SQL capability, J06), and G7's type check
 (`tsc --noEmit --strict` with TypeScript 6.0.3 in the worker VM; a deliberate type error fails it).
-G6 (clones) and G8 (code standards) run on the real repository (D19). G5 and G7's coverage
-and mutation parts are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
+G6 (clones) and G8 (code standards) run on the real repository (D19). G5's comparer is built
+(J07-1); its recorders and compare step, and G7's coverage and mutation parts, are designed below
+and not built. A gate counts as working only once its broken fixture fails for the right reason.
 
 ## Gates
 
@@ -22,7 +23,7 @@ and mutation parts are designed below and not built. A gate counts as working on
 | **G2 Layers** | [layers.md](../architecture/layers.md) | An import between layers is not an edge; a layer uses a built-in it is not allowed |
 | **G3 Events** | [events.md](../architecture/events.md) | A manifest or a registered handler differs from the diagram, in either direction; a publish the manifest does not allow for the publisher it names |
 | **G4 Data** | [data.md](../architecture/data.md) | `node:sqlite`, `.exec(` or `.prepare(` outside a module's factory; SQL naming another owner's table; `ATTACH`; SQL the gate cannot analyse |
-| **G5 Flows** | [flows/](../architecture/flows/) | A recorded flow differs from its diagram (rules below); a flow has no test; a final-state assertion fails |
+| **G5 Flows** | [flows/](../architecture/flows/) | A recorded flow differs from its diagram (rules below); a pilot flow has no log in an app; a log names no designed flow or records nothing; a final-state assertion fails. The comparer is built (J07-1); the recorders and the compare step are to come |
 | **G6 Clones** | — | A clone of 60 or more normalised tokens (names and literals replaced; import and re-export statements left out) in `src/` or `tools/verify` (not tests or fixtures), unless `tools/verify/duplicates-baseline.json` waives that one clone by its fingerprint, with an owner, a rationale and an expiry. An expired exception fails, and so does one that matches no clone any more. Built (D19) |
 | **G7 Types and tests** | — | `tsc --noEmit --strict` fails (built); a test fails; a domain file under 90 % line coverage, counting files no test loads as 0 %; a policy mutant survives |
 | **.NET build files** | — | Before any `dotnet` command, in the VM and in CI: a file in `apps/dotnet` that is not a pinned build file (`tools/verify/dotnet-build-files.ts` holds their SHA-256), a C# source or Markdown; a pinned file that differs or is missing; a lock-file package that is not one of the 15 reviewed ones at its reviewed content hash; a build file (`Directory.*`, `global.json`, `NuGet.Config`, `.editorconfig`, `.globalconfig`, `*.rsp`) in the repository root or `apps/`, where a build below would find it; a dotfile other than `.editorconfig` and `.gitignore` (D31); a name outside A-Z a-z 0-9 `_ . -`; a project file element outside the allow-list of dotnet-sdk-review.md C8; SQLite extension loading; and, by D30, `MemoryMarshal`, `Unsafe`, `CollectionsMarshal`, `unsafe`, `[InlineArray]`, `params` span parameters, collection expressions and the common calls that bind to a `params` span overload. Since P9-2 (#75) also the C# placement rules, which keep the SQL capability the only way from module code to its tables (since P9-6, #91, the C# extractor below holds G4's data and factory halves for C#, and since #94 G2's layer and built-in rules): outside its named Commons files, production code may not name the SQLite driver or build a `SqlText`; `Exec` and `Prepare` appear only in a module's `<Module>Database.cs`, each with one plain string literal; `async`, `await`, `yield`, tasks, threads, timers, exit callbacks, reflection and the reflection serializer, preprocessor directives, a backslash in code, non-ASCII code and line breaks or spaces the compiler reads differently are refused; code inside interpolation holes is read as code. A text scanner is a detector: a bypass that needs deliberately obfuscated C# is a follow-up (D37). The VM's own pins and its scan of the built assemblies stay the hard control. Built (#45, #75) |
@@ -41,7 +42,7 @@ Why our own gates rather than dependency-cruiser and jscpd: our security rule fo
 
 - A contract is a fenced `mermaid` block whose **second line** is `%% contract: <name>`. A file may
   hold several contracts; names are unique, except `flow`, which must be followed by
-  `%% test: <path>`.
+  `%% test: <flow-name>`, the file's base name.
 - Examples in prose use `%% example` and are ignored.
 - Flowcharts: `a --> b`, event nodes `Name{{Name}}`, database nodes `id[(label)]`, blank lines.
   Sequence diagrams: `actor X`, `participant x`, `a->>b: Message` (command or port query),
@@ -237,16 +238,27 @@ and is owned by the module. The same rules run again at runtime inside the capab
 
 ## G5: how a flow is compared
 
-The recorder wraps the command entry points of every use case, every port adapter, the HTTP router
-and the bus. It records, for each message, the sender, the receiver, the name and the publication
-it belongs to. A scenario ends when the outbox is drained.
+**Built (J07-1, #103):** the log format, the comparer and its command line in
+`tools/verify/flows.ts`, each rule proven able to fail by `flows.test.ts`. **To come:** the recorders
+(Node J07-2, C# J07-4), Node's patron-profile HTTP endpoint (J07-3), and the compare step after all
+app tests in runner r9 and CI (J07-5, D45).
 
-```ts
-const expected = await readFlow('place-on-hold');      // parsed from the diagram
-const recorded = await runScenario(app, placeOnHold);  // until the outbox is empty
-assertFlow(recorded, expected);                        // rules below
-assertFinalState(app, { book: 'onHold', heldBy: 'A' });
-```
+Each app's recorder will wrap the command entry points of every use case, every port adapter, the
+HTTP router and the bus, and write one record per message to `<logs>/<app>/<flow-name>.jsonl`
+(`app` is `node` or `dotnet`; `java` later). A scenario ends when the outbox is drained.
+
+| Key | Value |
+|---|---|
+| `flow` | The flow's name: the diagram's file name and the log's |
+| `seq` | The record's line in the log, from 1 |
+| `sender`, `receiver` | A participant (`catalogue`, `patron`, `book`, `dailysheet`, `patronprofile`), or `actor` for a call from outside the app; every diagram `actor X` is read as `actor` |
+| `kind` | `call` for a diagram `->>` (a command, a query, an HTTP request); `event` for a `-->>` (one delivery of a published event) |
+| `name` | The message as the diagram writes it: `PlaceOnHold`, `POST /profiles/{patronId}/holds` |
+| `publication` | For an event, its id, shared by every delivery of one publication; `null` for a call |
+
+One JSON object per line with exactly these keys (`FlowRecord` in `flows.ts`), for example
+`{"flow":"place-on-hold","seq":4,"sender":"patron","receiver":"book","kind":"event","name":"BookPlacedOnHold","publication":"<event id>"}`.
+A line that is not exactly that shape, including a `seq` that is not its line, fails at its line.
 
 - **Dispatch is deterministic by design:** one dispatcher per module outbox, FIFO, and all handlers
   of an event finish before any event they caused is dispatched. So the order across deliveries is
@@ -257,6 +269,31 @@ assertFinalState(app, { book: 'onHold', heldBy: 'A' });
   `BookPlacedOnHold` lines are patron A's publication (to `book` and `dailysheet`, in any order),
   then patron B's, and A's must come first.
 - Every flow also asserts **final state**: a correct sequence can still end in the wrong state.
+- **Calls compare in strict order** (sender, receiver, name), and so does every publication against
+  the calls around it.
+- The comparison **stops at the first difference** and names the flow, the record, what the diagram
+  expects (with its lines) and what was recorded; after it the two no longer line up.
+- **What the log cannot show:** it has no patron identity, so in `duplicate-hold` B's whole
+  publication before A's records the same as A's before B's. The comparer refuses B's starting
+  before A's is complete; the final state (the book on hold by A) catches the swap.
+- **Modes** (D41): `full` compares from the HTTP request on (Node). `from-use-case` (C# until D-2)
+  drops the diagram's messages from an actor to a web participant and reads a call from a web
+  participant as a call from `actor`. The web participants are the components with a `web` layer in
+  [layers.md](../architecture/layers.md)'s table, today `patronprofile`, held as one constant
+  (`WEB_PARTICIPANTS`) that `flows.test.ts` checks against that table row.
+
+```sh
+node tools/verify/flows.ts --logs <dir> --app node=full --app dotnet=from-use-case
+```
+
+For each app named, every log is compared with its diagram. A log whose flow no diagram names fails;
+so do an empty log ("records nothing"), a file that is not `<flow-name>.jsonl`, and a missing pilot
+log (`pilot: yes` in the flow's front matter: the pilot flows are tested in every app). Other flows
+without a log are counted, not failed. Each difference prints as `FLOWS <app> <flow>: ...`, then
+`design vs tests: <app> flows <tested>/<designed>`, where tested counts the designed flows that have
+a log (a log that differs is tested and fails). The exit code is 1 on any failure. A named app whose
+log directory does not exist prints `design vs tests: <app> flows 0/<designed>` and fails. Node's
+tests may also call `compareFlow` inline (D45).
 
 ### Making sure the tests match the diagrams (all three apps)
 
@@ -266,16 +303,16 @@ assertFinalState(app, { book: 'onHold', heldBy: 'A' });
   writer), so a test can only pass by making the app do what the diagram says.
 - **One comparer for every language.** The log has one neutral format (the live view's, D21);
   `tools/verify` holds the only comparison code. Each app brings a recorder, not a comparer.
-- **A flow diagram names a flow, not a file.** Its third line becomes `%% test: <flow-name>`; each
-  app maps the name to its own convention (`test/flows/<flow-name>.test.ts`, a `[TestMethod]` and a
-  JUnit `@Test` named after the flow). The parser rule that a test path ends in `.test.ts` goes.
-- **Checked both ways, per app.** A flow whose test is missing in an app fails; a test that never
-  compares against its diagram fails (it must call the comparer with that flow's name); a flow test
+- **A flow diagram names a flow, not a file.** Its third line is `%% test: <flow-name>`, the file's
+  base name (built, J07-1); each app maps the name to its own convention
+  (`test/flows/<flow-name>.test.ts`, a `[TestMethod]` and a JUnit `@Test` named after the flow).
+- **Checked both ways, per app.** A pilot flow whose log is missing in an app fails (the others are
+  counted until their phase); a test that records nothing leaves an empty log, which fails; a log
   that no diagram names fails. Each app gets a line like the edge counts:
   `design vs tests: <app> flows <tested>/<designed>`.
-- **Proven able to fail** before it is trusted: fixtures with a reordered delivery, a missing event,
-  an extra event, a test that records nothing, and a flow test no diagram names each fail with
-  their expected message.
+- **Proven able to fail** before it is trusted (built, `flows.test.ts`): a reordered delivery, a
+  missing event, an extra event, B's publication starting before A's is complete, an empty log, a
+  log no diagram names, a malformed line and the wrong mode each fail with their expected message.
 
 ## Event delivery
 

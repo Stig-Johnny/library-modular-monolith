@@ -140,7 +140,7 @@ test('A: real contracts have the documented shapes', async (t) => {
       const flow = byFile.get(name)
       assert.ok(flow, `missing sequence contract in ${name}.md`)
       assert.equal(flow.name, 'flow')
-      assert.equal(flow.test, `test/flows/${name}.test.ts`)
+      assert.equal(flow.flow, name)
       assert.equal(flow.messages.length, counts.messages, `${name} message count`)
       assert.equal(
         flow.messages.filter((message) => message.kind === 'command').length,
@@ -176,14 +176,14 @@ test('B: every broken fixture is rejected at the expected line', () => {
       message: /%% test:/,
     },
     {
-      name: 'bad-test-path.md',
+      name: 'flow-name-not-file-name.md',
       line: 6,
-      message: /\.test\.ts/,
+      message: "the file's name (flow-name-not-file-name)",
     },
     {
-      name: 'absolute-test-path.md',
+      name: 'test-path-not-flow-name.md',
       line: 6,
-      message: /third line/,
+      message: '"%% test: <flow-name>"',
     },
     {
       name: 'unknown-line.md',

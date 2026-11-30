@@ -3,7 +3,7 @@
 ```mermaid
 sequenceDiagram
   %% contract: flow
-  %% test: test/flows/undeclared.test.ts
+  %% test: undeclared-participant
   actor Member
   participant book
   Member->>ghost: Do

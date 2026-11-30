@@ -9,7 +9,7 @@ pilot: no
 ```mermaid
 sequenceDiagram
   %% contract: flow
-  %% test: test/flows/register-overdue.test.ts
+  %% test: register-overdue
   actor Scheduler
   participant patron
   participant dailysheet

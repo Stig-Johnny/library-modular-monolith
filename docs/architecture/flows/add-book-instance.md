@@ -9,7 +9,7 @@ pilot: yes
 ```mermaid
 sequenceDiagram
   %% contract: flow
-  %% test: test/flows/add-book-instance.test.ts
+  %% test: add-book-instance
   actor Librarian
   participant catalogue
   participant book

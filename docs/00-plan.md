@@ -49,13 +49,18 @@ over .NET and Java), then J07. The other phases follow.
 | P9 | Same diagrams, second language (D14): C#/.NET port of the pilot slice; a C# extractor feeding the same comparer; the .NET SDK, MSTest and Microsoft.Data.Sqlite reviewed and approved (D24, D27), installed in the worker VM with the lead's pinned build files (#51); built and tested in CI by the required `dotnet` job (#57, infra#906) | "design vs code" reported for TypeScript and C# from one set of contracts; the .NET pilot tests green |
 | P10 | Same diagrams, third language (D23): a Java port of the pilot slice built by the worker under the same contracts and gates, and a Java extractor feeding the same comparer, run on the port and, read only, on the original `ddd-by-examples/library`; the JDK (no build tool), JUnit and sqlite-jdbc reviewed and approved (D24, D27), to be pinned in the worker VM and CI | "design vs code" reported for TypeScript, C# and Java from one set of contracts; the Java pilot tests green; the original compared next to the ports |
 
-## The demo on Cloudflare (D41-D44)
+## The demo on Cloudflare (D41-D45)
 
 Asked by the owner on 2026-11-30. Each step lands as its own reviewed PR, diagram first.
 
 | Step | Who | What | Done when |
 |---|---|---|---|
-| J07 | lead, then worker | The G5 comparer in `tools/verify` (one log format, D21) and its failing fixtures; Node's patron-profile HTTP endpoint (`node:http`) and recorder; the three pilot flow tests compare against their diagrams; C# records from the use case on (D41). A step after the .NET tests compares the C# logs (a VM runner and CI change) | `design vs tests: <app> flows` lines for Node and C#; the comparer proven able to fail |
+| J07-1 | lead | The G5 comparer `tools/verify/flows.ts` and its tests: one log format (D21), the comparison rules (D10, D12), the `full` and `from-use-case` modes (D41), the command line (D45); flow diagrams name their flow (`%% test: <flow-name>`). **Done** (#103) | The comparer proven able to fail by `flows.test.ts` |
+| J07-2 | lead, then worker | Node's recorder and flow logs: the three pilot flow tests write `<logs>/node/<flow-name>.jsonl` | The Node logs pass `flows.ts --app node=full` |
+| J07-3 | lead, then worker | Node's patron-profile HTTP endpoint (`node:http`), recorded from the request on | place-on-hold's Node log starts at `POST /profiles/{patronId}/holds` |
+| J07-4 | lead, then worker | The C# recorder and flow logs, from the use case on (D41) | The C# logs pass `flows.ts --app dotnet=from-use-case` |
+| J07-5 | lead | Runner r9 and the CI step: after all app tests, `flows.ts` compares every log (D45) | `design vs tests: <app> flows` lines for Node and C# in the VM and CI; a broken log fails both |
+| J07-6 | lead, then worker | The version-conflict test with two dispatchers (concurrency test 2) | The second write fails with `AggregateRootIsStale`, retries and ends in test 1's final state |
 | D-1 | lead | ASP.NET Core in the worker VM (D44): a fresh security review of the assemblies the API needs, then the allow-list change (runner r9) | Review approves; the VM refuses any other ASP.NET Core assembly |
 | D-2 | lead, then worker | The .NET HTTP API: the same routes and JSON as Node's, and the live log over Server-Sent Events | The same HTTP tests pass against both backends |
 | D-3 | Codex (GUI) | The frontend: one static page, a backend switch, the use cases (add a book and a copy, create a patron, place a hold, the daily sheet) and the live event log | The owner tries it against both backends locally |

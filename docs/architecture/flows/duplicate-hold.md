@@ -9,7 +9,7 @@ pilot: yes
 ```mermaid
 sequenceDiagram
   %% contract: flow
-  %% test: test/flows/duplicate-hold.test.ts
+  %% test: duplicate-hold
   actor Member
   participant patron
   participant book

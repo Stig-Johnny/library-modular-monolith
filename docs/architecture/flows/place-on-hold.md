@@ -9,7 +9,7 @@ pilot: yes
 ```mermaid
 sequenceDiagram
   %% contract: flow
-  %% test: test/flows/place-on-hold.test.ts
+  %% test: place-on-hold
   actor Member
   participant patronprofile
   participant patron

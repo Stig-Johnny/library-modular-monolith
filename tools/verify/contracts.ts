@@ -28,7 +28,8 @@ export type SequenceContract = {
   name: string
   file: string
   line: number
-  test: string
+  /** The flow's name: the diagram's third line, equal to its file's base name. */
+  flow: string
   actors: string[]
   participants: string[]
   messages: SequenceMessage[]
@@ -58,6 +59,9 @@ const EDGE_LINE = new RegExp(`^(${ID}) --> (${ID})$`)
 const DECLARATION_LINE = new RegExp(`^(actor|participant) (${ID})$`)
 const FENCE = /^(`{3,}|~{3,})(.*)$/
 const MESSAGE_LINE = new RegExp(`^(${ID})(->>|-->>)(${ID}):(?: (.*))?$`)
+/** A flow's name: a flow diagram's file name, its third line and its log file's name (G5). */
+export const FLOW_NAME = '[a-z][a-z0-9-]*'
+const TEST_LINE = new RegExp(`^%% test: (${FLOW_NAME})$`)
 
 /** Parse every contract block in one markdown document. */
 export function extractContracts(markdown: string, file: string): Contract[] {
@@ -290,22 +294,21 @@ function parseSequence(
   name: string,
   fenceLine: number,
 ): SequenceContract {
+  // A diagram names a flow, not a test file: each app maps the name to its own test convention
+  // (docs/verification/README.md, G5).
   const testIndex = 2
   const testLine = fenceLine + 1 + testIndex
   const testText = content[testIndex]?.trim() ?? ''
-  const testMatch = /^%% test: (\S+)$/.exec(testText)
-  if (
-    testMatch === null ||
-    !group(testMatch, 1).endsWith('.test.ts') ||
-    group(testMatch, 1).startsWith('/')
-  ) {
+  const expected = path.basename(file, '.md')
+  const testMatch = TEST_LINE.exec(testText)
+  if (testMatch === null || group(testMatch, 1) !== expected) {
     throw new ContractError(
       file,
       testLine,
-      'third line must be "%% test: <relative path ending in .test.ts>"',
+      `third line must be "%% test: <flow-name>", the file's name (${expected})`,
     )
   }
-  const test = group(testMatch, 1)
+  const flow = group(testMatch, 1)
 
   const actors: string[] = []
   const participants: string[] = []
@@ -380,7 +383,7 @@ function parseSequence(
     name,
     file,
     line: fenceLine,
-    test,
+    flow,
     actors,
     participants,
     messages: pending,

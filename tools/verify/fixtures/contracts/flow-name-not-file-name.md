@@ -1,9 +1,9 @@
-# Broken: test path does not end in .test.ts
+# Broken: the flow name is not the file's name
 
 ```mermaid
 sequenceDiagram
   %% contract: flow
-  %% test: test/flows/bad.ts
+  %% test: place-on-hold
   actor Member
   participant book
   Member->>book: Do
