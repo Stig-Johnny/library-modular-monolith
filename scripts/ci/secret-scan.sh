@@ -24,7 +24,12 @@ log="$tmp/gitleaks.log"
 report="$tmp/gitleaks-report.json"
 # Redacted: this repository's CI logs are public.
 set +e
-env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML "$gl" git . --log-opts="$range" \
+# git decides which files are binary from attributes (a `-diff` or `binary` line in .gitattributes), and
+# gitleaks skips binary files without a word (review P1-1): attributes come from the empty tree, user and
+# system git config are not read, and --text shows every file's content.
+env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML \
+  GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+  "$gl" git . --log-opts="--text $range" \
   --exit-code 3 --redact --ignore-gitleaks-allow \
   --no-banner --no-color --log-level info \
   --report-format json --report-path "$report" 2> "$log"
