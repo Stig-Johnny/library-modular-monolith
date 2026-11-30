@@ -9,7 +9,7 @@ pilot: no
 ```mermaid
 sequenceDiagram
   %% contract: flow
-  %% test: test/flows/expire-holds.test.ts
+  %% test: expire-holds
   actor Scheduler
   participant patron
   participant dailysheet

@@ -9,7 +9,7 @@ pilot: no
 ```mermaid
 sequenceDiagram
   %% contract: flow
-  %% test: test/flows/cancel-hold.test.ts
+  %% test: cancel-hold
   actor Member
   participant patronprofile
   participant patron

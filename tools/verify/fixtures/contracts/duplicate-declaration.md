@@ -3,7 +3,7 @@
 ```mermaid
 sequenceDiagram
   %% contract: flow
-  %% test: test/flows/duplicate.test.ts
+  %% test: duplicate-declaration
   actor Member
   participant book
   participant book

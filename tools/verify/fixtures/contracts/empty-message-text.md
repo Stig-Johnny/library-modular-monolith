@@ -3,7 +3,7 @@
 ```mermaid
 sequenceDiagram
   %% contract: flow
-  %% test: test/flows/empty-message-text.test.ts
+  %% test: empty-message-text
   actor Member
   participant book
   Member->>book:

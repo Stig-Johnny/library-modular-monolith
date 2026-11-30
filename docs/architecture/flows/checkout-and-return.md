@@ -9,7 +9,7 @@ pilot: no
 ```mermaid
 sequenceDiagram
   %% contract: flow
-  %% test: test/flows/checkout-and-return.test.ts
+  %% test: checkout-and-return
   actor Member
   participant patron
   participant book

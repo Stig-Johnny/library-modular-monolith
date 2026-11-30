@@ -3,7 +3,7 @@
 ```mermaid
 sequenceDiagram
   %% contract: place-on-hold
-  %% test: test/flows/place-on-hold.test.ts
+  %% test: sequence-not-flow
   actor Member
   participant patron
   Member->>patron: PlaceOnHold

@@ -3,7 +3,7 @@
 ```mermaid
 sequenceDiagram
   %% contract: flow
-  %% test: test/flows/sequence-unknown-line.test.ts
+  %% test: sequence-unknown-line
   actor Member
   participant book
   Note over Member: x
