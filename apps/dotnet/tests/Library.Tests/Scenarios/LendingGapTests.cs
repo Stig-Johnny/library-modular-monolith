@@ -571,14 +571,16 @@ public sealed class LendingGapTests
         AddBook(app.Opened, "book-1");
         AddBook(app.Opened, "book-2");
 
-        // The clock starts at 1000, so the largest hold keeps 1000 + days * Day within 2^53 - 1.
-        long largest = (Events.MaxSafeInteger - 1000) / Day;
+        // J07-3 review R1: the longest hold is 365 days (MaximumHoldDays), far inside 2^53 - 1; every
+        // longer one is refused, up to the old safe-integer bound and past it. The clock starts at 1000.
+        const long largest = 365;
         Result<BookPlacedOnHold, PlaceOnHoldRejection> longest = app.Lending.PlaceOnHold(
             new PlaceOnHoldInput(patron.PatronId, BookIdOf("book-1"), largest));
         Assert.IsTrue(longest.IsOk, "expected the longest hold to be placed");
         Assert.AreEqual(1000 + largest * Day, longest.Value.Till);
 
-        foreach (double holdDays in new double[] { largest + 1, 1e15, Events.MaxSafeInteger })
+        long safeIntegerBound = (Events.MaxSafeInteger - 1000) / Day;
+        foreach (double holdDays in new double[] { largest + 1, safeIntegerBound, safeIntegerBound + 1, 1e15, Events.MaxSafeInteger })
         {
             Result<BookPlacedOnHold, PlaceOnHoldRejection> result = app.Lending.PlaceOnHold(
                 new PlaceOnHoldInput(patron.PatronId, BookIdOf("book-2"), holdDays));
