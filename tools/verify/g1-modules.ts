@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { loadContracts } from './contracts.ts'
 import { elementAt } from './checked.ts'
 import { findCycles } from './imports.ts'
-import { edgeSet, graphOrViolation, sortViolations, type Violation } from './gate.ts'
+import { edgeSet, graphOrViolation, handReader, sortViolations, type SourceReader, type Violation } from './gate.ts'
 import { locate, relativeName, type Location } from './layout.ts'
 
 export type { Violation } from './gate.ts'
@@ -21,15 +21,15 @@ function mayValueImportDatabase(where: Location): boolean {
   return (where.role === 'face' && where.module === 'catalogue') || where.role === 'root'
 }
 
-/** Check the import graph against the modules and lending-components contracts. */
-export function checkModules(srcDir: string, contractsDir: string): Violation[] {
+/** Check the import graph against the modules and lending-components contracts (`reader`: see gate.ts). */
+export function checkModules(srcDir: string, contractsDir: string, reader: SourceReader = handReader): Violation[] {
   if (!existsSync(srcDir)) return []
 
   const contracts = loadContracts(contractsDir)
   const moduleEdges = edgeSet(contracts, 'modules')
   const componentEdges = edgeSet(contracts, 'lending-components')
 
-  const graph = graphOrViolation(srcDir, 'G1', 'G1-scan')
+  const graph = graphOrViolation(srcDir, 'G1', 'G1-scan', reader)
   if (Array.isArray(graph)) return graph
 
   const violations: Violation[] = []

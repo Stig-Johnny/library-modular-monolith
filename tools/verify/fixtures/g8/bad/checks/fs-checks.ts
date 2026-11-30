@@ -15,7 +15,7 @@ export { 'writeFileSync' as write } from 'node:fs'
 JSON.stringify = (): string => ''
 import { decoy } from './%2e%2e/outside.ts'
 import { './ok.ts' as w } from '../outside/x.ts'
-import { y } 'node:fs'
+// Line 18 was an import without from: it is not TypeScript, so it moved to fixtures/g8/unread (V-6 step 3).
 import { run } from 'node:test'
 import * as nodeTest from 'node:test'
 declare module 'node:test' { function run(options: object): void }

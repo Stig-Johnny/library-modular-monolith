@@ -217,7 +217,7 @@ test('A: require and unrecognised import tokens fail', () => {
     'non-literal dynamic import',
   )
   expectImportError(
-    () => scanImports('const a = 1\nimport foo bar', 'f.ts'),
+    () => scanImports('const a = 1\nimport foo = bar', 'f.ts'),
     'f.ts',
     2,
     'unrecognised import',
@@ -476,9 +476,9 @@ test('A: .exec, .prepare and their bracket strings are recorded', () => {
     'obj.exec',
     'f(x.exec(1))',
     "d.exec?.('SELECT 3')",
-    "d['prepare']('SELECT 4')",
-    '(checkedSql: string) => d.prepare(checkedSql)',
-    '(checkedSql: string) => d.exec(checkedSql)',
+    "d['prepare']('SELECT 4');",
+    '(checkedSql: string) => d.prepare(checkedSql);',
+    '(checkedSql: string) => d.exec(checkedSql);',
     '(text: string) => d.prepare(text)',
   ].join('\n')
   assert.deepEqual(scanSource(source, 'f.ts').calls, [

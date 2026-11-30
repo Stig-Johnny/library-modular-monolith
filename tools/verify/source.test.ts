@@ -5,8 +5,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
-import { ImportError } from './imports.ts'
-import { diagnosticsOf, parse } from './source.ts'
+import { ImportError, scanSource } from './imports.ts'
+import { diagnosticsOf, parse, scanTree } from './source.ts'
 
 /** The ts.<name> uses review addendum 6.11 allows, as source.ts names them. */
 const ALLOWED = new Set([
@@ -14,6 +14,10 @@ const ALLOWED = new Set([
   'SourceFile', 'createScanner', 'forEachChild', 'SyntaxKind', 'NodeFlags', 'LanguageVariant', 'TokenFlags',
   // V-6 step 2 (tokensOf): node tests from nodeTests.ts, each a node.kind comparison (6.11).
   'isRegularExpressionLiteral', 'isNoSubstitutionTemplateLiteral', 'isTemplateHead', 'isTemplateMiddle', 'isTemplateTail',
+  // V-6 step 3 (scanTree): more node tests from nodeTests.ts (typescript.js 30742-31199), each a node.kind comparison.
+  'isImportDeclaration', 'isImportEqualsDeclaration', 'isExportDeclaration', 'isNamespaceExport', 'isCallExpression',
+  'isNewExpression', 'isImportTypeNode', 'isLiteralTypeNode', 'isMetaProperty', 'isTaggedTemplateExpression',
+  'isPropertyAccessExpression', 'isQualifiedName', 'isIdentifier', 'isStringLiteral', 'isArrowFunction',
 ])
 
 function importErrorAt(run: () => unknown, line: number, message: RegExp): void {
@@ -96,4 +100,77 @@ test('V-6: exactly one module loads typescript, by its explicit path (addendum 6
   const loaders = verifyFiles().filter((name) =>
     [...readFileSync(path.join(import.meta.dirname, name), 'utf8').matchAll(specifier)].some((match) => (match[2] ?? '').includes('typescript')))
   assert.deepEqual(loaders, ['source.ts'])
+})
+
+/** scanTree on a source text, as the gates would read it once switched: parse, then read the syntax tree. */
+function tree(source: string): ReturnType<typeof scanTree> {
+  return scanTree(parse(source, 'f.ts'))
+}
+
+/** Both readers refuse the source at the same line with the same message (the hand scanner's words). */
+function sameRefusal(source: string, line: number, message: string): void {
+  for (const read of [() => tree(source), () => scanSource(source, 'f.ts')]) {
+    assert.throws(read, (error: unknown) => {
+      assert.ok(error instanceof ImportError)
+      assert.equal(error.message, `f.ts:${line}: ${message}`)
+      return true
+    })
+  }
+}
+
+// V-6 step 3: each refusal of the design's list (section 4, step 3) and the rest the hand scanner makes. Every
+// input is valid TypeScript (the parser has no diagnostic for it), so the refusal is the reader's, not the parser's.
+test('V-6 step 3: import x = require(...) and import x = A.B are refused as unrecognised imports', () => {
+  sameRefusal("const a = 1\nimport x = require('./x.ts')", 2, 'unrecognised import')
+  sameRefusal("const a = 1\nimport type T = require('./x.ts')", 2, 'unrecognised import')
+  sameRefusal('const a = 1\nimport x = A.B', 2, 'unrecognised import')
+  sameRefusal("export import x = require('./x.ts')", 1, 'unrecognised import')
+})
+
+test('V-6 step 3: import defer is refused as an unrecognised import', () => {
+  sameRefusal("const a = 1\nimport defer * as ns from './x.ts'", 2, 'unrecognised import')
+})
+
+test('V-6 step 3: import.source(...), import.defer(...) and any import.<name> but meta are refused', () => {
+  sameRefusal("const a = 1\nconst m = import.source('./x.ts')", 2, 'unrecognised import')
+  sameRefusal("const m = import.defer('./x.ts')", 1, 'unrecognised import')
+  sameRefusal('const m = import.other', 1, 'unrecognised import')
+  assert.deepEqual(tree('const d = import.meta.dirname').refs, [])
+})
+
+test('V-6 step 3: a dynamic import is accepted only with exactly one string literal', () => {
+  sameRefusal("const a = 1\nimport('./x.ts', { with: { type: 'json' } })", 2, 'non-literal dynamic import')
+  sameRefusal("import('./x.ts',)", 1, 'non-literal dynamic import')
+  sameRefusal('const a = 1\nimport(name)', 2, 'non-literal dynamic import')
+  sameRefusal('import(`./x.ts`)', 1, 'non-literal dynamic import')
+  sameRefusal("import(('./x.ts'))", 1, 'non-literal dynamic import')
+  sameRefusal("import<T>('./x.ts')", 1, 'unrecognised import')
+  sameRefusal('type T = typeof import(`./x.ts`)', 1, 'non-literal dynamic import')
+  assert.deepEqual(tree("type T = typeof import('./x.ts')").refs, [{ specifier: './x.ts', line: 1, typeOnly: false, kind: 'dynamic' }])
+})
+
+test('V-6 step 3: a string-named namespace re-export is refused; string names inside braces are read, as today', () => {
+  sameRefusal('const a = 1\nexport * as "ns" from \'./x.ts\'', 2, 'unrecognised import or export')
+  const source = "import { 'a' as b, import as c } from './a.ts'\nexport { 'd' as e } from './d.ts'"
+  assert.deepEqual(tree(source), scanSource(source, 'f.ts'))
+  assert.deepEqual(tree(source).refs.map((ref) => [ref.specifier, ref.kind]), [['./a.ts', 'import'], ['./d.ts', 'export']])
+})
+
+test('V-6 step 3: the tripwire: an import or from the tree does not account for fails in the hand scanner\'s words', () => {
+  sameRefusal('class A {\n  import(x: string) { return x }\n}', 2, 'non-literal dynamic import')
+  sameRefusal('type T = { import: string }', 1, 'unrecognised import')
+  sameRefusal("let from = 1\nfrom\n'./x.ts'", 2, 'unrecognised import or export')
+  sameRefusal("const a = 1\nconst x = require('./x.ts')", 2, 'require is not allowed')
+})
+
+// Design J8 and J9: the tree knows what a pattern over tokens guesses. Outside the corpus the two readers then
+// differ in these ways, each stricter or more exact (the equivalence test shows the corpus has none of them).
+test('V-6 step 3: where the tree reads more exactly than the hand scanner (design J8, J9)', () => {
+  // A template tagged through a non-null assertion is a tagged template; the hand scanner does not see the tag.
+  assert.deepEqual(tree('db.all!`SELECT 1`').sqlMisuses, [{ line: 1, otherTag: true }])
+  assert.deepEqual(scanSource('db.all!`SELECT 1`', 'f.ts').sqlMisuses, [])
+  // J06's checked shape is the whole body of the arrow: a call on its result is not that shape.
+  const chained = '(checkedSql: string) => d.prepare(checkedSql).run()'
+  assert.deepEqual(tree(chained).calls, [{ line: 1, name: 'prepare', arg: null, checked: false }])
+  assert.deepEqual(scanSource(chained, 'f.ts').calls, [{ line: 1, name: 'prepare', arg: null, checked: true }])
 })

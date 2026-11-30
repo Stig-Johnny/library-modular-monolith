@@ -1,83 +1,86 @@
-// V-6 step 2 (D52, D53): the parser's token stream (source.ts tokensOf) is the hand lexer's (imports.ts tokenize)
-// on every file the gates read, every fixture and every inline source in imports.test.ts, and G6 finds the same
-// clones and fingerprints from either. Nothing is switched: the hand lexer stays the gates' source of truth until
+// V-6 steps 2 and 3 (D52, D53): the parser's path gives the hand scanner's results. Step 2: its token stream
+// (source.ts tokensOf) is the hand lexer's (imports.ts tokenize), and G6 finds the same clones and fingerprints from
+// either. Step 3: what it reads from the syntax tree (source.ts scanTree) is what scanSource reads, and G1-G4 and
+// the actual model come out the same from either. Each runs on every file the gates read, every fixture and every
+// inline source in imports.test.ts. Nothing is switched: the hand scanner stays the gates' source of truth until
 // step 4. A difference fails unless DIVERGENCES lists it, with the reason the parser's result is the right one.
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
+import { extractActual, renderActual } from './extract.ts'
+import { checkModules } from './g1-modules.ts'
+import { checkLayers } from './g2-layers.ts'
+import { checkEvents } from './g3-events.ts'
+import { checkData } from './g4-data.ts'
 import { findClones, loadCloneExceptions } from './g6-clones.ts'
-import { ImportError, tokenize, type Token } from './imports.ts'
-import { parse, tokensOf } from './source.ts'
+import type { SourceReader, Violation } from './gate.ts'
+import { ImportError, scanSource, tokenize, type Scanned, type Token } from './imports.ts'
+import { parse, scanTree, tokensOf } from './source.ts'
 
 const verifyDir = import.meta.dirname
 const repo = path.join(verifyDir, '../..')
+const contractsDir = path.join(repo, 'docs/architecture')
 
-type Read = (text: string, file: string) => Token[]
+type Read<Result> = (text: string, file: string) => Result
 
 /** The hand lexer: what every gate reads today. */
-const lexed: Read = (text, file) => tokenize(text, file).tokens
+const lexed: Read<Token[]> = (text, file) => tokenize(text, file).tokens
 
 /** The parser's path: parse (fail closed on any diagnostic), then the AST-guided scanner. */
-const parsed: Read = (text, file) => tokensOf(parse(text, file))
+const parsed: Read<Token[]> = (text, file) => tokensOf(parse(text, file))
+
+/** The parser's path to scanSource's results: parse, then read the syntax tree. */
+const treeScanned: Read<Scanned> = (text, file) => scanTree(parse(text, file))
+
+/** The parser's path as the gates take it (their default is the hand scanner, gate.ts handReader). */
+const parserReader: SourceReader = { scan: treeScanned, tokens: parsed }
 
 /** One input: `name` is the key DIVERGENCES uses, `file` the name each path is given. */
 type Input = { name: string; file: string; text: string }
 
-/** What one path made of one input: its tokens, or the line and message of its ImportError. */
-type Verdict = 'tokens' | { line: number; message: string }
+/** What one path made of one input: a result ('read'), or the line and message of its ImportError. */
+type Verdict = 'read' | { line: number; message: string }
 
 /**
- * Message rule: the hand lexer refuses a file it cannot read as "cannot analyse file" (once with a hint about a
+ * Message rule: the hand scanner refuses a file it cannot read as "cannot analyse file" (once with a hint about a
  * "/" before a quote), the parser as "cannot analyse file: <its diagnostic>" (step 1). Both compare as "cannot
- * analyse file", at the line each names. Every other message (a character outside ASCII, a backslash in code) is
- * compared exactly.
+ * analyse file", at the line each names. Every other message (a character outside ASCII, a backslash in code, an
+ * import the reader refuses) is compared exactly.
  */
-function outcomeOf(read: Read, input: Input): { verdict: Verdict; tokens: Token[] } {
+function outcomeOf<Result>(read: Read<Result>, input: Input): { verdict: Verdict; result: Result | null } {
   try {
-    return { verdict: 'tokens', tokens: read(input.text, input.file) }
+    return { verdict: 'read', result: read(input.text, input.file) }
   } catch (error) {
     if (!(error instanceof ImportError)) throw error
     const message = error.message.slice(`${error.file}:${error.line}: `.length)
     const verdict = { line: error.line, message: message.startsWith('cannot analyse file') ? 'cannot analyse file' : message }
-    return { verdict, tokens: [] }
+    return { verdict, result: null }
   }
 }
 
 /**
- * Every input where the two paths differ on purpose. Keep it as small as possible: each row says why the parser's
- * result is the right one, and every row must still match an input.
+ * Every input where the two paths differ on purpose, for the tokens and for scanSource's results, each as
+ * [hand scanner, parser]. Keep it as small as possible: each row says why the parser's result is the right one,
+ * and every row must still match an input.
  */
-const DIVERGENCES: ReadonlyArray<{ input: string; old: Verdict; new: Verdict; why: string }> = [
+const DIVERGENCES: ReadonlyArray<{ input: string; tokens: [Verdict, Verdict]; scan: [Verdict, Verdict]; why: string }> = [
   {
-    input: 'tools/verify/fixtures/g8/bad/checks/fs-checks.ts',
-    old: 'tokens',
-    new: { line: 18, message: 'cannot analyse file' },
-    why: "line 18, import { y } 'node:fs', has no from, so it is not TypeScript: the hand lexer tokenizes any text " +
-      'and leaves the line to G8 rule 5, the parser refuses the file. The line belongs in a fixture of its own (step 3/4).',
-  },
-  {
-    input: 'imports.test.ts:220',
-    old: 'tokens',
-    new: { line: 2, message: 'cannot analyse file' },
-    why: "'import foo bar' is not TypeScript: the hand lexer leaves it to the import matcher, which refuses it at " +
-      'line 2 (unrecognised import); the parser refuses it while parsing, at the same line.',
+    input: 'tools/verify/fixtures/g8/unread/checks/import-checks.ts',
+    tokens: ['read', { line: 1, message: 'cannot analyse file' }],
+    scan: [{ line: 1, message: 'unrecognised import' }, { line: 1, message: 'cannot analyse file' }],
+    why: "import { y } 'node:fs' has no from, so it is not TypeScript: the hand lexer tokenizes any text (G8 rule 5 " +
+      'then reports the import it cannot read, and scanSource refuses it as unrecognised), the parser refuses the ' +
+      'file at the same line. Step 3 moved the line here from g8/bad/checks/fs-checks.ts, whose other findings ' +
+      'then no longer depend on it.',
   },
   {
     input: 'imports.test.ts:437',
-    old: { line: 1, message: 'cannot analyse file' },
-    new: 'tokens',
+    tokens: [{ line: 1, message: 'cannot analyse file' }, 'read'],
+    scan: [{ line: 1, message: 'cannot analyse file' }, 'read'],
     why: 'in if (ok) /"/.test(s) the "/" after ")" starts a regular expression: the hand lexer guesses division ' +
       'and refuses the quote after it, the parser knows (design section 2, J2; step 4 changes this expectation).',
-  },
-  {
-    input: 'imports.test.ts:474',
-    old: 'tokens',
-    new: { line: 7, message: 'cannot analyse file' },
-    why: "no semicolon ends line 6 (d['prepare']('SELECT 4')), so line 7's ( continues it as a call and " +
-      '(checkedSql: string) is no argument list: the input is not TypeScript. The hand lexer does not parse; step 3 ' +
-      'adds the semicolons to that test input.',
   },
 ]
 
@@ -158,8 +161,13 @@ function inlineSources(): Input[] {
   return inputs
 }
 
+/** Every input: the corpus files and the inline sources. */
+function allInputs(): Input[] {
+  return [...corpusFiles().flatMap(({ inputs }) => inputs), ...inlineSources()]
+}
+
 function verdictText(verdict: Verdict): string {
-  return verdict === 'tokens' ? 'tokens' : `line ${verdict.line}: ${verdict.message}`
+  return verdict === 'read' ? 'read' : `line ${verdict.line}: ${verdict.message}`
 }
 
 function tokenText(token: Token | undefined): string {
@@ -175,6 +183,60 @@ function firstDifference(left: Token[], right: Token[]): string | null {
   return null
 }
 
+function isDeepEqual(left: unknown, right: unknown): boolean {
+  try {
+    assert.deepEqual(left, right)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const SCANNED_FIELDS = ['refs', 'hazards', 'sqlTemplates', 'sqlMisuses', 'calls'] as const
+
+/** The first of scanSource's results where the two paths differ, or null when all are deep-equal. */
+function scanDifference(left: Scanned, right: Scanned): string | null {
+  const field = SCANNED_FIELDS.find((name) => !isDeepEqual(left[name], right[name]))
+  if (field === undefined) return null
+  return `${field}: hand scanner ${JSON.stringify(left[field]).slice(0, 400)}, parser ${JSON.stringify(right[field]).slice(0, 400)}`
+}
+
+/**
+ * Every difference between the hand path and the parser's path over all inputs, each as a line, and every
+ * DIVERGENCES row that matched no input. `check` picks the row's column.
+ */
+function compareAll<Result>(
+  check: 'tokens' | 'scan',
+  hand: Read<Result>,
+  parser: Read<Result>,
+  differ: (left: Result, right: Result) => string | null,
+): string[] {
+  const used = new Set<string>()
+  const differences: string[] = []
+  for (const input of allInputs()) {
+    const old = outcomeOf(hand, input)
+    const fresh = outcomeOf(parser, input)
+    const [handText, parserText] = [verdictText(old.verdict), verdictText(fresh.verdict)]
+    const row = DIVERGENCES.find((divergence) => divergence.input === input.name)
+    if (row !== undefined) {
+      used.add(input.name)
+      const [rowHand, rowParser] = row[check]
+      if (handText !== verdictText(rowHand) || parserText !== verdictText(rowParser)) {
+        differences.push(`${input.name}: hand ${handText}, parser ${parserText}, but DIVERGENCES says ${verdictText(rowHand)} and ${verdictText(rowParser)}`)
+      }
+      continue
+    }
+    if (handText !== parserText) {
+      differences.push(`${input.name}: hand ${handText}, parser ${parserText}`)
+      continue
+    }
+    const difference = old.result === null || fresh.result === null ? null : differ(old.result, fresh.result)
+    if (difference !== null) differences.push(`${input.name}: ${difference}`)
+  }
+  const unused = DIVERGENCES.map((row) => row.input).filter((name) => !used.has(name))
+  return [...differences, ...unused.map((name) => `DIVERGENCES row ${name} matches no input`)]
+}
+
 test('V-6 step 2: the corpus and the inline sources are all found', () => {
   for (const { group, inputs } of corpusFiles()) assert.ok(inputs.length > 0, `no ${group} file found`)
   // 26 strings passed to scanImports, scanSource or names, and 10 joined arrays (imports.test.ts today).
@@ -182,30 +244,11 @@ test('V-6 step 2: the corpus and the inline sources are all found', () => {
 })
 
 test("V-6 step 2: the parser gives the hand lexer's tokens, or the same refusal, for every input", () => {
-  const inputs = [...corpusFiles().flatMap(({ inputs }) => inputs), ...inlineSources()]
-  const used = new Set<string>()
-  const differences: string[] = []
-  for (const input of inputs) {
-    const old = outcomeOf(lexed, input)
-    const fresh = outcomeOf(parsed, input)
-    const [lexer, parser] = [verdictText(old.verdict), verdictText(fresh.verdict)]
-    const row = DIVERGENCES.find((divergence) => divergence.input === input.name)
-    if (row !== undefined) {
-      used.add(input.name)
-      if (lexer !== verdictText(row.old) || parser !== verdictText(row.new)) {
-        differences.push(`${input.name}: hand lexer ${lexer}, parser ${parser}, but DIVERGENCES says ${verdictText(row.old)} and ${verdictText(row.new)}`)
-      }
-      continue
-    }
-    if (lexer !== parser) {
-      differences.push(`${input.name}: hand lexer ${lexer}, parser ${parser}`)
-      continue
-    }
-    const difference = firstDifference(old.tokens, fresh.tokens)
-    if (difference !== null) differences.push(`${input.name}: ${difference}`)
-  }
-  assert.deepEqual(differences, [])
-  assert.deepEqual(DIVERGENCES.map((row) => row.input).filter((name) => !used.has(name)), [], 'a DIVERGENCES row matches no input')
+  assert.deepEqual(compareAll('tokens', lexed, parsed, firstDifference), [])
+})
+
+test("V-6 step 3: the syntax tree gives scanSource's results, or the same refusal, for every input", () => {
+  assert.deepEqual(compareAll('scan', scanSource, treeScanned, scanDifference), [])
 })
 
 test('V-6 step 2: G6 finds the same clones and fingerprints from either token stream', () => {
@@ -224,6 +267,60 @@ test('V-6 step 2: G6 finds the same clones and fingerprints from either token st
   }
 })
 
+/** The source folders the gate-level comparison runs on: the real src and every fixture project's src. */
+function projects(): string[] {
+  const fixtures = readdirSync(path.join(verifyDir, 'fixtures'), { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isDirectory() && entry.name === 'src')
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .sort()
+  return [path.join(repo, 'apps/node/src'), ...fixtures]
+}
+
+/** A scan refusal reads "cannot analyse file" from either path (the message rule above). */
+function messageRule(message: string): string {
+  const at = message.indexOf('cannot analyse file')
+  return at === -1 ? message : `${message.slice(0, at)}cannot analyse file`
+}
+
+/** What one gate run gave, as text to compare: its violations, or the error it threw. */
+function gateOutput(run: () => Violation[] | string): string {
+  try {
+    const output = run()
+    if (typeof output === 'string') return output
+    return JSON.stringify(output.map((violation) => ({ ...violation, message: messageRule(violation.message) })), null, 1)
+  } catch (error) {
+    return `threw ${messageRule(error instanceof Error ? error.message : String(error))}`
+  }
+}
+
+/** Each gate run on one project with a reader (undefined: the gate's default, the hand scanner). */
+const GATES: ReadonlyArray<[string, (srcDir: string, reader: SourceReader | undefined) => Violation[] | string]> = [
+  ['G1 checkModules', (srcDir, reader) => checkModules(srcDir, contractsDir, reader)],
+  ['G2 checkLayers', (srcDir, reader) => checkLayers(srcDir, contractsDir, reader)],
+  ['G3 checkEvents', (srcDir, reader) => checkEvents(srcDir, contractsDir, reader)],
+  ['G4 checkData', (srcDir, reader) => checkData(srcDir, contractsDir, reader)],
+  ['actual model', (srcDir, reader) => renderActual(extractActual(srcDir, contractsDir, reader), undefined)],
+]
+
+/** Every gate output that differs between the hand scanner and the parser's reader, over every project. */
+function gateDifferences(reader: SourceReader): string[] {
+  const differences: string[] = []
+  for (const srcDir of projects()) {
+    for (const [name, run] of GATES) {
+      const hand = gateOutput(() => run(srcDir, undefined))
+      const tree = gateOutput(() => run(srcDir, reader))
+      if (hand !== tree) differences.push(`${path.relative(repo, srcDir)} ${name}:\nhand scanner ${hand}\nparser ${tree}`)
+    }
+  }
+  return differences
+}
+
+test('V-6 step 3: G1-G4 and the actual model come out the same from the parser, on the real src and every fixture project', () => {
+  // About 100 projects: the real src, and every src folder under fixtures (g1 to g4, g8, good, imports, without).
+  assert.ok(projects().length > 90)
+  assert.deepEqual(gateDifferences(parserReader), [])
+})
+
 test('V-6 step 2: the comparisons see a dropped token, a moved line and a changed shape (negative controls)', () => {
   const root = path.join(verifyDir, 'fixtures/g6/renamed-copy')
   const file = path.join(root, 'orders.ts')
@@ -233,10 +330,34 @@ test('V-6 step 2: the comparisons see a dropped token, a moved line and a change
   assert.match(firstDifference(lexed(text, file), tokens.slice(1)) ?? '', /^token 0: /)
   const moved = tokens.map((token, index) => (index === 3 ? { ...token, line: token.line + 1 } : token))
   assert.match(firstDifference(lexed(text, file), moved) ?? '', /^token 3: /)
-  const fingerprints = (read: Read): string[] => findClones([root], root, read).map((clone) => clone.fingerprint)
-  const changed: Read = (source, name) =>
+  const fingerprints = (read: Read<Token[]>): string[] => findClones([root], root, read).map((clone) => clone.fingerprint)
+  const changed: Read<Token[]> = (source, name) =>
     parsed(source, name).map((token) => (token.type === 'identifier' && token.value === 'if' ? { ...token, value: 'while' } : token))
   assert.deepEqual(fingerprints(parsed), fingerprints(lexed))
   assert.equal(fingerprints(changed).length, 1)
   assert.throws(() => assert.deepEqual(fingerprints(changed), fingerprints(lexed)))
+})
+
+test('V-6 step 3: the comparisons see a dropped ref, a flipped typeOnly and a dropped SQL template (negative controls)', () => {
+  const source = [
+    "import type { A } from './a.ts'",
+    "import { b } from './b.ts'",
+    'export const c = (db: { sql(...v: unknown[]): unknown }) => db.sql`SELECT 1`',
+  ].join('\n')
+  const scanned = treeScanned(source, 'f.ts')
+  assert.equal(scanDifference(scanSource(source, 'f.ts'), scanned), null)
+  assert.equal(scanned.refs.length, 2)
+  assert.equal(scanned.sqlTemplates.length, 1)
+  const dropped = { ...scanned, refs: scanned.refs.slice(1) }
+  assert.match(scanDifference(scanSource(source, 'f.ts'), dropped) ?? '', /^refs: /)
+  const flipped = { ...scanned, refs: scanned.refs.map((ref) => ({ ...ref, typeOnly: !ref.typeOnly })) }
+  assert.match(scanDifference(scanSource(source, 'f.ts'), flipped) ?? '', /^refs: /)
+  const noSql = { ...scanned, sqlTemplates: [] }
+  assert.match(scanDifference(scanSource(source, 'f.ts'), noSql) ?? '', /^sqlTemplates: /)
+  // At gate level: a reader that drops every SQL template loses G4's finding on the unknown-table fixture.
+  const blind: SourceReader = { ...parserReader, scan: (text, file) => ({ ...treeScanned(text, file), sqlTemplates: [] }) }
+  const unknownTable = path.join(verifyDir, 'fixtures/g4/unknown-table/src')
+  assert.equal(checkData(unknownTable, contractsDir, blind).length, 0)
+  assert.equal(checkData(unknownTable, contractsDir, parserReader).length, 1)
+  assert.notEqual(gateOutput(() => checkData(unknownTable, contractsDir, blind)), gateOutput(() => checkData(unknownTable, contractsDir)))
 })

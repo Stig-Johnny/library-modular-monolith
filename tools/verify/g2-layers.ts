@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 
 import { loadContracts } from './contracts.ts'
-import { edgeSet, graphOrViolation, sortViolations, type Violation } from './gate.ts'
+import { edgeSet, graphOrViolation, handReader, sortViolations, type SourceReader, type Violation } from './gate.ts'
 import { locate, relativeName, type Location } from './layout.ts'
 
 /** Why a built-in is not allowed at a location, or null when it is allowed. */
@@ -29,14 +29,14 @@ function builtinViolation(
   return `built-in not allowed in ${where.role}: ${target}`
 }
 
-/** Check the import graph against the layers contract. */
-export function checkLayers(srcDir: string, contractsDir: string): Violation[] {
+/** Check the import graph against the layers contract (`reader`: see gate.ts). */
+export function checkLayers(srcDir: string, contractsDir: string, reader: SourceReader = handReader): Violation[] {
   if (!existsSync(srcDir)) return []
 
   const contracts = loadContracts(contractsDir)
   const layerEdges = edgeSet(contracts, 'layers')
 
-  const graph = graphOrViolation(srcDir, 'G2', 'G2-scan')
+  const graph = graphOrViolation(srcDir, 'G2', 'G2-scan', reader)
   if (Array.isArray(graph)) return graph
 
   const violations: Violation[] = []
