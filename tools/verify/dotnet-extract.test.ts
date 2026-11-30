@@ -589,6 +589,34 @@ test('#94 G2: a layer may not use a built-in, by using, by name or Guid.NewGuid'
   assert.deepEqual(violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static string Read() => File.ReadAllText("x");')), builtin(5, 'File'))
   assert.deepEqual(violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static Guid Next() => Guid.NewGuid();')), builtin(5, 'Guid.NewGuid'))
   assert.deepEqual(violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static void Log() => Console.WriteLine("x");')), builtin(5, 'Console'))
+  // #94 confirm Z2: an allow-list, not a deny-list: a using of any other System namespace fails, also with
+  // global::, and so does a qualified name outside the allowed namespaces; System.Text and Math are fine.
+  for (const [using, name] of [
+    ['using System.Formats.Tar;', 'System.Formats.Tar'],
+    ['using System.Resources;', 'System.Resources'],
+    ['using global::System.Xml;', 'System.Xml'],
+    ['using Microsoft.Win32;', 'Microsoft.Win32'],
+  ]) {
+    assert.deepEqual(
+      violationsWith(LAYER_FILE, lines(using ?? '', '', 'namespace Library.Catalogue;', '', 'internal static class Probe', '{', '}')),
+      builtin(1, name ?? ''),
+    )
+  }
+  assert.deepEqual(
+    violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static object Load() => System.Runtime.Loader.AssemblyLoadContext.Default;')),
+    builtin(5, 'System.Runtime.Loader.AssemblyLoadContext.Default'),
+  )
+  assert.deepEqual(
+    violationsWith(LAYER_FILE, lines('using System.Text;', '', 'namespace Library.Catalogue;', '', 'internal static class Probe', '{',
+      '    internal static int Max(int a, int b) => Math.Max(a, b) + System.Text.Encoding.UTF8.GetByteCount("x");', '}')),
+    [],
+  )
+  // The rule cannot tell System.Math (a type) from System.IO (a namespace) past two segments, so it fails
+  // closed: write Math.Max.
+  assert.deepEqual(
+    violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static int Max(int a, int b) => System.Math.Max(a, b);')),
+    builtin(5, 'System.Math.Max'),
+  )
   // #94 confirm Z1: XML and data APIs that reach the file system.
   assert.deepEqual(
     violationsWith(LAYER_FILE, lines('using System.Xml.Linq;', '', 'namespace Library.Catalogue;', '', 'internal static class Probe', '{', '}')),

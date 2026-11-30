@@ -64,14 +64,18 @@ const LAYER_FOLDERS: ReadonlyMap<string, string> = new Map([
 ])
 const CATALOGUE_FACE = 'Library.Catalogue/CatalogueModule.cs'
 
-// Built-ins a layer may not use, as G2 allows a layer no Node built-in (layers.md): ImplicitUsings makes
-// System.IO and System.Net.Http visible in every file, so the names are refused as well as the usings.
-// #94 confirm Z1: System.Xml and System.Data read and write files (XDocument.Load, DataSet.ReadXml); neither
-// needs a using from ImplicitUsings, so the namespace rule catches them.
-const BUILTIN_NAMESPACES = ['System.IO', 'System.Net', 'System.Diagnostics', 'System.Reflection',
-  'System.Security.Cryptography', 'System.Xml', 'System.Data', 'Microsoft.Data', 'SQLitePCL']
-// #94 review Y7: the nullable-analysis attributes (NotNullWhen, MaybeNull) run nothing.
-const ALLOWED_NAMESPACE = 'System.Diagnostics.CodeAnalysis'
+// Built-ins a layer may not use, as G2 allows a layer no Node built-in (layers.md). Every review round found
+// another System namespace that reaches files (System.Xml, System.Data, System.Formats.Tar, System.Resources,
+// System.Runtime.Loader: #94 confirm Z1, Z2), so a name the file writes is an allow-list: a using directive
+// may import only these namespaces, and a qualified System name must stay inside one of them (#94 review Y7:
+// System.Diagnostics.CodeAnalysis, the nullable-analysis attributes, runs nothing). Microsoft and SQLitePCL
+// names are refused outright.
+const ALLOWED_NAMESPACES = ['System', 'System.Collections', 'System.Collections.Generic', 'System.Collections.ObjectModel',
+  'System.Collections.Immutable', 'System.Linq', 'System.Globalization', 'System.Text', 'System.Text.RegularExpressions',
+  'System.Numerics', 'System.Diagnostics.CodeAnalysis']
+const REFUSED_ROOTS: ReadonlySet<string> = new Set(['Microsoft', 'SQLitePCL'])
+// ImplicitUsings makes System.IO, System.Net.Http and System.Threading visible in every file without a name
+// the allow-list could see, so their types that reach the outside are refused by name.
 const BUILTIN_TYPES: ReadonlySet<string> = new Set(['File', 'Directory', 'Path', 'FileInfo', 'DirectoryInfo', 'FileStream',
   'Stream', 'StreamReader', 'StreamWriter', 'TextReader', 'TextWriter', 'HttpClient', 'Socket', 'TcpClient', 'Dns',
   'Process', 'Console', 'Environment', 'Random', 'RandomNumberGenerator',
@@ -488,8 +492,25 @@ function references(source: Source, names: Names, violations: DotnetViolation[])
 }
 
 /**
+ * Is a System name inside the allow-list? A plain `using N;` must import one of the allowed namespaces
+ * exactly. Any other name (a qualified name in code, `using static`, a using alias) may be `System.<Type>`
+ * (two segments: System's own types such as Math or String) or must continue one of the other allowed
+ * namespaces; `System.IO.File`, `System.Formats.Tar.TarFile` and `using X = System.Xml.Linq.XDocument;` fail.
+ */
+function allowedSystemName(source: Source, token: CsToken, segments: readonly string[], directive: boolean): boolean {
+  const joined = segments.join('.')
+  const index = source.tokens.indexOf(token)
+  // `using global::System.Xml;` is a plain using too.
+  const global = source.tokens[index - 1]?.value === '::' && source.tokens[index - 2]?.value === 'global'
+  const keyword = source.tokens[index - (global ? 3 : 1)]?.value
+  if ((directive || global) && keyword === 'using') return ALLOWED_NAMESPACES.includes(joined)
+  if (segments.length <= 2) return true
+  return ALLOWED_NAMESPACES.some((space) => space !== 'System' && joined.startsWith(`${space}.`))
+}
+
+/**
  * G2's built-in rule for a C# file of one role (a layer, a face, the lending root or main; #94 review Y5, as
- * Node's builtinViolation covers every role): no name of a built-in namespace (System.IO, System.Net, ...),
+ * Node's builtinViolation covers every role): no System name outside ALLOWED_NAMESPACES, no Microsoft name,
  * no built-in type that reaches the file system, the network, processes, the console or randomness, and no
  * new Guid (#94 review Y3: any NewGuid or CreateVersion* token, and a using static or alias of System.Guid).
  * Such code reaches those through a port (Clock, IdGenerator, the module's capability).
@@ -498,12 +519,12 @@ function builtinViolations(source: Source, role: string, violations: DotnetViola
   const report = (offset: number, name: string): void => {
     violations.push(violationAt(source, offset, `built-in not allowed in ${role}: ${name} (use a port: Clock, IdGenerator, the module's capability)`))
   }
-  const under = (name: string, space: string): boolean => name === space || name.startsWith(`${space}.`)
   eachName(source, (segments, token, _context, directive) => {
     const joined = segments.join('.')
     const rest = segments[0] === 'System' ? segments.slice(1) : segments
-    const space = !under(joined, ALLOWED_NAMESPACE) && BUILTIN_NAMESPACES.some((each) => under(joined, each))
-    if (space || (directive && joined === 'System.Guid')) report(token.offset, joined)
+    const refused = REFUSED_ROOTS.has(elementAt(segments, 0))
+      || (segments[0] === 'System' && !allowedSystemName(source, token, segments, directive))
+    if (refused || (directive && joined === 'System.Guid')) report(token.offset, joined)
     else if (rest[0] !== undefined && BUILTIN_TYPES.has(rest[0])) report(token.offset, rest[0])
   })
   for (const token of source.tokens) {
