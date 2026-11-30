@@ -160,7 +160,7 @@ Two C# forms reach code without a name the extractor can see, so they are refuse
 parameter, or a C# 14 `extension(...)` block).
 
 **Test-name parity** (`tools/verify/test-parity.ts`): every literal title of a `test(...)` in
-`apps/node/test` (either quote; a computed title is skipped and counted on a `PARITY skipped` line)
+`apps/node/test` (either quote; a port contract's one-line `` `${name}: <text>` `` is read as `<text>`, which is how C# names the same contract test (#97); any other computed title is skipped and counted on a `PARITY skipped` line)
 needs a C# test with the same literal `DisplayName` in `apps/dotnet/tests`, or the check fails with a
 `PARITY` line. C#-only tests are fine. The exceptions list, each with its reason, is
 `the contract databases are closed when done` (C# closes them in `[TestCleanup]`) and S-10 (checked by
