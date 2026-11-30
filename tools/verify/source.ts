@@ -22,7 +22,7 @@ for (const [relative, expected] of PINNED) {
   if (actual !== expected) throw new Error(`${relative} is not the reviewed typescript ${VERSION} (sha256 ${actual})`)
 }
 
-const ts: typeof TS = (await import('../../node_modules/typescript/lib/typescript.js')).default
+const ts = (await import('../../node_modules/typescript/lib/typescript.js')).default
 if (ts.version !== VERSION) throw new Error(`typescript ${ts.version} is not the reviewed ${VERSION}`)
 
 /** One parse diagnostic, as far as the gate reads it. */
