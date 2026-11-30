@@ -265,9 +265,9 @@ test('P9-6: a namespace that does not match the file\'s folder fails', () => {
 })
 
 test('P9-6: a file without a namespace may not declare a type', () => {
-  const result = extractTree({ ...GOOD, 'Library.Catalogue/Loose.cs': lines('public sealed class Loose', '{', '}') })
+  const result = extractTree({ ...GOOD, 'Library.Commons/Loose.cs': lines('public sealed class Loose', '{', '}') })
   assert.deepEqual(result.violations, [
-    { file: 'Library.Catalogue/Loose.cs', line: 1, message: 'a file that declares a type declares its namespace' },
+    { file: 'Library.Commons/Loose.cs', line: 1, message: 'a file that declares a type declares its namespace' },
   ])
 })
 
@@ -594,6 +594,170 @@ test('#94 G2: a layer may not use a built-in, by using, by name or Guid.NewGuid'
 test('#94 G2: a member named like a type, after `.`, is neither a layer reference nor a built-in', () => {
   assert.deepEqual(catalogueWith(LAYER_FILE, 'internal static object? Find(Probe probe) => probe.Books;'), [])
   assert.deepEqual(catalogueWith(LAYER_FILE, 'internal static object? Find(Probe probe) => probe.File;'), [])
+})
+
+/** One built-in finding, as G2's C# rule words it for a role. */
+function builtinAt(file: string, line: number, role: string, name: string): DotnetResult['violations'][number] {
+  return { file, line, message: `built-in not allowed in ${role}: ${name} (use a port: Clock, IdGenerator, the module's capability)` }
+}
+
+/** A Catalogue layer file with one using (line 1) and, on line 7, one member. */
+function catalogueUsing(directive: string, member = ''): string {
+  return lines(directive, '', 'namespace Library.Catalogue;', '', 'internal static class Probe', '{', `    ${member}`, '}')
+}
+
+/** Catalogue's face and manifest, with the face type CatalogueFacade. */
+const CATALOGUE_MODULE = {
+  'Library.Catalogue/CatalogueModule.cs': lines(
+    'using Library.Commons;',
+    '',
+    'namespace Library.Catalogue;',
+    '',
+    'public interface CatalogueFacade',
+    '{',
+    '}',
+    '',
+    'public static class CatalogueModule',
+    '{',
+    '    private static readonly Manifest CatalogueManifest = new Manifest(',
+    '        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)',
+    '        {',
+    '            ["catalogue"] = new string[] { "BookInstanceAddedToCatalogue" },',
+    '        },',
+    '        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal));',
+    '}',
+  ),
+}
+
+const PATRON_FACE = 'Library.Lending/Patron/Face.cs'
+const PATRON_RULE = 'Library.Lending/Patron/Domain/Rule.cs'
+
+test('#94 review Y1: Catalogue\'s top holds only its module file, its factory and TestAccess.cs', () => {
+  assert.deepEqual(violationsWith('Library.Catalogue/Disk.cs', memberFile('Library.Catalogue', 'internal static int Count => 0;')), [
+    {
+      file: 'Library.Catalogue/Disk.cs',
+      line: 1,
+      message: 'a top-level Catalogue file is one of CatalogueModule.cs, CatalogueDatabase.cs, TestAccess.cs, as Node\'s catalogue/ holds only index.ts, database.ts and module.ts',
+    },
+  ])
+})
+
+test('#94 review Y1: a layer names its module\'s factory only as a type, from infrastructure (Node\'s G1)', () => {
+  const factory = { 'Library.Catalogue/CatalogueDatabase.cs': lines('namespace Library.Catalogue;', '', 'public sealed class CatalogueDatabase', '{', '}') }
+  const withFactory = (file: string, member: string): DotnetResult['violations'] =>
+    extractTree({ ...GOOD, ...factory, [file]: memberFile('Library.Catalogue', member) }).violations
+  const refused = (file: string): DotnetResult['violations'] => [{
+    file,
+    line: 5,
+    message: 'layer names its module\'s factory: CatalogueDatabase (Node: database.ts only from its module face, or as a type from infrastructure)',
+  }]
+  assert.deepEqual(withFactory(LAYER_FILE, 'internal static CatalogueDatabase? Find() => null;'), refused(LAYER_FILE))
+  const infrastructure = 'Library.Catalogue/Infrastructure/Probe.cs'
+  assert.deepEqual(withFactory(infrastructure, 'internal static CatalogueDatabase? Find() => null;'), [])
+  assert.deepEqual(withFactory(infrastructure, 'internal static object Open() => CatalogueDatabase.Open("x");'), refused(infrastructure))
+})
+
+test('#94 review Y2: an attribute names its type with or without the Attribute suffix', () => {
+  const mapped = { 'Library.Catalogue/Infrastructure/Mapped.cs': lines('namespace Library.Catalogue;', '', 'internal sealed class MappedAttribute : Attribute', '{', '}') }
+  for (const attribute of ['[Mapped]', '[Mapped(1)]', '[Library.Catalogue.Mapped]']) {
+    const result = extractTree({ ...GOOD, ...mapped, [LAYER_FILE]: lines('namespace Library.Catalogue;', '', attribute, 'internal static class Probe', '{', '}') })
+    assert.deepEqual(result.violations, [
+      { file: LAYER_FILE, line: 3, message: 'layer reference not in layers: domain -> infrastructure (catalogue)' },
+    ], attribute)
+  }
+})
+
+test('#94 review Y3: every new Guid is refused in a layer: CreateVersion7, a using static and an alias', () => {
+  assert.deepEqual(
+    violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static Guid Next() => Guid.CreateVersion7();')),
+    [builtinAt(LAYER_FILE, 5, 'domain', 'Guid.CreateVersion7')],
+  )
+  assert.deepEqual(violationsWith(LAYER_FILE, catalogueUsing('using static System.Guid;', 'internal static Guid Next() => NewGuid();')), [
+    builtinAt(LAYER_FILE, 1, 'domain', 'System.Guid'),
+    builtinAt(LAYER_FILE, 7, 'domain', 'Guid.NewGuid'),
+  ])
+  assert.deepEqual(violationsWith(LAYER_FILE, catalogueUsing('using G = System.Guid;', 'internal static G Next() => G.NewGuid();')), [
+    builtinAt(LAYER_FILE, 1, 'domain', 'System.Guid'),
+    builtinAt(LAYER_FILE, 7, 'domain', 'Guid.NewGuid'),
+  ])
+})
+
+test('#94 review Y4: P/Invoke is refused in every file of src', () => {
+  const native = (file: string, line: number, word: string): DotnetResult['violations'][number] => ({
+    file,
+    line,
+    message: `${word}: P/Invoke (DllImport, LibraryImport, extern, System.Runtime.InteropServices) runs native code no gate reads (#94 review Y4)`,
+  })
+  const usingFile = lines('using System.Runtime.InteropServices;', '', 'namespace Library.Lending.Patron;', '', 'internal static class Probe', '{', '}')
+  assert.deepEqual(violationsWith(PATRON_FILE, usingFile), [native(PATRON_FILE, 1, 'InteropServices')])
+  assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', '[LibraryImport("libc")] private static partial int Native();')), [native(PATRON_FILE, 5, 'LibraryImport')])
+  assert.deepEqual(
+    violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', '[DllImport("libc")] private static extern int system(string command);')),
+    [native(PATRON_FILE, 5, 'DllImport'), native(PATRON_FILE, 5, 'extern')],
+  )
+  const commons = 'Library.Commons/Native.cs'
+  assert.deepEqual(violationsWith(commons, memberFile('Library.Commons', 'private static extern int Native();')), [native(commons, 5, 'extern')])
+})
+
+test('#94 review Y5: the built-in rule also holds in a face, the lending root and main, not in Commons', () => {
+  const root = lines(
+    lendingModule('["book"] = new string[] { "BookDuplicateHoldFound" },'),
+    'internal static class Log',
+    '{',
+    '    internal static void Write() => Console.WriteLine("x");',
+    '}',
+  )
+  assert.deepEqual(violationsWith('Library.Lending/LendingModule.cs', root), [builtinAt('Library.Lending/LendingModule.cs', 21, 'root', 'Console')])
+  const main = lines(
+    'using System.Globalization;',
+    'using Library.Catalogue;',
+    'using Library.Commons;',
+    'using Library.Lending;',
+    '',
+    'namespace Library;',
+    '',
+    'public static class LibraryMain',
+    '{',
+    '    internal static string? Read() => Environment.GetEnvironmentVariable("X");',
+    '}',
+  )
+  assert.deepEqual(violationsWith('Library/Main.cs', main), [builtinAt('Library/Main.cs', 10, 'main', 'Environment')])
+  const face = lines('namespace Library.Lending.Patron;', '', 'public static class PatronFace', '{', '    internal static string Read() => File.ReadAllText("x");', '}')
+  assert.deepEqual(violationsWith(PATRON_FACE, face), [builtinAt(PATRON_FACE, 5, 'face', 'File')])
+  assert.deepEqual(violationsWith('Library.Commons/Log.cs', memberFile('Library.Commons', 'internal static void Write() => Console.WriteLine("x");')), [])
+})
+
+test('#94 review Y6: a layer naming its own component\'s face fails, in Catalogue and in a Lending component', () => {
+  const catalogue = extractTree({ ...GOOD, ...CATALOGUE_MODULE, [LAYER_FILE]: memberFile('Library.Catalogue', 'internal static CatalogueFacade? Find() => null;') })
+  assert.deepEqual(catalogue.violations, [
+    { file: LAYER_FILE, line: 5, message: 'layer references its own component\'s face: CatalogueFacade (catalogue)' },
+  ])
+  // A file directly in a Lending component folder is that component's face (Node's lending/patron/index.ts).
+  const lending = extractTree({
+    ...GOOD,
+    [PATRON_FACE]: lines('namespace Library.Lending.Patron;', '', 'public static class PatronFace', '{', '}'),
+    [PATRON_RULE]: lines('namespace Library.Lending.Patron;', '', 'internal static class Rule', '{', '    internal static PatronFace? Find() => null;', '}'),
+  })
+  assert.deepEqual(lending.violations, [
+    { file: PATRON_RULE, line: 5, message: 'layer references its own component\'s face: PatronFace (patron)' },
+  ])
+})
+
+test('#94 review Y6: a type declared in two layers fails', () => {
+  const partial = lines('namespace Library.Catalogue;', '', 'internal static partial class Probe', '{', '}')
+  const result = extractTree({ ...GOOD, 'Library.Catalogue/Application/Probe.cs': partial, [LAYER_FILE]: partial })
+  assert.deepEqual(result.violations, [
+    { file: LAYER_FILE, line: 1, message: 'type Probe is declared in two layers (application, domain)' },
+  ])
+})
+
+test('#94 review Y7 and Y10: the nullable attributes are allowed; the rest of System.Diagnostics and the added names are not', () => {
+  assert.deepEqual(violationsWith(LAYER_FILE, catalogueUsing('using System.Diagnostics.CodeAnalysis;')), [])
+  assert.deepEqual(violationsWith(LAYER_FILE, catalogueUsing('using System.Diagnostics;')), [builtinAt(LAYER_FILE, 1, 'domain', 'System.Diagnostics')])
+  assert.deepEqual(
+    violationsWith(LAYER_FILE, memberFile('Library.Catalogue', 'internal static object Watch() => new FileSystemWatcher();')),
+    [builtinAt(LAYER_FILE, 5, 'domain', 'FileSystemWatcher')],
+  )
 })
 
 // The real tree today: the root's references to Commons and Catalogue are D40's allowance, so

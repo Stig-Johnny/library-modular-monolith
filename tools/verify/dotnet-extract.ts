@@ -46,8 +46,12 @@ const LENDING_FOLDERS: ReadonlyMap<string, string> = new Map([
 /** The two manifests, Node's catalogue/module.ts and lending/module.ts. */
 const MANIFEST_FILES = ['Library.Catalogue/CatalogueModule.cs', 'Library.Lending/LendingModule.cs']
 
-// P9-6 review R7: Node's lending/ holds only index.ts, database.ts and module.ts at its top (layout.ts).
-const LENDING_TOP_FILES: ReadonlySet<string> = new Set(['LendingModule.cs', 'LendingDatabase.cs', 'TestAccess.cs'])
+// P9-6 review R7 and #94 review Y1: Node's lending/ and catalogue/ hold only index.ts, database.ts and module.ts
+// at their top (layout.ts), so each C# module's top holds only its module file, its factory and TestAccess.cs.
+const TOP_FILES: ReadonlyMap<string, { name: string; files: readonly string[] }> = new Map([
+  ['lending', { name: 'Lending', files: ['LendingModule.cs', 'LendingDatabase.cs', 'TestAccess.cs'] }],
+  ['catalogue', { name: 'Catalogue', files: ['CatalogueModule.cs', 'CatalogueDatabase.cs', 'TestAccess.cs'] }],
+])
 
 // G2 for C# (#94): a component's layer folders (layers.md), Catalogue's directly under it, Lending's under
 // each component. Catalogue's face is CatalogueModule.cs (Node's catalogue/index.ts); a file directly in a
@@ -64,9 +68,17 @@ const CATALOGUE_FACE = 'Library.Catalogue/CatalogueModule.cs'
 // System.IO and System.Net.Http visible in every file, so the names are refused as well as the usings.
 const BUILTIN_NAMESPACES = ['System.IO', 'System.Net', 'System.Diagnostics', 'System.Reflection',
   'System.Security.Cryptography', 'Microsoft.Data', 'SQLitePCL']
+// #94 review Y7: the nullable-analysis attributes (NotNullWhen, MaybeNull) run nothing.
+const ALLOWED_NAMESPACE = 'System.Diagnostics.CodeAnalysis'
 const BUILTIN_TYPES: ReadonlySet<string> = new Set(['File', 'Directory', 'Path', 'FileInfo', 'DirectoryInfo', 'FileStream',
   'Stream', 'StreamReader', 'StreamWriter', 'TextReader', 'TextWriter', 'HttpClient', 'Socket', 'TcpClient', 'Dns',
-  'Process', 'Console', 'Environment', 'Random', 'RandomNumberGenerator'])
+  'Process', 'Console', 'Environment', 'Random', 'RandomNumberGenerator',
+  // #94 review Y10.
+  'HttpMessageInvoker', 'SocketsHttpHandler', 'FileSystemWatcher', 'DriveInfo'])
+
+// #94 review Y4: P/Invoke runs native code no gate reads, so these words are refused in every file of src.
+const NATIVE_WORDS: ReadonlySet<string> = new Set(['DllImport', 'DllImportAttribute', 'LibraryImport',
+  'LibraryImportAttribute', 'NativeLibrary', 'InteropServices', 'extern'])
 
 // After `(this`, these words make `this` a value, not an extension method's first parameter.
 const NOT_A_TYPE: ReadonlySet<string> = new Set(['as', 'is', 'switch', 'with'])
@@ -228,8 +240,9 @@ function placeOf(file: string): (Place & { namespace: string }) | { problem: str
   if (parts.length === 1 || module === undefined) {
     return { problem: `a C# file outside the projects (${[...PROJECT_MODULES.keys()].join(', ')})` }
   }
-  if (module === 'lending' && parts.length === 2 && !LENDING_TOP_FILES.has(elementAt(parts, 1))) {
-    return { problem: `a top-level Lending file is one of ${[...LENDING_TOP_FILES].join(', ')}, as Node's lending/ holds only index.ts, database.ts and module.ts` }
+  const top = TOP_FILES.get(module)
+  if (top !== undefined && parts.length === 2 && !top.files.includes(elementAt(parts, 1))) {
+    return { problem: `a top-level ${top.name} file is one of ${top.files.join(', ')}, as Node's ${module}/ holds only index.ts, database.ts and module.ts` }
   }
   if (module !== 'lending' || parts.length === 2) {
     const root = module === 'lending' && parts[1] === 'LendingModule.cs'
@@ -369,8 +382,21 @@ function enclosing(context: string): string[] {
   return scopes
 }
 
-/** A resolved name: its namespace, and the type of ours it names (null when it names only a namespace). */
-type Resolved = { namespace: string; type: string | null }
+/**
+ * A resolved name: its namespace, the type of ours it names (null when it names only a namespace), and
+ * whether the name goes on past that type (`T.Member`), which uses the type as a value.
+ */
+type Resolved = { namespace: string; type: string | null; member: boolean }
+
+/**
+ * The type of `scope` a name segment names: itself, or, as C# reads an attribute (`[Mapped]` is
+ * MappedAttribute, #94 review Y2), the name with `Attribute` added. Undefined when neither is a type.
+ */
+function typeNamed(names: Names, scope: string, segment: string): string | undefined {
+  const types = names.types.get(scope)
+  if (types?.has(segment) === true) return segment
+  return types?.has(`${segment}Attribute`) === true ? `${segment}Attribute` : undefined
+}
 
 /**
  * Resolve a dotted name as C# does from `context`: in each enclosing namespace, innermost first, a type of
@@ -386,7 +412,8 @@ function resolve(
 ): Resolved | { unknown: string } | null {
   const first = elementAt(segments, 0)
   for (const scope of enclosing(context)) {
-    if (names.types.get(scope)?.has(first) === true) return { namespace: scope, type: first }
+    const type = typeNamed(names, scope, first)
+    if (type !== undefined) return { namespace: scope, type, member: segments.length > 1 }
     let namespace = scope === '' ? first : `${scope}.${first}`
     if (!namespaceAllowed || !names.known.has(namespace)) continue
     let index = 1
@@ -395,8 +422,10 @@ function resolve(
       index += 1
     }
     const next = segments[index]
-    if (next !== undefined && names.types.get(namespace)?.has(next) !== true) return { unknown: `${namespace}.${next}` }
-    return { namespace, type: next ?? null }
+    if (next === undefined) return { namespace, type: null, member: false }
+    const named = typeNamed(names, namespace, next)
+    if (named === undefined) return { unknown: `${namespace}.${next}` }
+    return { namespace, type: named, member: index + 1 < segments.length }
   }
   return null
 }
@@ -413,7 +442,7 @@ function isUsingTarget(tokens: readonly CsToken[], index: number): boolean {
  * Visit each dotted name C# looks up in one file: its segments, its first token, the namespace it is looked
  * up from, and whether it is a using directive's target.
  */
-function eachName(source: Source, visit: (segments: string[], token: CsToken, context: string, directive: boolean) => void): void {
+function eachName(source: Source, visit: (segments: string[], token: CsToken, context: string, directive: boolean, index: number) => void): void {
   let depth = 0
   source.tokens.forEach((token, index) => {
     if (token.value === '{') depth += 1
@@ -427,17 +456,20 @@ function eachName(source: Source, visit: (segments: string[], token: CsToken, co
       if (source.tokens[index - 2]?.value !== 'global') return
       context = ''
     }
-    visit(dottedName(source.tokens, index), token, context, depth === 0 && isUsingTarget(source.tokens, index))
+    visit(dottedName(source.tokens, index), token, context, depth === 0 && isUsingTarget(source.tokens, index), index)
   })
 }
+
+/** One reference: what it resolves to, where, and whether it uses the type as a value. */
+type Reference = Resolved & { offset: number; value: boolean }
 
 /**
  * Every name of ours one file references, with its offset: using directives, qualified names, ancestor types
  * and, for G2, the types of its own namespace.
  */
-function references(source: Source, names: Names, violations: DotnetViolation[]): Array<Resolved & { offset: number }> {
-  const found: Array<Resolved & { offset: number }> = []
-  eachName(source, (segments, token, context, directive) => {
+function references(source: Source, names: Names, violations: DotnetViolation[]): Reference[] {
+  const found: Reference[] = []
+  eachName(source, (segments, token, context, directive, index) => {
     const resolved = resolve(segments, context, segments.length > 1 || directive, names)
     if (resolved === null) return
     if ('unknown' in resolved) {
@@ -447,27 +479,47 @@ function references(source: Source, names: Names, violations: DotnetViolation[])
       }
       return
     }
-    found.push({ ...resolved, offset: token.offset })
+    // `new T(...)` and `T.Member` use the type as a value; anything else names it as a type.
+    found.push({ ...resolved, offset: token.offset, value: resolved.member || source.tokens[index - 1]?.value === 'new' })
   })
   return found
 }
 
 /**
- * G2's built-in rule for a C# layer file: no name of a built-in namespace (System.IO, System.Net, ...), no
- * built-in type that reaches the file system, the network, processes, the console or randomness, and no
- * Guid.NewGuid. A layer reaches those through a port (Clock, IdGenerator, the module's capability).
+ * G2's built-in rule for a C# file of one role (a layer, a face, the lending root or main; #94 review Y5, as
+ * Node's builtinViolation covers every role): no name of a built-in namespace (System.IO, System.Net, ...),
+ * no built-in type that reaches the file system, the network, processes, the console or randomness, and no
+ * new Guid (#94 review Y3: any NewGuid or CreateVersion* token, and a using static or alias of System.Guid).
+ * Such code reaches those through a port (Clock, IdGenerator, the module's capability).
  */
-function builtinViolations(source: Source, layer: string, violations: DotnetViolation[]): void {
-  eachName(source, (segments, token) => {
+function builtinViolations(source: Source, role: string, violations: DotnetViolation[]): void {
+  const report = (offset: number, name: string): void => {
+    violations.push(violationAt(source, offset, `built-in not allowed in ${role}: ${name} (use a port: Clock, IdGenerator, the module's capability)`))
+  }
+  const under = (name: string, space: string): boolean => name === space || name.startsWith(`${space}.`)
+  eachName(source, (segments, token, _context, directive) => {
     const joined = segments.join('.')
     const rest = segments[0] === 'System' ? segments.slice(1) : segments
-    let name: string | null = BUILTIN_NAMESPACES.some((space) => joined === space || joined.startsWith(`${space}.`)) ? joined : null
-    if (name === null && rest[0] !== undefined && BUILTIN_TYPES.has(rest[0])) name = rest[0]
-    if (name === null && rest[0] === 'Guid' && rest[1] === 'NewGuid') name = 'Guid.NewGuid'
-    if (name !== null) {
-      violations.push(violationAt(source, token.offset, `built-in not allowed in ${layer}: ${name} (use a port: Clock, IdGenerator, the module's capability)`))
-    }
+    const space = !under(joined, ALLOWED_NAMESPACE) && BUILTIN_NAMESPACES.some((each) => under(joined, each))
+    if (space || (directive && joined === 'System.Guid')) report(token.offset, joined)
+    else if (rest[0] !== undefined && BUILTIN_TYPES.has(rest[0])) report(token.offset, rest[0])
   })
+  for (const token of source.tokens) {
+    if (token.value === 'NewGuid' || token.value.startsWith('CreateVersion')) report(token.offset, `Guid.${token.value}`)
+  }
+}
+
+/** The module whose factory the file is, or undefined for any other file. */
+function factoryModule(file: string): string | undefined {
+  const factory = FACTORY.exec(file)
+  return factory === null ? undefined : PROJECT_MODULES.get(`Library.${group(factory, 1)}`)
+}
+
+/** The role G2's built-in rule reads a file as, or null for Commons, the factories and TestAccess.cs. */
+function builtinRole(source: Source): string | null {
+  if (source.tier !== null) return source.tier.layer ?? 'face'
+  if (source.file === ROOT_FILE) return 'root'
+  return source.file.startsWith('Library/') ? 'main' : null
 }
 
 /**
@@ -478,18 +530,26 @@ function builtinViolations(source: Source, layer: string, violations: DotnetViol
 function layerViolations(
   source: Source,
   tier: Tier & { layer: string },
-  found: ReadonlyArray<Resolved & { offset: number }>,
-  layerTypes: ReadonlyMap<string, Tier>,
+  found: readonly Reference[],
+  types: { layers: ReadonlyMap<string, Tier>; factories: ReadonlyMap<string, string> },
   layerEdges: ReadonlySet<string>,
   violations: DotnetViolation[],
 ): void {
   const reported = new Set<string>()
   for (const reference of found) {
-    const target = reference.type === null ? undefined : layerTypes.get(`${reference.namespace}.${reference.type}`)
-    if (target === undefined || target.component !== tier.component || target.layer === tier.layer) continue
+    if (reference.type === null) continue
+    const key = `${reference.namespace}.${reference.type}`
+    const target = types.layers.get(key)
     let message: string | null = null
-    if (target.layer === null) message = `layer references its own component's face: ${reference.type ?? ''} (${tier.component})`
-    else if (!layerEdges.has(`${tier.layer} --> ${target.layer}`)) {
+    // #94 review Y1, Node's G1: a module's database.ts is imported only by its face, or as a type by its
+    // infrastructure. In C# a type use is the factory type named as such; `new T` and `T.Member` are values.
+    if (types.factories.get(key) === source.place?.module && (tier.layer !== 'infrastructure' || reference.value)) {
+      message = `layer names its module's factory: ${reference.type} (Node: database.ts only from its module face, or as a type from infrastructure)`
+    } else if (target === undefined || target.component !== tier.component || target.layer === tier.layer) {
+      continue
+    } else if (target.layer === null) {
+      message = `layer references its own component's face: ${reference.type} (${tier.component})`
+    } else if (!layerEdges.has(`${tier.layer} --> ${target.layer}`)) {
       message = `layer reference not in layers: ${tier.layer} -> ${target.layer} (${tier.component})`
     }
     if (message === null || reported.has(message)) continue
@@ -543,6 +603,8 @@ function refusedForms(source: Source, violations: DotnetViolation[]): void {
     let message: string | null = null
     if (token.value === 'global' && next?.value === 'using') {
       message = 'global using applies to every file of the project; write a using in each file (P9-6 review R1)'
+    } else if (NATIVE_WORDS.has(token.value)) {
+      message = `${token.value}: P/Invoke (DllImport, LibraryImport, extern, System.Runtime.InteropServices) runs native code no gate reads (#94 review Y4)`
     } else if ((token.value === 'this' && previous === '(' && isIdentifier(next) && !NOT_A_TYPE.has(next.value))
       || (token.value === 'extension' && previous !== '.' && (next?.value === '(' || next?.value === '<'))) {
       message = 'an extension method reaches its namespace\'s callers without a name the extractor can see (P9-6 review R3)'
@@ -739,6 +801,13 @@ export function extractDotnet(srcDir: string, contractsDir: string): DotnetResul
       }
     }
     const layerEdges = contractEdges(contracts, 'layers')
+    // #94 review Y1: each module's factory type (CatalogueDatabase, LendingDatabase), by its module.
+    const factories = new Map<string, string>()
+    for (const source of sources) {
+      const module = factoryModule(source.file)
+      if (module === undefined) continue
+      for (const type of source.types) factories.set(`${source.namespace}.${type}`, module)
+    }
 
     // The same maps checkData builds from designedTables, for the factory statements.
     const tableOwner = new Map(designedTables(contracts).map(({ owner, table }): [string, string] => [table, owner]))
@@ -752,9 +821,10 @@ export function extractDotnet(srcDir: string, contractsDir: string): DotnetResul
       const tier = source.tier
       if (tier !== null && tier.layer !== null) {
         const layered = { component: tier.component, layer: tier.layer }
-        layerViolations(source, layered, found, layerTypes, layerEdges, violations)
-        builtinViolations(source, tier.layer, violations)
+        layerViolations(source, layered, found, { layers: layerTypes, factories }, layerEdges, violations)
       }
+      const role = builtinRole(source)
+      if (role !== null) builtinViolations(source, role, violations)
       // A name of the file's own namespace is no module or component reference.
       for (const reference of found.filter((each) => each.namespace !== source.namespace)) {
         const to = namespacePlace(reference.namespace)
@@ -783,8 +853,7 @@ export function extractDotnet(srcDir: string, contractsDir: string): DotnetResul
         }
       }
 
-      const factory = FACTORY.exec(source.file)
-      const module = factory === null ? undefined : PROJECT_MODULES.get(`Library.${group(factory, 1)}`)
+      const module = factoryModule(source.file)
       if (module !== undefined) factoryEdges(source, module, data, { owned, tableOwner }, violations)
     }
 
