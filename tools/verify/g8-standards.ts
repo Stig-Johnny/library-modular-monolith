@@ -203,11 +203,21 @@ function reexportSpecifier(tokens: Token[], index: number): number {
   return isIdentifier(tokens[at], 'from') && tokens[at + 1]?.type === 'string' ? at + 1 : -1
 }
 
-/** Where an import statement ends (its specifier string), or -1 for a dynamic import or import.meta. */
+/**
+ * Where an import statement ends (its specifier string), or -1 for a dynamic import, import.meta or
+ * a form this does not read. The specifier is the string right after `import` or after a `from`
+ * outside the braces: a string-named binding (`{ './ok.ts' as w }`) is not it (review P2-C).
+ */
 function importSpecifier(tokens: Token[], index: number): number {
   if (isPunctuation(tokens[index + 1], '(') || isPunctuation(tokens[index + 1], '.')) return -1
+  if (tokens[index + 1]?.type === 'string') return index + 1
+  let depth = 0
   for (let at = index + 1; at < tokens.length; at += 1) {
-    if (tokens[at]?.type === 'string') return at
+    const token = tokens[at]
+    if (isPunctuation(token, '{')) depth += 1
+    else if (isPunctuation(token, '}')) depth -= 1
+    else if (depth === 0 && isIdentifier(token, 'from')) return tokens[at + 1]?.type === 'string' ? at + 1 : -1
+    else if (depth === 0 && token?.type === 'string') return -1
   }
   return -1
 }
@@ -386,7 +396,13 @@ function testBuiltins(source: Source, dirs: TestDirs): StandardsViolation[] {
     if (token.type === 'identifier' && TEST_GLOBALS.has(token.value)) fail(token.line, `a test may not use ${token.value}`)
     if (isIdentifier(token, 'import') && isPunctuation(tokens[index + 1], '(')) fail(token.line, 'a test may not use a dynamic import()')
     const statement = staticStatement(tokens, index)
-    if (statement === null) continue
+    if (statement === null) {
+      // An import G8 cannot read is refused, not skipped: it could reach anything (review P2-C).
+      if (isIdentifier(token, 'import') && !isPunctuation(tokens[index + 1], '(') && !isPunctuation(tokens[index + 1], '.')) {
+        fail(token.line, 'a test import G8 cannot read')
+      }
+      continue
+    }
     const { end, specifier } = statement
     if (specifier.startsWith('.')) {
       // Node decodes `%2e%2e` to `..`, so only a plainly spelled path is read as written (review P3-1).
