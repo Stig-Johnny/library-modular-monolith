@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 
 import { elementAt } from './checked.ts'
-import { loadContracts, requireContract } from './contracts.ts'
+import { loadContracts, requireContract, type Contract } from './contracts.ts'
 import { graphOrViolation, sortViolations, type Violation } from './gate.ts'
 import { locate, relativeName } from './layout.ts'
 
@@ -305,8 +305,11 @@ function ownTablesFor(
   return own
 }
 
-/** Analyse one template or factory call argument for its owner, appending every violation. */
-function checkStatement(
+/**
+ * Analyse one template or factory call argument for its owner, appending every violation. The C# extractor
+ * (dotnet-extract.ts) runs each C# factory's Exec and Prepare literal through it, as the factory case here.
+ */
+export function checkStatement(
   text: string,
   owner: string,
   file: string,
@@ -393,34 +396,42 @@ function checkStatement(
   }
 }
 
+/**
+ * The data contract's table edges: each owner and a table it owns (lower case), without the edges to a
+ * database node. The C# extractor (dotnet-extract.ts) reads the contract through this too.
+ */
+export function designedTables(contracts: Contract[]): Array<{ owner: string; table: string }> {
+  const contract = requireContract(contracts, 'flowchart', 'data')
+  if (contract.kind !== 'flowchart') {
+    throw new Error('contract data is not a flowchart')
+  }
+  const databaseIds = new Set(contract.databaseNodes.map((node) => node.id))
+  return contract.edges
+    .filter((edge) => !databaseIds.has(edge.to))
+    .map((edge) => ({ owner: edge.from, table: edge.to.toLowerCase() }))
+}
+
 /** Check tagged SQL templates and database calls against the data contract. */
 const TRANSACTION_CONTROLS: ReadonlySet<string> = new Set(['BEGIN IMMEDIATE', 'COMMIT', 'ROLLBACK'])
 
 export function checkData(srcDir: string, contractsDir: string): Violation[] {
   if (!existsSync(srcDir)) return []
 
-  const contracts = loadContracts(contractsDir)
-  const contract = requireContract(contracts, 'flowchart', 'data')
-  if (contract.kind !== 'flowchart') {
-    throw new Error('contract data is not a flowchart')
-  }
+  const designed = designedTables(loadContracts(contractsDir))
 
   const graph = graphOrViolation(srcDir, 'G4')
   if (Array.isArray(graph)) return graph
 
-  const databaseIds = new Set(contract.databaseNodes.map((node) => node.id))
   const owned = new Map<string, Set<string>>()
   const tableOwner = new Map<string, string>()
-  for (const edge of contract.edges) {
-    if (databaseIds.has(edge.to)) continue
-    const table = edge.to.toLowerCase()
-    let tables = owned.get(edge.from)
+  for (const { owner, table } of designed) {
+    let tables = owned.get(owner)
     if (tables === undefined) {
       tables = new Set()
-      owned.set(edge.from, tables)
+      owned.set(owner, tables)
     }
     tables.add(table)
-    tableOwner.set(table, edge.from)
+    tableOwner.set(table, owner)
   }
 
   const violations: Violation[] = []

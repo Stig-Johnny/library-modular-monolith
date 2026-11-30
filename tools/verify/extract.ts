@@ -23,12 +23,12 @@ export type ExtractResult = {
 }
 
 /** The edges of a flowchart contract as "from --> to" strings (gate.ts's edgeSet, in diagram arrows). */
-function contractEdges(contracts: Contract[], name: string): Set<string> {
+export function contractEdges(contracts: Contract[], name: string): Set<string> {
   return new Set([...edgeSet(contracts, name)].map((edge) => edge.replace(' -> ', ' --> ')))
 }
 
 /** Compare the designed edge set with the edges the code actually has. */
-function compare(designed: Set<string>, built: Set<string>): Comparison {
+export function compare(designed: Set<string>, built: Set<string>): Comparison {
   const actual = [...built].sort()
   return {
     designed: designed.size,
@@ -37,6 +37,23 @@ function compare(designed: Set<string>, built: Set<string>): Comparison {
     notBuilt: [...designed].filter((edge) => !built.has(edge)).sort(),
     notDesigned: actual.filter((edge) => !designed.has(edge)),
   }
+}
+
+/** Where a file sits, as far as the module and lending-component diagrams care. */
+export type Place = { module: string; component: string | null }
+
+/**
+ * The module edge and the lending-component edge one reference from `from` to `to` spells, or null where it
+ * spells none. The C# extractor (dotnet-extract.ts) counts its references with this rule too, so both apps
+ * are measured the same way.
+ */
+export function placeEdges(from: Place, to: Place): { module: string | null; component: string | null } {
+  const module = from.module === to.module ? null : `${from.module} --> ${to.module}`
+  if (from.module !== 'lending' || from.component === null) return { module, component: null }
+  if (to.module !== 'lending') return { module, component: `${from.component} --> ${to.module}` }
+  const component =
+    to.component !== null && to.component !== from.component ? `${from.component} --> ${to.component}` : null
+  return { module, component }
 }
 
 /** Extract the module, component and event edges the code has today. */
@@ -59,18 +76,9 @@ export function extractActual(srcDir: string, contractsDir: string): ExtractResu
       const to = locate(edge.to, srcDir)
       if (from === null || to === null) continue
 
-      if (from.module !== to.module) {
-        actualModules.add(`${from.module} --> ${to.module}`)
-      }
-
-      if (from.module !== 'lending' || from.component === null) continue
-      if (to.module === 'lending') {
-        if (to.component !== null && to.component !== from.component) {
-          actualComponents.add(`${from.component} --> ${to.component}`)
-        }
-      } else {
-        actualComponents.add(`${from.component} --> ${to.module}`)
-      }
+      const edges = placeEdges(from, to)
+      if (edges.module !== null) actualModules.add(edges.module)
+      if (edges.component !== null) actualComponents.add(edges.component)
     }
 
     for (const module of MODULES) {
@@ -159,6 +167,15 @@ export function renderActual(result: ExtractResult, revision: string): string {
   return `${lines.join('\n')}\n`
 }
 
+/** The gate report's line for one diagram; the C# extractor's lines use it too, so both read alike. */
+export function summaryLine(name: string, comparison: Comparison): string {
+  const extra =
+    comparison.notDesigned.length > 0
+      ? ` (${comparison.notDesigned.length} not designed)`
+      : ''
+  return `design vs code: ${name} ${comparison.built.length}/${comparison.designed} edges built${extra}`
+}
+
 /** One line per diagram for the gate report. */
 export function summaryLines(result: ExtractResult): string[] {
   const sections: Array<[string, Comparison]> = [
@@ -166,13 +183,7 @@ export function summaryLines(result: ExtractResult): string[] {
     ['lending-components', result.components],
     ['events', result.events],
   ]
-  return sections.map(([name, comparison]) => {
-    const extra =
-      comparison.notDesigned.length > 0
-        ? ` (${comparison.notDesigned.length} not designed)`
-        : ''
-    return `design vs code: ${name} ${comparison.built.length}/${comparison.designed} edges built${extra}`
-  })
+  return sections.map(([name, comparison]) => summaryLine(name, comparison))
 }
 
 if (import.meta.main) {
