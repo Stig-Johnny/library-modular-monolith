@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { loadContracts, type Contract } from './contracts.ts'
 import { elementAt } from './checked.ts'
-import { edgeSet } from './gate.ts'
+import { edgeSet, handReader, type SourceReader } from './gate.ts'
 import { MODULES, readManifest } from './g3-events.ts'
 import { buildImportGraph } from './imports.ts'
 import { locate } from './layout.ts'
@@ -57,8 +57,8 @@ export function placeEdges(from: Place, to: Place): { module: string | null; com
   return { module, component }
 }
 
-/** Extract the module, component and event edges the code has today. */
-export function extractActual(srcDir: string, contractsDir: string): ExtractResult {
+/** Extract the module, component and event edges the code has today (`reader`: see gate.ts). */
+export function extractActual(srcDir: string, contractsDir: string, reader: SourceReader = handReader): ExtractResult {
   const contracts = loadContracts(contractsDir)
   const designedModules = contractEdges(contracts, 'modules')
   const designedComponents = contractEdges(contracts, 'lending-components')
@@ -69,7 +69,7 @@ export function extractActual(srcDir: string, contractsDir: string): ExtractResu
   const actualEvents = new Set<string>()
 
   if (existsSync(srcDir)) {
-    const graph = buildImportGraph(srcDir)
+    const graph = buildImportGraph(srcDir, reader.scan)
 
     for (const edge of graph.edges) {
       if (edge.to.startsWith('node:')) continue
@@ -85,7 +85,7 @@ export function extractActual(srcDir: string, contractsDir: string): ExtractResu
     for (const module of MODULES) {
       const file = path.join(srcDir, module, 'module.ts')
       if (!existsSync(file)) continue
-      const manifest = readManifest(file)
+      const manifest = readManifest(file, reader.tokens)
       for (const entry of manifest.publishes) {
         for (const event of entry.events) {
           actualEvents.add(`${entry.component} --> ${event.name}`)

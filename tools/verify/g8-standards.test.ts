@@ -38,7 +38,6 @@ test('casts without a reason, unused exports (a same-named local and a test-only
     "checks/fs-checks.ts:15: a test may not use JSON: a test that can write files can write the flow log itself",
     "checks/fs-checks.ts:16: a test's relative import is spelled with letters, digits, '.', '_', '-' and '/' only: a test that can write files can write the flow log itself",
     "checks/fs-checks.ts:17: a test may import a relative file only from src/, test/ or tools/verify/contracts.ts, tools/verify/flows.ts: a test that can write files can write the flow log itself",
-    "checks/fs-checks.ts:18: a test import G8 cannot read: a test that can write files can write the flow log itself",
     "checks/fs-checks.ts:19: a test imports node:test's default `test` only (review P2-D): a test that can write files can write the flow log itself",
     "checks/fs-checks.ts:20: a test imports node:test's default `test` only (review P2-D): a test that can write files can write the flow log itself",
     "checks/fs-checks.ts:21: a test may not declare types for a module or global: a test that can write files can write the flow log itself",
@@ -54,6 +53,14 @@ test('casts without a reason, unused exports (a same-named local and a test-only
     'src/shop/domain/price.ts:11: `testOnlyHelper` is exported but no other src/ file imports it',
     'src/shop/domain/price.ts:15: `UnnamedError` is exported but no other src/ file imports it',
     'src/shop/index.ts:2: `Price` is exported by a face but imported by nothing outside it',
+  ])
+})
+
+// V-6 step 3: an import without `from` is not TypeScript, so the parser refuses its whole file; it has a fixture of
+// its own, so that the other test-file findings above do not depend on it.
+test('a test import G8 cannot read fails', () => {
+  assert.deepEqual(check('unread'), [
+    'checks/import-checks.ts:1: a test import G8 cannot read: a test that can write files can write the flow log itself',
   ])
 })
 

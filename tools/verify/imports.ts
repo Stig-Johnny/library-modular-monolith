@@ -36,6 +36,15 @@ export type Call = {
   checked: boolean
 }
 
+/** What scanSource reads from one file (V-6: source.ts scanTree reads the same from its syntax tree). */
+export type Scanned = {
+  refs: ImportRef[]
+  hazards: Hazard[]
+  sqlTemplates: SqlTemplate[]
+  sqlMisuses: SqlMisuse[]
+  calls: Call[]
+}
+
 export type Token =
   | { type: 'identifier'; value: string; line: number }
   | { type: 'string'; value: string; line: number }
@@ -708,7 +717,8 @@ function scanRefs(tokens: Token[], file: string): ImportRef[] {
   return refs
 }
 
-function findHazards(tokens: Token[], regexLines: number[]): Hazard[] {
+/** J5: the dynamic-loading names in a token stream, and a hazard per regular expression (V-6 keeps it on tokens). */
+export function findHazards(tokens: Token[], regexLines: number[]): Hazard[] {
   const hazards: Hazard[] = []
   for (let index = 0; index < tokens.length; index += 1) {
     const token = elementAt(tokens, index)
@@ -807,16 +817,7 @@ function isCheckedPrepare(tokens: Token[], index: number): boolean {
 }
 
 /** Scan one source file for imports, re-exports, dynamic-loading hazards, SQL and calls. */
-export function scanSource(
-  source: string,
-  file: string,
-): {
-  refs: ImportRef[]
-  hazards: Hazard[]
-  sqlTemplates: SqlTemplate[]
-  sqlMisuses: SqlMisuse[]
-  calls: Call[]
-} {
+export function scanSource(source: string, file: string): Scanned {
   const { tokens, regexLines, sqlTemplates, sqlMisuses } = tokenize(source, file)
   const refs = scanRefs(tokens, file)
   const hazards = findHazards(tokens, regexLines)
@@ -932,8 +933,14 @@ export type ImportGraph = {
   calls: ImportCall[]
 }
 
-/** Build the import graph for every .ts file under srcDir, plus everything else. */
-export function buildImportGraph(srcDir: string): ImportGraph {
+/**
+ * Build the import graph for every .ts file under srcDir, plus everything else. `scan` is only for V-6's
+ * equivalence test, which also passes the parser's reader (source.ts); the gates always use scanSource.
+ */
+export function buildImportGraph(
+  srcDir: string,
+  scan: (source: string, file: string) => Scanned = scanSource,
+): ImportGraph {
   const root = path.resolve(srcDir)
   const dirents = readdirSync(root, { withFileTypes: true, recursive: true })
   const files: string[] = []
@@ -962,7 +969,7 @@ export function buildImportGraph(srcDir: string): ImportGraph {
   const calls: ImportCall[] = []
   for (const file of files) {
     const source = readFileSync(file, 'utf8')
-    const scanned = scanSource(source, file)
+    const scanned = scan(source, file)
     for (const hazard of scanned.hazards) {
       hazards.push({ file, line: hazard.line, name: hazard.name })
     }
