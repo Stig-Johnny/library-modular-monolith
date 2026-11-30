@@ -8,7 +8,7 @@ import test from 'node:test'
 import { addCopy, DAY, flowDifferences, openTestLibrary } from '../support/library.ts'
 
 test('S18/S19/F2: after a stale-view duplicate, A holds the book, B holds nothing, and the sheet shows A active and B canceled', () => {
-  const { library, clock, flowLogDir } = openTestLibrary()
+  const { library, clock, flowLogDir } = openTestLibrary({ sharedFlowLogs: true })
   const copy = addCopy(library, { isbn: '0321125215', bookType: 'Circulating', libraryBranchId: 'branch-1' })
   library.drain()
   const first = library.lending.createPatron({ patronType: 'Regular' }).patronId

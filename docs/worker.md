@@ -48,7 +48,9 @@ on the host and again in the VM. The check runner gained `dotnet` and `java` che
 that exists. Each app is copied into the check's private scratch space first, every policy check reads the
 copy, the .NET build files must equal a root-owned pinned set, and only pinned build files, `.cs` and `.md`
 files with plain ASCII names are allowed in the .NET tree. Between stages the runner kills every leftover
-process in the check's unit and empties its scratch space. Before tests run it scans the built class files and
+process in the check's unit and empties its scratch space, except the flow logs (runner r9, J07-5: one
+directory the flow tests write and a last `flows` stage compares with the diagrams, emptied when a check
+starts; which apps it compares is root-owned). Before tests run it scans the built class files and
 assemblies for banned calls (best-effort, D28). Six fresh security reviews came before the install (ledger:
 [reviews/P9P10-sandbox.md](reviews/P9P10-sandbox.md)). **Verified:** the VM's verifier passes 57 of 57 checks;
 the Node checks still pass under the hardened unit; a probe test showed the unit's process list is readable,

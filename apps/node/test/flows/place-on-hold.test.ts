@@ -7,7 +7,7 @@ import test from 'node:test'
 import { addCopy, DAY, flowDifferences, openTestLibrary } from '../support/library.ts'
 
 test('S5/S16: a hold leaves the patron holding it, the book on hold by that patron, and the sheet showing it active', () => {
-  const { library, clock, flowLogDir } = openTestLibrary()
+  const { library, clock, flowLogDir } = openTestLibrary({ sharedFlowLogs: true })
   const copy = addCopy(library, { isbn: '0321125215', bookType: 'Circulating', libraryBranchId: 'branch-1' })
   library.drain()
   const { patronId } = library.lending.createPatron({ patronType: 'Regular' })

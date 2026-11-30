@@ -57,7 +57,27 @@ jobs:
       # Last: the tests run repository code, which must not be able to change the gates or the
       # compiler that judged it (the .NET toolchain review, docs/security/dotnet-sdk-review.md).
       - name: Tests
+        env:
+          # J07-5: the flow tests' logs land in <TMPDIR>/library-flow-logs for the next step.
+          TMPDIR: ${{ runner.temp }}
         run: node --disallow-code-generation-from-strings --test --test-reporter=spec
+
+      # J07-5 (D45, G5): after all tests, every Node flow log against its diagram. The tests ran
+      # repository code, so first prove they changed nothing in the checkout the comparer runs from:
+      # git without any user or system config (a test could plant one), HEAD still the commit CI
+      # checked out, no change and no untracked file. A failing `git status` fails the step.
+      - name: Flows (G5)
+        env:
+          GIT_CONFIG_GLOBAL: /dev/null
+          GIT_CONFIG_NOSYSTEM: '1'
+        run: |
+          set -euo pipefail
+          git_clean() { /usr/bin/git -c core.fsmonitor=false -c core.hooksPath=/dev/null "$@"; }
+          test "$(git_clean rev-parse HEAD)" = "${{ github.sha }}"
+          git_clean diff --exit-code
+          status="$(git_clean status --porcelain)"
+          test -z "$status"
+          node --disallow-code-generation-from-strings tools/verify/flows.ts --logs "${{ runner.temp }}/library-flow-logs" --app node=full
 
   # .NET (#45 step 4): the reviewed SDK and packages under docs/security/dotnet-sdk-review.md C1-C9 and
   # nuget-mstest-sqlite-review.md 6.1-6.2. Every download is hash-checked before use; no setup-dotnet action; the

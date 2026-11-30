@@ -244,8 +244,14 @@ Node's recorder; the add-book-instance and duplicate-hold flow tests record thei
 inline (D45). **Built (J07-3, #111):** Node's patron-profile route `POST /profiles/{patronId}/holds`
 in `lending/patronprofile/web` (`node:http`, G2); the route records the request before it reads the
 body, and lending's root records patronprofile's `PlaceOnHold` to patron, so place-on-hold's test
-sends the diagram's HTTP request and compares its log inline. **To come:** the C# recorder (J07-4)
-and the compare step after all app tests in runner r9 and CI (J07-5, D45).
+sends the diagram's HTTP request and compares its log inline. **Built (J07-5, #116):** the compare
+step after all app tests. The flow tests write their logs to one shared directory,
+`<os temp dir>/library-flow-logs/<app>/<flow>.jsonl`, through the composition root (every other test
+keeps a private directory); CI's Node job proves the checkout unchanged after the tests, then runs
+`flows.ts --logs <dir> --app node=full`; the VM runner (r9) empties the directory when a check
+starts, keeps it across stages, and ends with a `flows` stage whose apps and modes come from its
+root-owned `apps.json`, so the checkout cannot switch the comparison off. **To come:** the C# recorder
+and the .NET job's compare step (J07-4).
 
 **Node's recorder (J07-2).** A `FlowRecorder` port in `commons` (`record({ sender, receiver, kind,
 name, publication })`; the modules require one, and the dispatcher defaults to a no-op; `flows.test.ts` holds its shape equal to `FlowRecord`

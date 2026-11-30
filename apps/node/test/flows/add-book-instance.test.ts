@@ -6,7 +6,7 @@ import test from 'node:test'
 import { addBook, addCopy, addInstance, flowDifferences, openTestLibrary } from '../support/library.ts'
 
 test('S3/F6: a copy added to the catalogue becomes available in lending at the branch it was added to', () => {
-  const { library, flowLogDir } = openTestLibrary()
+  const { library, flowLogDir } = openTestLibrary({ sharedFlowLogs: true })
   // AddBook is setup: the diagram starts at AddBookInstance.
   addBook(library, '0321125215')
 
