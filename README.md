@@ -2,9 +2,10 @@
 
 Two ports of [`ddd-by-examples/library`](https://github.com/ddd-by-examples/library) (Jakub Pilimon,
 Bartłomiej Słota; MIT) from **one set of diagrams**: **Node/TypeScript** (`apps/node`) and
-**C#/.NET 10** (`apps/dotnet`); a Java port is planned (P10). **Status: the pilot slice (add a copy,
-place a hold, the duplicate hold and its compensation) runs end to end on SQLite in both; the gates
-check both apps against the same contracts, in the worker sandbox and in CI, which a merge requires.**
+**C#/.NET 10** (`apps/dotnet`); the original Java is to be read by an extractor (P10, no Java
+port: D54). **Status: the pilot slice (add a copy, place a hold, the duplicate hold and its
+compensation) runs end to end on SQLite in both; the gates check both apps against the same
+contracts, in the worker sandbox and in CI, which a merge requires.**
 
 - **Contracts are diagrams.** Module, layer, event, data and flow diagrams will be parsed in CI;
   code that drifts from them will fail the build.
