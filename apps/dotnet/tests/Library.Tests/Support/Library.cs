@@ -5,8 +5,15 @@ using BookId = Library.Catalogue.BookId;
 
 namespace Library.Tests.Support;
 
-// The C# form of the Node port's test/support/library.ts: the parsed ids the scenario tests use, one home
-// for each (a test that cannot parse its own fixture fails here, not later).
+// The ids and constants half of the Node port's test/support/library.ts (its application half is
+// TestLibrary.cs): the parsed ids the scenario tests use, one home for each (a test that cannot parse its
+// own fixture fails here, not later).
+// Node's DAY in test/support/library.ts: one day in clock milliseconds, one home for every test.
+internal static class TestTime
+{
+    public const long Day = 86_400_000;
+}
+
 internal static class TestIds
 {
     public static BookId BookIdOf(string input)
