@@ -44,6 +44,8 @@ test('casts without a reason, unused exports (a same-named local and a test-only
     "checks/fs-checks.ts:21: a test may not declare types for a module or global: a test that can write files can write the flow log itself",
     'checks/price-checks.ts:6: an assertion inside an `if` can be skipped; assert the condition, then the value',
     'checks/price-checks.ts:8: an assertion inside an `if` can be skipped; assert the condition, then the value',
+    "checks/run-checks.ts:3: a test may only call `test(...)` from node:test (review P2-H): a test that can write files can write the flow log itself",
+    "checks/run-checks.ts:5: a test may only call `test(...)` from node:test (review P2-H): a test that can write files can write the flow log itself",
     'src/shop/domain/price.ts:1: `Price` is exported but no other src/ file imports it',
     'src/shop/domain/price.ts:4: a cast (`as`) needs a one-line reason in a comment on the line above',
     'src/shop/domain/price.ts:7: `unusedHelper` is exported but no other src/ file imports it',

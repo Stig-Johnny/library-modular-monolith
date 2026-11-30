@@ -8,14 +8,14 @@
 // 4. No test imports main.ts's flow log writer, by name or with `*`: the recorder, not the test,
 //    writes the evidence (G5, D46).
 // 5. A test reaches no file writer, since it could write the flow log itself (reviews R1, N1, N2,
-//    P2-A, P2-B): node:fs only by name and only existsSync and readFileSync (support/library.ts also
-//    mkdtempSync and rmSync, for its log directory); no other built-in or package; relative imports
-//    only from src/, test/ and two verify tools, spelled plainly; every file under test/ a regular
-//    .ts file; no import G8 cannot read; node:test only as its default `test`, and no `declare` (a
-//    test-side declaration could type node:test's run(), which runs any file); no dynamic import(),
-//    process, globalThis, require, getBuiltinModule or JSON (the recorder writes each line with
-//    JSON.stringify). A detector, not a proof: obfuscated access to another global the recorder
-//    uses is for review.
+//    P2-A to P2-D, P2-H): node:fs only by name and only existsSync and readFileSync
+//    (support/library.ts also mkdtempSync and rmSync, for its log directory); no other built-in or
+//    package; relative imports only from src/, test/ and two verify tools, spelled plainly; every
+//    file under test/ a regular .ts file; no import G8 cannot read; node:test only as its default
+//    `test`, and that only ever called (it also carries run(), which runs any file); no `declare`;
+//    no dynamic import(), process, globalThis, require, getBuiltinModule or JSON (the recorder
+//    writes each line with JSON.stringify). A detector, not a proof: obfuscated access to another
+//    global the recorder uses is for review.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
@@ -388,6 +388,15 @@ function namedImports(body: Token[]): string[] | null {
   return names
 }
 
+/** Rule 5: the lines where a binding is used other than as a direct call (`name(`), skipping its import and property names (`t.name`). */
+function bindingNotCalled(source: Source, name: string, importAt: number): number[] {
+  return source.tokens
+    .map((token, at) => ({ token, at }))
+    .filter(({ token, at }) => at !== importAt && isIdentifier(token, name) && !isPunctuation(source.tokens[at - 1], '.'))
+    .filter(({ at }) => !isPunctuation(source.tokens[at + 1], '('))
+    .map(({ token }) => token.line)
+}
+
 /** Rule 5: a test's built-in imports, dynamic imports and uses of process, globalThis or require (review R1). */
 function testBuiltins(source: Source, dirs: TestDirs): StandardsViolation[] {
   const violations: StandardsViolation[] = []
@@ -431,8 +440,14 @@ function testBuiltins(source: Source, dirs: TestDirs): StandardsViolation[] {
     }
     if (specifier === 'node:test') {
       const body = tokens.slice(index + 1, end)
-      const onlyDefault = statement.isImport && body.length === 2 && body[0]?.type === 'identifier' && isIdentifier(body[1], 'from')
-      if (!onlyDefault) fail(token.line, "a test imports node:test's default `test` only (review P2-D)")
+      const binding = body[0]
+      if (!statement.isImport || body.length !== 2 || binding?.type !== 'identifier' || !isIdentifier(body[1], 'from')) {
+        fail(token.line, "a test imports node:test's default `test` only (review P2-D)")
+        continue
+      }
+      // node:test's default export also carries run(), which runs any file: the binding may only be
+      // called, `test(...)`, never read, cast or passed on (review P2-H).
+      violations.push(...bindingNotCalled(source, binding.value, index + 1).map((line) => ({ file: source.file, line, message: `a test may only call \`${binding.value}(...)\` from node:test (review P2-H): a test that can write files can write the flow log itself` })))
       continue
     }
     if (specifier !== 'node:fs') continue
