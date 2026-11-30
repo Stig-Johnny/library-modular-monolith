@@ -74,6 +74,8 @@ test('J07-3: a malformed hold request returns 400 with a reason and changes noth
     `{"bookId":7,"libraryBranchId":"branch-1","numberOfDays":3}`,
     holdBody(copy, '0'),
     holdBody(copy, '1.5'),
+    holdBody(copy, '366'),
+    holdBody(copy, '200000000'),
     holdBody(copy, '"3"'),
     `{"bookId":"${copy}","libraryBranchId":"branch-1","numberOfDays":3,"extra":true}`,
   ]

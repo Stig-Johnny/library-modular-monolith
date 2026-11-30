@@ -20,12 +20,7 @@ import {
   type PatronQueries,
   type PlaceOnHoldInput,
 } from './patron/index.ts'
-import {
-  createPatronProfileRoutes,
-  serveHttp,
-  type HttpHandler,
-  type HttpListener,
-} from './patronprofile/index.ts'
+import { createPatronProfileRoutes, serveHttp } from './patronprofile/index.ts'
 import { manifest } from './module.ts'
 
 type Lending = BookQueries &
@@ -35,8 +30,9 @@ type Lending = BookQueries &
     placeOnHold(
       input: PlaceOnHoldInput,
     ): ReturnType<PatronApplication['placeOnHold']>
-    http: HttpHandler
-    listen(options: { host: string; port: number }): Promise<HttpListener>
+    // Typed through patronprofile's functions: the root has no edge to commons (modules.md).
+    http: ReturnType<typeof createPatronProfileRoutes>
+    listen(options: Parameters<typeof serveHttp>[1]): ReturnType<typeof serveHttp>
   }
 
 type LendingDependencies = Omit<

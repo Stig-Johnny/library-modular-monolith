@@ -318,7 +318,8 @@ public sealed class LendingPatronTests
     public void S11HoldDaysMustBeAWholeNumberOfAtLeastOne()
     {
         (LendingDatabase opened, _, _, LendingFacade lending) = CreateApp();
-        foreach (double holdDays in new double[] { 0, -1, 1.5 })
+        // J07-3 review R1: 366 and 2e8 days are refused too (MaximumHoldDays).
+        foreach (double holdDays in new double[] { 0, -1, 1.5, 366, 200_000_000 })
         {
             Result<BookPlacedOnHold, PlaceOnHoldRejection> result = lending.PlaceOnHold(
                 new PlaceOnHoldInput(PatronIdOf("missing"), BookIdOf("book-1"), holdDays));
