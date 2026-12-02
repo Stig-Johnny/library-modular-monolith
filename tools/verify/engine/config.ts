@@ -194,4 +194,3 @@ export function validateConfigContracts(config: LibraryConfig, contracts: readon
     }
   }
 }
-

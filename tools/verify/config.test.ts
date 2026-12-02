@@ -190,4 +190,3 @@ test('V-7: the production adapter checks the root and project selected for build
     rmSync(folder, { recursive: true, force: true })
   }
 })
-

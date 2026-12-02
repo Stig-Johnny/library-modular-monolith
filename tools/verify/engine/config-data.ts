@@ -105,4 +105,3 @@ export function schemaVersion(value: unknown, label: string): 1 {
   if (value !== 1) throw new Error(label + ': unsupported schema version')
   return value
 }
-

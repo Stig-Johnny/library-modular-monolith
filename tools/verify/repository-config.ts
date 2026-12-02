@@ -24,4 +24,3 @@ export function loadRepositoryConfig(repo: string) {
   const notes = validateRuleNotes(data('rule-notes.json'), RULES.map(rule => rule.id))
   return { library, build, parity, notes }
 }
-
