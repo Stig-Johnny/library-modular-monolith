@@ -61,11 +61,11 @@ if (import.meta.main) {
   const repo = path.resolve(import.meta.dirname, '../..')
   try {
     const options = parseFlowArgs(process.argv.slice(2))
-    const designed = loadFlows(path.join(repo, 'docs/architecture'))
     // V-7 Step 4: compare the actual post-test logs selected by the runner. Keep the existing
     // policy's output and status, and fail the migration if either policy disagrees.
     const { loadReviewedLibraryConfig } = await import('./repository-build-target.ts')
     const candidate = configuredFlows(loadReviewedLibraryConfig(repo))
+    const designed = loadFlows(path.join(repo, 'docs/architecture'))
     const configuredDiagrams = candidate.loadRepositoryFlows(repo)
     assert.deepEqual(configuredDiagrams, designed, 'configured flow diagrams differ')
     let failed = false

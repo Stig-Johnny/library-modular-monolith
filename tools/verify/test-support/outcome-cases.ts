@@ -18,6 +18,7 @@ export function outcomeCases(file: string, family: 'csharp' | 'policy') {
       if (value instanceof Set) return { set: [...value] }
       if (value instanceof Map) return { map: [...value] }
       if (typeof value !== 'string') return value
+      if (value === repo) return '<checkout>'
       let text = value.replaceAll(repo + '/', '<checkout>/')
       for (const [index, root] of roots.entries()) text = text.replaceAll(root, '<temporary-' + index + '>')
       return text

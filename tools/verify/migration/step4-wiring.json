@@ -8,7 +8,7 @@
     "change": "The original build gate supplies its original dotfile advice to the shared formatter."
   },
   "tools/verify/flows.ts": {
-    "sha256": "f915e523f6dbe333fe510f9c5d2f721f8b472ae3e5145598115da9ef4d3df5b3",
+    "sha256": "64bb486c43291f1f4c33775710e7f2af3cff9f7c605ad0d74e0862a1f3879f11",
     "change": "Original web participant membership supplies shared traversal. The standalone command checks the configured result against each original result on the same recorded files."
   },
   "tools/verify/g6-clones.ts": {

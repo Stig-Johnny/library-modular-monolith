@@ -110,6 +110,15 @@ test('the standalone G5 command compares emitted files in the requested modes wi
     const changed = JSON.stringify(policy)
     const hash = (bytes: string) => createHash('sha256').update(bytes).digest('hex')
     writeFileSync(policyFile, changed)
+    // A broken diagram must not mask a changed policy file before its digest is reviewed.
+    const contract = path.join(contracts, 'release-edition.md')
+    const valid = readFileSync(contract, 'utf8')
+    writeFileSync(contract, valid.replace('pilot: yes', 'pilot: invalid'))
+    assert.equal(run(1), 'flows: build configuration differs from its reviewed snapshot: library.json\n')
+    writeFileSync(policyFile, original)
+    assert.match(run(1), /the front matter must say/)
+    writeFileSync(contract, valid)
+    writeFileSync(policyFile, changed)
     writeFileSync(adapter, readFileSync(adapter, 'utf8').replace(hash(original), hash(changed)))
     assert.ok(run(1).startsWith(matched + 'flows: configured flow results differ for dotnet=from-use-case'))
   } finally { rmSync(root, { recursive: true, force: true }) }
