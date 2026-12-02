@@ -7,6 +7,7 @@ import test from 'node:test'
 import { readConfigFile } from './engine/config-data.ts'
 import { validateLibraryConfig } from './engine/config.ts'
 import { runAll, runDotnet, droppedLine, repositoryStandards } from './fixtures/v7-legacy/all.ts'
+import { runDotnet as shippedDotnet } from './all.ts'
 import { configuredVerification } from './configured-verification.ts'
 import { loadRepositoryConfig } from './repository-config.ts'
 import { RULES } from './fixtures/v7-legacy/rules.ts'
@@ -75,6 +76,7 @@ test('malformed contracts with no managed tree preserve the original diagnostic,
     for (const without of [null, 'worker'] as const) {
       const node = runAll(path.join(root, policy.library.roots.nodeSource), contracts, repositoryStandards(root, day), without)
       const managed = runDotnet(root, contracts, without)
+      assert.deepEqual(shippedDotnet(root, contracts, without), managed)
       const original = [...node.lines, ...managed.lines]
       if (without) original.push(droppedLine(without, node.dropped + managed.dropped))
       const lines: string[] = []
