@@ -72,7 +72,11 @@ export function corpus(repo: string, commit: string): CorpusCase[] {
       add(file, (g) => g.extractContracts(readFileSync(path.join(fixtures, file), 'utf8'), file))
     } else {
       projects.add(group === 'good' ? group : group + '/' + project)
-      if (file.endsWith('.ts')) scan('fixture', fixtures, file)
+      if (file.endsWith('.ts')) {
+        const split = file.indexOf('/src/')
+        const prefix = split < 0 ? file.slice(0, file.lastIndexOf('/') + 1) : file.slice(0, split + 5)
+        scan('fixture/' + prefix.slice(0, -1), path.join(fixtures, prefix), file.slice(prefix.length))
+      }
     }
   }
   add('duplicate-across/load', (g) => g.loadContracts(path.join(fixtures, 'duplicate-across')))

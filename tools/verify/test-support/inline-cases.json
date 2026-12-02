@@ -1,1 +1,250 @@
-{}
+{
+  "all": {
+    "droppedLine": {
+      "count": 1,
+      "sha256": "5af0a3e24debba264c4153c965c49bdf124069dba4d9446f301a9d2522d21b01"
+    },
+    "parseWithout": {
+      "count": 4,
+      "sha256": "a974de1514d5e05f44119cb7f02a7260e9b316f41f1561cc1817d6dc2f199c4d"
+    },
+    "repositoryStandards": {
+      "count": 1,
+      "sha256": "b527f92cd12bdbb0346bf5bfc0664a7ab49ae9251e5697cade0a362030b6f2bf"
+    },
+    "runAll": {
+      "count": 10,
+      "sha256": "8994289d6e4d7c69e054b066984ee2ae6283d449115a7a50e0d3556ce366daf4"
+    }
+  },
+  "contracts": {
+    "extractContracts": {
+      "count": 21,
+      "sha256": "dbb088001813653794dfe6c8e73cccbc5caf8d9ce8ce3613d93ae90ad6ea468c"
+    },
+    "loadContracts": {
+      "count": 4,
+      "sha256": "5c82083516b66ecf801ad2c4d84544d441e7446733fc3788779dadf6927a6553"
+    },
+    "requireContract": {
+      "count": 7,
+      "sha256": "6486104facb65a4a9c87d71a7e971b21e8f14cff26f8e7c30879b8c07ef6834d"
+    }
+  },
+  "dotnet-build-files": {
+    "checkAncestors": {
+      "count": 2,
+      "sha256": "fb8e34f74f57c15445a37463f317871770456b2b556413a6ff36ca3854e3c4ed"
+    },
+    "checkCSharp": {
+      "count": 8,
+      "sha256": "ce5ddc90c897377d30c37403ecfe8922bd0cf6b494e257fb8f67928a0d6f120e"
+    },
+    "checkCSharpPlacement": {
+      "count": 34,
+      "sha256": "a6a08f11ca1a7ba70e36498837c7d6033f5f800464cafdbe8041b5f58482f776"
+    },
+    "checkDotnetTree": {
+      "count": 17,
+      "sha256": "4b1b35e78dd87a07d4a5a1e149c71be2b491e8a47009abbaf14ea377e2ed37fa"
+    },
+    "checkLockFile": {
+      "count": 5,
+      "sha256": "6bbe345c5276ed6d720afd93092386faec4805d28b24752f191a9f81133d5a4e"
+    },
+    "checkProject": {
+      "count": 8,
+      "sha256": "3d4e052b5658cb9d5a87af5c2a3d2c2a1f7a7474c0b292f6a2ff9dff3fc97330"
+    }
+  },
+  "dotnet-extract": {
+    "dotnetSummaryLines": {
+      "count": 2,
+      "sha256": "05630dfbc4520dd95141cbbab2e5d9ab0975cce124d5778a1c7a7dd920e54fda"
+    },
+    "extractDotnet": {
+      "count": 112,
+      "sha256": "05ee354d67c7ccd2bfd399786213820c9e8d07299676b9c4e78f65c154bc7fb3"
+    },
+    "plainString": {
+      "count": 4,
+      "sha256": "511e219a31cd148537561402211bb08f648f258777bb6006e8e9a94ed106f085"
+    }
+  },
+  "dotnet-tests": {
+    "checkDotnetTests": {
+      "count": 28,
+      "sha256": "9748cdcccae6247113c73a18bf4e887919a89c61583374f3c0aa752a6c4927ca"
+    }
+  },
+  "extract": {
+    "extractActual": {
+      "count": 7,
+      "sha256": "38de3e8eef58a9a936fc505146f39baf88652924e36eb4126e3224da6e18061d"
+    },
+    "extractContracts": {
+      "count": 1,
+      "sha256": "55357db2f84c68bd2d3b630abffdbb10704e1b05dc294fb3a97fbad5ad4148a6"
+    },
+    "loadContracts": {
+      "count": 4,
+      "sha256": "6333522d89fd6683a34b70c6e39264a75fdb98aa4ca71c416b24a9739c6aa16a"
+    },
+    "renderActual": {
+      "count": 1,
+      "sha256": "95841e68ad4bef7add459eb225f9e74fdcf26ea0dba5aeb032b5ea0549d5137c"
+    },
+    "requireContract": {
+      "count": 4,
+      "sha256": "cb16cd23349a1e609b350820384065a11990222643631b3044cca39f00348e82"
+    },
+    "summaryLines": {
+      "count": 1,
+      "sha256": "07ba8c695807c6efdf49618aab3cd6014b0309aadf915951630e63c0ad1c6341"
+    }
+  },
+  "flows": {
+    "checkAppFlows": {
+      "count": 4,
+      "sha256": "917072f0a9208f1278ff02765f69454430ce4882fd7f8747b81c6cadfeea55b4"
+    },
+    "compareFlow": {
+      "count": 16,
+      "sha256": "1ff5f02fd0afac0048e578a1139b4f7142829a1ce9849228263d35574ed9b5d7"
+    },
+    "extractContracts": {
+      "count": 1,
+      "sha256": "9a8783253978d52ce27a5b2b8a82615933b94632031a6ca965f0c79741123df0"
+    },
+    "loadFlows": {
+      "count": 3,
+      "sha256": "bdeaa0b8d9c1b7fc72056cc1aa81056ce470bb361b73af8569655a0c965b2bb8"
+    },
+    "parseFlowArgs": {
+      "count": 7,
+      "sha256": "ed04a541e3e167e5572e05973fe08e951af670f25d0f617f443158bd6c6ec3e0"
+    },
+    "readFlowLog": {
+      "count": 31,
+      "sha256": "9396de2ee68ca21e5b06255ba2fac01ae82706305dceaea95183143c63930b70"
+    }
+  },
+  "g1-modules": {
+    "checkModules": {
+      "count": 37,
+      "sha256": "4f8a461a74f532043dadfe2ab47152738c9a72819ca34d768ec80a3723c9f320"
+    },
+    "locate": {
+      "count": 15,
+      "sha256": "a8ce5460106d050fb59dc0584d3f98c860c1fda01d30fb9954a5b3c79906d7c4"
+    },
+    "relativeName": {
+      "count": 1,
+      "sha256": "0d71267a41b48594320804a1d3374b716dd2cbaea7eee810f5be6317cbb68332"
+    }
+  },
+  "g2-layers": {
+    "checkLayers": {
+      "count": 12,
+      "sha256": "93bebc8a48705b26b2d78ee4e9ba36765b758405c8d6d503014240338d9fd3d8"
+    }
+  },
+  "g3-events": {
+    "checkEvents": {
+      "count": 13,
+      "sha256": "7aaa6b7dc4345b5acae7b59a32f36e2d49c68ce6c0ace5c885b99d9f6adcbf77"
+    }
+  },
+  "g4-data": {
+    "checkData": {
+      "count": 36,
+      "sha256": "c99cf4ed40dd53e5299e41798a8d1bce384e262222988b1d4591bc82eb457bf2"
+    }
+  },
+  "g6-clones": {
+    "checkClones": {
+      "count": 5,
+      "sha256": "2daaab8009a128d166d67571262993aacd7b8404a43cea4bb7eb60eb08d34799"
+    },
+    "findClones": {
+      "count": 5,
+      "sha256": "a7ccfe859673fef475ea695165fa013e725399a410f8e68539bf7c812cca6065"
+    },
+    "loadCloneExceptions": {
+      "count": 2,
+      "sha256": "c0ad072e5c5fdc3005a9cf404a85f29292925d827a66875d2ff03eaa991917ec"
+    }
+  },
+  "g8-standards": {
+    "checkStandards": {
+      "count": 3,
+      "sha256": "d40989cdbbdf02777d39adacf39cdc28c2855ad5d726720cf3867155d49fb603"
+    }
+  },
+  "imports": {
+    "buildImportGraph": {
+      "count": 5,
+      "sha256": "2248eb9741525709543b6c70414d1beb59dfaa27eea24fd2fec01c4c0b20f47c"
+    },
+    "findCycles": {
+      "count": 2,
+      "sha256": "860ba31dab61d17cc315d32697b1f6c4db8a3a8001f07241b5ddb6afacdaa418"
+    },
+    "resolveImport": {
+      "count": 13,
+      "sha256": "ff5813caaa0837c227d075d2e9165fc9fae4d548feaad6ae5806e074c5024760"
+    },
+    "scanImports": {
+      "count": 23,
+      "sha256": "e4f2c97eaf363a319a8abadd204c538d29b081d18f94a97baba717468aedf560"
+    },
+    "scanSource": {
+      "count": 18,
+      "sha256": "1d430151693a9b319deb89dae92188808cd04a3b53230bc8dd3eefdae836a3a4"
+    }
+  },
+  "lockfile": {
+    "checkLockfile": {
+      "count": 23,
+      "sha256": "cd045e3dd875d513ff6771a9b03c5f657d5c7a4ac31741caa9c0dc7bacd0373f"
+    }
+  },
+  "rules": {
+    "kindOf": {
+      "count": 66,
+      "sha256": "f96b0927cb72acfb16f6003cfcca7f3e644dfcc63d77f6ffa706968377cc13c8"
+    }
+  },
+  "source": {
+    "diagnosticsOf": {
+      "count": 2,
+      "sha256": "132f7f542d40c05ba4f9c597c1c66d4b0cf3090cdd5f514134f3371cb4a8e4c7"
+    },
+    "parse": {
+      "count": 39,
+      "sha256": "9d57a1d8327f26b11a247a0ed5d167216795aec5dd1b696c0de26d0a209d7f4c"
+    },
+    "refsOf": {
+      "count": 2,
+      "sha256": "c5ff7f888963e3061a79174a9e6ae797fd2868522d9707e2c8c4c7039777a9f7"
+    },
+    "scanTree": {
+      "count": 32,
+      "sha256": "fe2972ac9a696a5887ae98f3b7b67126d7e4c6b24998453b2b34b9f247920e30"
+    }
+  },
+  "test-parity": {
+    "checkParity": {
+      "count": 7,
+      "sha256": "b6c8d34a90aa9376b5c407185ac9839de9e78466103a4d927d889bb05584e1a9"
+    },
+    "csharpNames": {
+      "count": 1,
+      "sha256": "0e736e7613b59b5e7fd5c0327105e4c94f215eed94a3c40f7b0fa381ede2a716"
+    },
+    "nodeTitles": {
+      "count": 5,
+      "sha256": "40041eda6f1678f08525fcbef51a4d5af4bababdf7f92c5492375d7f89fb1968"
+    }
+  }
+}

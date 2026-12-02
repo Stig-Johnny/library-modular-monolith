@@ -118,6 +118,13 @@ function validateModules(config: LibraryConfig): void {
     unique([module.dotnetManifest, module.dotnetFactory, ...module.dotnetExtraTopFiles], module.id + ' C# module files')
     const binding = module.layout
     if ('component' in binding) {
+      if (binding.component !== module.id && ids.includes(binding.component)) {
+        throw new Error(module.id + ': flat component conflicts with another module')
+      }
+      unique([module.nodeFace, module.nodeManifest, module.nodeFactory, ...config.layers.map(item => item.nodeDirectory)],
+        module.id + ' flat Node locations')
+      unique([module.dotnetManifest, module.dotnetFactory, ...module.dotnetExtraTopFiles, ...config.layers.map(item => item.dotnetFolder)],
+        module.id + ' flat C# locations')
       owners.push(binding.component)
       continue
     }
@@ -126,6 +133,7 @@ function validateModules(config: LibraryConfig): void {
     const components = binding.components.map(part => part.id)
     nonempty(components, module.id + ' components')
     unique([binding.root, ...components, ...ids], module.id + ' component graph ids')
+    unique([binding.nodeComponentFace, ...config.layers.map(item => item.nodeDirectory)], module.id + ' component face and layers')
     unique([...binding.components.map(part => part.nodeDirectory), module.nodeFace, module.nodeManifest, module.nodeFactory],
       module.id + ' Node component locations')
     unique([...binding.components.map(part => part.dotnetFolder), module.dotnetFactory, module.dotnetManifest, ...module.dotnetExtraTopFiles],

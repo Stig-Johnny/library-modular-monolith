@@ -16,7 +16,7 @@ function capture<T>(run: () => T): Outcome<T> {
 }
 
 function errorDetails(error: unknown): unknown {
-  if (!(error instanceof Error)) return error
+  if (!(error instanceof Error)) return { thrownValue: error }
   const fields = Object.fromEntries(Object.getOwnPropertyNames(error)
     .filter((key) => key !== 'stack')
     .map((key) => [key, Reflect.get(error, key)]))
@@ -24,17 +24,20 @@ function errorDetails(error: unknown): unknown {
 }
 
 /** Run both readers before comparing, including when the existing gate refuses the input. */
-export function compareOutcomes<T>(caseId: string, legacy: () => T, candidate: () => T): T {
+export function compareOutcomes<T>(
+  caseId: string, legacy: () => T, candidate: () => T, differences?: string[],
+): T {
   const left = capture(legacy)
   const right = capture(candidate)
-  const mismatch = `gate results differ for ${caseId}`
-  if (left.returned) {
-    assert.ok(right.returned, mismatch)
-    assert.deepEqual(right.value, left.value, mismatch)
-    return left.value
+  const comparable = (result: Outcome<T>) => result.returned ? result : { returned: false, error: errorDetails(result.error) }
+  try {
+    assert.deepEqual(comparable(right), comparable(left), `gate results differ for ${caseId}`)
+  } catch (mismatch) {
+    // An existing test may catch arbitrary gate errors. The suite must still fail on a difference.
+    differences?.push(caseId)
+    throw mismatch
   }
-  assert.ok(!right.returned, mismatch)
-  assert.deepEqual(errorDetails(right.error), errorDetails(left.error), mismatch)
+  if (left.returned) return left.value
   throw left.error
 }
 
@@ -54,6 +57,7 @@ export function gateCases(suiteFile: string) {
   const active = new AsyncLocalStorage<string>()
   const invocations = new Map<string, number>()
   const ids: Ids = new Map()
+  const differences: string[] = []
 
   function test(name: string, body: Parameters<typeof nodeTest>[1]): Promise<void> {
     if (titles.has(name)) throw new Error(`duplicate case group in ${suite}: ${name}`)
@@ -72,7 +76,7 @@ export function gateCases(suiteFile: string) {
       const observed = ids.get(legacy.name) ?? []
       observed.push(id)
       ids.set(legacy.name, observed)
-      return candidate === undefined ? legacy(...args) : compareOutcomes(id, () => legacy(...args), () => candidate(...args))
+      return candidate === undefined ? legacy(...args) : compareOutcomes(id, () => legacy(...args), () => candidate(...args), differences)
     }
   }
 
@@ -81,8 +85,13 @@ export function gateCases(suiteFile: string) {
     nodeTest(`V-7: ${suite} runtime gate case inventory`, () => {
       const pins: Record<string, unknown> = JSON.parse(readFileSync(path.join(import.meta.dirname, 'inline-cases.json'), 'utf8'))
       const actual = summarize(ids)
-      console.log(`V7_INVENTORY ${JSON.stringify({ suite, entries: actual })}`)
-      assert.deepEqual(actual, pins[suite], `runtime case IDs changed in ${suite}`)
+      try {
+        assert.deepEqual(actual, pins[suite], `runtime case IDs changed in ${suite}`)
+      } catch (mismatch) {
+        console.log(`V7_INVENTORY ${JSON.stringify({ suite, entries: actual })}`)
+        throw mismatch
+      }
+      assert.deepEqual(differences, [], 'gate outcomes differ')
     })
   }
 

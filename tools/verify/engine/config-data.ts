@@ -22,7 +22,7 @@ export function parseConfigJson(text: string): unknown {
 
 /** Configuration paths are canonical repository-relative names, including dotfiles. */
 export function relativePath(value: unknown, label: string): string {
-  if (typeof value !== 'string' || /[\\:\x00-\x1f\x7f]/.test(value)
+  if (typeof value !== 'string' || /[\\:\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(value)
     || value.split('/').some(part => part === '' || part === '.' || part === '..')) {
     throw new Error(label + ': expected a relative path')
   }
@@ -92,7 +92,7 @@ export function stringsOf(read: Reader<string>): Reader<string[]> {
 
 export function spelling(pattern: RegExp): Reader<string> {
   return (input, label) => {
-    if (typeof input !== 'string' || !pattern.test(input) || /[\x00-\x1f\x7f]/.test(input)) {
+    if (typeof input !== 'string' || !pattern.test(input) || /[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(input)) {
       throw new Error(label + ': invalid spelling')
     }
     return input
