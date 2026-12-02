@@ -1,23 +1,16 @@
-# Library: a modular monolith whose diagrams CI will enforce
+# Library: a modular monolith in Node and C#
 
-Two ports of [`ddd-by-examples/library`](https://github.com/ddd-by-examples/library) (Jakub Pilimon,
-Bartłomiej Słota; MIT) from **one set of diagrams**: **Node/TypeScript** (`apps/node`) and
-**C#/.NET 10** (`apps/dotnet`); the original Java is to be read by an extractor (P10, no Java
-port: D54). **Status: the pilot slice (add a copy, place a hold, the duplicate hold and its
-compensation) runs end to end on SQLite in both; the gates check both apps against the same
-contracts, in the worker sandbox and in CI, which a merge requires.**
+What happens when two patrons try to hold the same book? This project implements that scenario in Node/TypeScript and C#/.NET 10. Both apps use SQLite and follow the same sequence diagram. CI checks the messages they send, and the tests check who ends up holding the book. [See the duplicate-hold flow](docs/architecture/flows/duplicate-hold.md)
 
-- **Contracts are diagrams.** Module, layer, event, data and flow diagrams will be parsed in CI;
-  code that drifts from them will fail the build.
-- **Every gate is proven able to fail** against a deliberately broken fixture before it is trusted.
-- **AI writes code under the gates.** A sandboxed DeepSeek worker implements bounded jobs and Claude
-  reviews them. Claude also takes design decisions as the owner's delegate, each recorded in the
-  [decisions log](docs/decisions-log.md); spending, credentials, infrastructure, third-party code and
-  every merge stay with the owner.
+Both apps port the MIT-licensed Java library example by Jakub Pilimon and Bartłomiej Słota. The pilot also covers adding a copy and placing a hold. [Original Java project](https://github.com/ddd-by-examples/library)
 
-**10-minute path:** this page → [Architecture](docs/architecture/README.md) →
-[Verification](docs/verification/README.md) → [What reading the original found](docs/java-reference/README.md#findings).
-An AI agent reviewing the code starts at [AGENTS.md](AGENTS.md).
+**A ten-minute tour**
+
+1. See how the catalogue and lending modules fit together in the [architecture overview](docs/architecture/README.md).
+2. Follow a real error from a failed check to the rule it broke in the [verification guide](docs/verification/README.md#reading-a-failure).
+3. Compare the ports with [what we found in the original Java code](docs/java-reference/README.md#findings).
+
+A sandboxed AI worker implements bounded jobs. The lead reviews every patch and records design decisions. The owner approves spending, credentials, infrastructure, third-party code and merges. [Worker guide](docs/worker.md) · [Decisions log](docs/decisions-log.md) · [Agent instructions](AGENTS.md)
 
 ## Where the code is
 
