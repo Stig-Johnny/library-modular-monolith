@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { nodeReport, type StandardsOptions, type Without } from './all.ts'
+import { nodeReport, type StandardsOptions, type Without } from './engine/report.ts'
 import type { Contract } from './contracts.ts'
 import { validateConfigContracts, type LibraryConfig } from './engine/config.ts'
 import { configuredLayout } from './engine/node-layout.ts'

@@ -10,7 +10,7 @@ import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
 import { candidate } from './test-support/node-candidate.ts'
 
-import * as legacyImports from './imports.ts'
+import * as legacyImports from './fixtures/v7-legacy/imports.ts'
 import { ImportError } from './scanned.ts'
 
 const cases = gateCases(import.meta.filename)
@@ -417,7 +417,8 @@ test('A: the verify tools scan to exactly their imports', () => {
   // This inline case measures source bytes as an argument. Replay the original and retain the live check.
   assert.deepEqual(specifiers('imports.ts', 'migration/imports-before-step4.ts.txt'), expected)
   const current = readFileSync(path.join(import.meta.dirname, 'imports.ts'), 'utf8')
-  assert.deepEqual(legacyImports.scanImports(current, 'imports.ts').map(ref => ref.specifier), expected)
+  assert.deepEqual(legacyImports.scanImports(current, 'imports.ts').map(ref => ref.specifier),
+    [...expected.slice(0, 3), './repository-config.ts', ...expected.slice(3)])
 })
 
 // Second review additions: each hole the re-review found has a test that fails on the old scanner.

@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { loadContracts } from '../contracts.ts'
 import type { ImportGraph } from '../imports.ts'
-import type { Location } from '../layout.ts'
+import type { Location } from './node-layout.ts'
 import type { LibraryConfig } from './config.ts'
 import type { Manifest } from './manifest-grammar.ts'
 import { configuredPlaceEdges } from './model-edges.ts'

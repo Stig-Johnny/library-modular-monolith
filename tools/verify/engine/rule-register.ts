@@ -1,4 +1,5 @@
-import type { Rule, RuleKind } from '../rules.ts'
+export type RuleKind = 'design' | 'worker'
+export type Rule = { id: string; gate: string; kind: RuleKind; summary: string; motivatedBy: string }
 
 /** These identities and classifications are gate policy. Only the two prose fields come from a repository. */
 const identities: { id: string; gate: string; kind: RuleKind }[] = []
@@ -29,7 +30,7 @@ export const ruleIds = identities.map(rule => rule.id)
 const kinds = new Map(identities.map(({ id, kind }) => [id, kind]))
 
 export function configuredKind(verifier: string) {
-  return (id: string): RuleKind => {
+  return function kindOf(id: string): RuleKind {
     const kind = kinds.get(id)
     if (kind === undefined) throw new Error(`internal: rule ${id} is not in ${verifier}/rules.ts`)
     return kind

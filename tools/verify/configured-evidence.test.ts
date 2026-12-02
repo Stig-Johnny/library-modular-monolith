@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { repositoryStandards } from './all.ts'
+import { repositoryStandards } from './fixtures/v7-legacy/all.ts'
 import { configuredClones } from './engine/clones.ts'
 import { readConfigFile } from './engine/config-data.ts'
 import { validateLibraryConfig } from './engine/config.ts'
 import { configuredParity } from './engine/parity.ts'
-import { checkClones, findClones, type CloneException } from './g6-clones.ts'
+import { checkClones, findClones, type CloneException } from './fixtures/v7-legacy/g6-clones.ts'
 import { loadRepositoryConfig } from './repository-config.ts'
-import { checkParity } from './test-parity.ts'
+import { checkParity } from './fixtures/v7-legacy/test-parity.ts'
 import { compareOutcomes } from './test-support/gate-cases.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')

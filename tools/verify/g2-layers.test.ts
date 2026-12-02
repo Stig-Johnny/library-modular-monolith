@@ -4,7 +4,7 @@ import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
 import { candidate } from './test-support/node-candidate.ts'
 
-import * as legacyG2Layers from './g2-layers.ts'
+import * as legacyG2Layers from './fixtures/v7-legacy/g2-layers.ts'
 import type { Violation } from './g1-modules.ts'
 
 const cases = gateCases(import.meta.filename)

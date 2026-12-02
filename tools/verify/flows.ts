@@ -10,19 +10,18 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { group } from './checked.ts'
+import { loadReviewedLibraryConfig } from './repository-build-target.ts'
 import { configuredFlows, flowChecks, loadFlows, type FlowMode, type LogEntry } from './engine/flows.ts'
 
 export { FlowLogError, loadFlows, readFlowLog } from './engine/flows.ts'
 export type { DesignedFlow, FlowDifference, FlowMode, FlowRecord, LogEntry } from './engine/flows.ts'
 
-/**
- * The components with a `web` layer in docs/architecture/layers.md's table ("HTTP adapter
- * (`patronprofile` only)"). Held here rather than parsed from the table's prose; flows.test.ts
- * fails when that row changes, so the two move together.
- */
-export const WEB_PARTICIPANTS: ReadonlySet<string> = new Set(['patronprofile'])
+type RepositoryFlows = ReturnType<typeof configuredFlows>
 
-export const { compareFlow, checkAppFlows } = flowChecks(name => WEB_PARTICIPANTS.has(name))
+// Bound together on import from the same authenticated policy used by the standalone command.
+export let WEB_PARTICIPANTS: ReadonlySet<string>
+export let compareFlow: RepositoryFlows['compareFlow']
+export let checkAppFlows: RepositoryFlows['checkAppFlows']
 
 const APP_MODE = /^([a-z]+)=(full|from-use-case)$/
 const USAGE = 'usage: node tools/verify/flows.ts --logs <dir> --app <app>=full|from-use-case [--app ...]'
@@ -57,30 +56,40 @@ function readLogEntries(dir: string): LogEntry[] | null {
   }))
 }
 
-if (import.meta.main) {
-  const repo = path.resolve(import.meta.dirname, '../..')
-  try {
-    const options = parseFlowArgs(process.argv.slice(2))
-    // V-7 Step 4: compare the actual post-test logs selected by the runner. Keep the existing
-    // policy's output and status, and fail the migration if either policy disagrees.
-    const { loadReviewedLibraryConfig } = await import('./repository-build-target.ts')
-    const candidate = configuredFlows(loadReviewedLibraryConfig(repo))
-    const designed = loadFlows(path.join(repo, 'docs/architecture'))
-    const configuredDiagrams = candidate.loadRepositoryFlows(repo)
-    assert.deepEqual(configuredDiagrams, designed, 'configured flow diagrams differ')
-    let failed = false
-    for (const { app, mode } of options.apps) {
-      const dir = path.resolve(options.logs, app)
-      const entries = readLogEntries(dir)
-      const result = checkAppFlows(designed, app, mode, dir, entries)
-      for (const line of result.lines) console.log(line)
-      assert.deepEqual(candidate.checkAppFlows(configuredDiagrams, app, mode, dir, entries), result,
-        'configured flow results differ for ' + app + '=' + mode)
-      failed = failed || result.failed
-    }
-    process.exitCode = failed ? 1 : 0
-  } catch (error) {
-    console.log(`flows: ${error instanceof Error ? error.message : String(error)}`)
-    process.exitCode = 1
+function checkRecordings(repo: string, flows: RepositoryFlows, options: FlowOptions): number {
+  const designed = flows.loadRepositoryFlows(repo)
+  const reports = options.apps.map(({ app, mode }) => {
+    const dir = path.resolve(options.logs, app)
+    const entries = readLogEntries(dir)
+    const result = flows.checkAppFlows(designed, app, mode, dir, entries)
+    for (const line of result.lines) console.log(line)
+    return { app, mode, dir, entries, result }
+  })
+
+  // Step 5 only: CI and the VM call this command after each app's tests. Replay the old root
+  // and web binding against the very same log bytes, after printing the configured findings.
+  const originalDiagrams = loadFlows(path.join(repo, 'docs/architecture'))
+  assert.deepEqual(designed, originalDiagrams, 'V-7: flow diagrams differ from the original')
+  const original = flowChecks(name => name === 'patronprofile')
+  for (const { app, mode, dir, entries, result } of reports) {
+    assert.deepEqual(result, original.checkAppFlows(originalDiagrams, app, mode, dir, entries),
+      'V-7: flow results differ from the original for ' + app + '=' + mode)
   }
+  return reports.some(report => report.result.failed) ? 1 : 0
+}
+
+try {
+  // Usage errors precede configuration errors, which in turn precede diagram or log errors.
+  const options = import.meta.main ? parseFlowArgs(process.argv.slice(2)) : null
+  const repo = path.resolve(import.meta.dirname, '../..')
+  const config = loadReviewedLibraryConfig(repo)
+  const flows = configuredFlows(config)
+  WEB_PARTICIPANTS = new Set(config.flows.webParticipants)
+  compareFlow = flows.compareFlow
+  checkAppFlows = flows.checkAppFlows
+  if (options !== null) process.exitCode = checkRecordings(repo, flows, options)
+} catch (error) {
+  if (!import.meta.main) throw error
+  console.log(`flows: ${error instanceof Error ? error.message : String(error)}`)
+  process.exitCode = 1
 }

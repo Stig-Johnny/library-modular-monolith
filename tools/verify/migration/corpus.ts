@@ -3,21 +3,21 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
-import { runAll, runDotnet } from '../all.ts'
+import { runAll, runDotnet } from '../fixtures/v7-legacy/all.ts'
 import { extractContracts, loadContracts } from '../contracts.ts'
-import { extractDotnet } from '../dotnet-extract.ts'
-import { checkDotnetTests } from '../dotnet-tests.ts'
-import { extractActual, renderActual } from '../extract.ts'
-import { checkModules } from '../g1-modules.ts'
-import { checkLayers } from '../g2-layers.ts'
-import { checkEvents } from '../g3-events.ts'
-import { checkData } from '../g4-data.ts'
-import { findClones } from '../g6-clones.ts'
-import { checkStandards } from '../g8-standards.ts'
-import { buildImportGraph, scanSource, type ImportGraph } from '../imports.ts'
+import { extractDotnet } from '../fixtures/v7-legacy/dotnet-extract.ts'
+import { checkDotnetTests } from '../fixtures/v7-legacy/dotnet-tests.ts'
+import { extractActual, renderActual } from '../fixtures/v7-legacy/extract.ts'
+import { checkModules } from '../fixtures/v7-legacy/g1-modules.ts'
+import { checkLayers } from '../fixtures/v7-legacy/g2-layers.ts'
+import { checkEvents } from '../fixtures/v7-legacy/g3-events.ts'
+import { checkData } from '../fixtures/v7-legacy/g4-data.ts'
+import { findClones } from '../fixtures/v7-legacy/g6-clones.ts'
+import { checkStandards } from '../fixtures/v7-legacy/g8-standards.ts'
+import { buildImportGraph, scanSource, type ImportGraph } from '../fixtures/v7-legacy/imports.ts'
 import type { Scanned } from '../scanned.ts'
-import { locate } from '../layout.ts'
-import { checkParity } from '../test-parity.ts'
+import { locate } from '../fixtures/v7-legacy/layout.ts'
+import { checkParity } from '../fixtures/v7-legacy/test-parity.ts'
 
 export const legacy = { runAll, runDotnet, extractContracts, loadContracts, extractDotnet, checkDotnetTests,
   extractActual, renderActual, checkModules, checkLayers, checkEvents, checkData, findClones, checkStandards,
@@ -33,6 +33,10 @@ export function filesBelow(root: string): string[] {
   return readdirSync(root, { withFileTypes: true, recursive: true })
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name))).sort()
+}
+
+export function fixtureFiles(fixtures: string): string[] {
+  return filesBelow(fixtures).filter(file => !file.startsWith('v7-legacy/'))
 }
 
 export function corpus(repo: string, commit: string): CorpusCase[] {
@@ -69,7 +73,7 @@ export function corpus(repo: string, commit: string): CorpusCase[] {
   add('real/dotnet-report', (g) => g.runDotnet(repo, contracts), true)
 
   const projects = new Set<string>()
-  for (const file of filesBelow(fixtures)) {
+  for (const file of fixtureFiles(fixtures)) {
     const [group, project] = file.split('/')
     if (!group || !project) throw new Error('unexpected fixture path ' + file)
     if (file.endsWith('.md')) {

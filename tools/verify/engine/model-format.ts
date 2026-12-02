@@ -1,6 +1,6 @@
 import type { Contract } from '../contracts.ts'
 import { elementAt } from '../checked.ts'
-import { edgeSet } from '../gate.ts'
+import { edgeSet } from './node-domain.ts'
 import { generatedLine } from '../generated.ts'
 
 export type Comparison = {

@@ -11,3 +11,9 @@ export function flowchart(contracts: Contract[], name: string): FlowchartContrac
   if (diagram.kind !== 'flowchart') throw new Error(`contract ${name} is not a flowchart`)
   return diagram
 }
+
+/** The flowchart edges as "from -> to" strings for both language gates. */
+export function edgeSet(contracts: Contract[], name: string): Set<string> {
+  const diagram = flowchart(contracts, name)
+  return new Set(diagram.edges.map(edge => `${edge.from} -> ${edge.to}`))
+}

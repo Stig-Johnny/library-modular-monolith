@@ -1,5 +1,20 @@
-import { relativeName, type Location } from '../layout.ts'
+import path from 'node:path'
 import type { LibraryConfig } from './config.ts'
+
+export type Location = {
+  module: string
+  component: string | null
+  layer: string | null
+  role: 'main' | 'commons' | 'face' | 'layer' | 'factory' | 'root' | 'manifest'
+}
+
+/** The path relative to srcDir with "/" separators, as used in every message. */
+export function relativeName(file: string, srcDir: string): string {
+  return path
+    .relative(path.resolve(srcDir), path.resolve(file))
+    .split(path.sep)
+    .join('/')
+}
 
 /** Match exact entry files first, then the directory containing a layered or shared-kernel file. */
 export function configuredLayout(config: LibraryConfig) {

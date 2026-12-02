@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { loadContracts } from '../contracts.ts'
 import { graphOrViolation, sortViolations, type Violation } from '../gate.ts'
 import type { ImportGraph } from '../imports.ts'
-import { relativeName, type Location } from '../layout.ts'
+import { relativeName, type Location } from './node-layout.ts'
 import type { LibraryConfig } from './config.ts'
 import { configuredOwnership } from './sql-ownership.ts'
 

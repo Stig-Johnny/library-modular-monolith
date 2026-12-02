@@ -7,9 +7,9 @@ import test from 'node:test'
 import { loadContracts } from './contracts.ts'
 import { parseConfigJson, readConfigFile, relativePath } from './engine/config-data.ts'
 import { validateConfigContracts, validateLibraryConfig } from './engine/config.ts'
-import { WEB_PARTICIPANTS } from './flows.ts'
-import { MODULES } from './g3-events.ts'
-import { locate } from './layout.ts'
+import { WEB_PARTICIPANTS } from './fixtures/v7-legacy/flows.ts'
+import { MODULES } from './fixtures/v7-legacy/g3-events.ts'
+import { locate } from './fixtures/v7-legacy/layout.ts'
 import { BUILD_TARGET, loadRepositoryConfig } from './repository-config.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
@@ -140,7 +140,7 @@ test('V-7: configured grants reproduce the private legacy tables entry for entry
   // Inspect the frozen literal tables without exposing them as production APIs. This accepts
   // only an array of quoted strings; a change to the old representation requires review.
   function legacyTable(file: string, name: string): string[] {
-    const source = readFileSync(path.join(import.meta.dirname, file), 'utf8')
+    const source = readFileSync(path.join(import.meta.dirname, 'fixtures/v7-legacy', file), 'utf8')
     const match = new RegExp('^const ' + name + '(?:\\s*:[^=\\n]+)?\\s*=\\s*(?:new Set\\()?\\[([^\\]]*)\\]', 'm').exec(source)
     const contents = match?.[1]
     assert.ok(contents && /^\s*'[^'\\]*'(?:\s*,\s*'[^'\\]*')*\s*,?\s*$/.test(contents), file + ': ' + name)

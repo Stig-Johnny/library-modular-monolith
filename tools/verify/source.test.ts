@@ -17,7 +17,7 @@ const test = cases.test
 const diagnosticsOf = cases.entry(legacySource.diagnosticsOf)
 const parse = cases.entry(legacySource.parse)
 const refsOf = cases.entry(legacySource.refsOf)
-const scanTree = cases.entry(legacySource.scanTree, candidate.scanTree)
+const scanTree = cases.entry(legacySource.legacyScanTree, candidate.scanTree)
 
 /** The ts.<name> uses review addendum 6.11 allows, as source.ts names them. */
 const ALLOWED = new Set([

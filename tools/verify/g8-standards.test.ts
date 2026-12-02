@@ -3,7 +3,7 @@ import path from 'node:path'
 import { candidate } from './test-support/node-candidate.ts'
 import { policyCases as gateCases } from './test-support/policy-cases.ts'
 
-import * as legacyG8Standards from './g8-standards.ts'
+import * as legacyG8Standards from './fixtures/v7-legacy/g8-standards.ts'
 
 const cases = gateCases(import.meta.filename)
 const test = cases.test

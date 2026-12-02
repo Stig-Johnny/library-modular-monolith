@@ -3,7 +3,7 @@ import path from 'node:path'
 import { policyCases as gateCases } from './test-support/policy-cases.ts'
 import { candidate } from './test-support/node-candidate.ts'
 
-import * as legacyAll from './all.ts'
+import * as legacyAll from './fixtures/v7-legacy/all.ts'
 import { type StandardsOptions } from './all.ts'
 import { elementAt } from './checked.ts'
 

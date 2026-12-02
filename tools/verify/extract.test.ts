@@ -5,7 +5,7 @@ import { gateCases } from './test-support/gate-cases.ts'
 import { candidate } from './test-support/node-candidate.ts'
 
 import * as legacyContracts from './contracts.ts'
-import * as legacyExtract from './extract.ts'
+import * as legacyExtract from './fixtures/v7-legacy/extract.ts'
 import { generatedLine } from './generated.ts'
 
 const cases = gateCases(import.meta.filename)

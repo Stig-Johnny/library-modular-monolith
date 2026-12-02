@@ -6,6 +6,7 @@ import { lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 import { elementAt } from './checked.ts'
+import { repositoryPolicy } from './repository-config.ts'
 import { ImportError, type ImportRef, type LegacyCallName, type Scanned, type Token } from './scanned.ts'
 import { parse, scanTree, tokensOf } from './source.ts'
 
@@ -40,7 +41,7 @@ export function resolveImport(
   fromFile: string,
   specifier: string,
   srcDir: string,
-  sourceLabel = 'src',
+  sourceLabel?: string,
 ): Resolved {
   // Review additions: Node resolves a specifier as a URL and this gate as a path. Node drops a
   // query or fragment, decodes %XX, reads "\\" as "/" and deletes tabs and newlines, so anything
@@ -61,7 +62,8 @@ export function resolveImport(
     }
     const relative = path.relative(root, resolved)
     if (relative.startsWith('..') || path.isAbsolute(relative)) {
-      throw new Error(`import leaves ${sourceLabel}: ${specifier}`)
+      const label = sourceLabel ?? path.basename(repositoryPolicy().library.roots.nodeSource)
+      throw new Error(`import leaves ${label}: ${specifier}`)
     }
     let target
     try {

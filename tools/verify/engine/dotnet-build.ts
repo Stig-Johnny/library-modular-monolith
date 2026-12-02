@@ -84,9 +84,11 @@ export function configuredBuild(config: LibraryConfig, policy: BuildPolicy) {
     const list = new Intl.ListFormat('en').format(dotfiles)
     dotfileAdvice = `the only dotfiles in ${root} are the pinned ${list} (D31)`
   }
-  return buildReaders({
+  const pins: Readonly<Record<string, string>> = Object.freeze(Object.fromEntries(policy.pins.map(pin => [pin.path, pin.sha256])))
+  const checks = buildReaders({
     dotfileAdvice,
-    placement: placementFor(config, policy.placement), pins: Object.fromEntries(policy.pins.map(pin => [pin.path, pin.sha256])),
+    placement: placementFor(config, policy.placement), pins,
     packages, content, framework: policy.framework, ancestors, verifier: config.roots.verifier,
   })
+  return { ...checks, PINNED_BUILD_FILES: pins }
 }

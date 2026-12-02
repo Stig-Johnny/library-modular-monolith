@@ -60,7 +60,7 @@ test('G5 follows the newsroom diagram root and web participant in both recording
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
-test('the standalone G5 command compares emitted files in the requested modes without installing TypeScript', () => {
+test('the standalone G5 command compares emitted files in the requested modes without installing TypeScript', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'flows-command-'))
   const verifier = path.join(root, 'tools/verify')
   const logs = path.join(root, 'logs')
@@ -72,9 +72,8 @@ test('the standalone G5 command compares emitted files in the requested modes wi
     const diagram = readFileSync(path.join(import.meta.dirname, 'migration/release-edition.md'), 'utf8')
     writeFileSync(path.join(contracts, 'release-edition.md'), diagram.replaceAll('proof', 'patronprofile'))
 
-    function run(status: number) {
-      const child = spawnSync(process.execPath, ['--disallow-code-generation-from-strings', path.join(verifier, 'flows.ts'),
-        '--logs', logs, '--app', 'node=full', '--app', 'dotnet=from-use-case'],
+    function run(status: number, args = ['--logs', logs, '--app', 'node=full', '--app', 'dotnet=from-use-case']) {
+      const child = spawnSync(process.execPath, ['--disallow-code-generation-from-strings', path.join(verifier, 'flows.ts'), ...args],
         { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '' } })
       if (child.error) throw child.error
       assert.equal(child.status, status, child.stdout + child.stderr)
@@ -100,8 +99,8 @@ test('the standalone G5 command compares emitted files in the requested modes wi
     const matched = 'design vs tests: node flows 1/1\ndesign vs tests: dotnet flows 1/1\n'
     assert.equal(run(0), matched)
 
-    // Model a reviewed policy update in this isolated repository. The original CLI still accepts
-    // both logs; only comparing the configured use-case projection can expose the changed binding.
+    // Model a reviewed policy update in this isolated repository. The new projection must supply
+    // both the app-facing API's finding and the CLI's printed result for these unchanged logs.
     const policyFile = path.join(verifier, 'config/library.json')
     const adapter = path.join(verifier, 'repository-build-target.ts')
     const original = readFileSync(policyFile, 'utf8')
@@ -114,12 +113,29 @@ test('the standalone G5 command compares emitted files in the requested modes wi
     const contract = path.join(contracts, 'release-edition.md')
     const valid = readFileSync(contract, 'utf8')
     writeFileSync(contract, valid.replace('pilot: yes', 'pilot: invalid'))
+    assert.equal(run(1, []), 'flows: usage: node tools/verify/flows.ts --logs <dir> --app <app>=full|from-use-case [--app ...]\n')
     assert.equal(run(1), 'flows: build configuration differs from its reviewed snapshot: library.json\n')
     writeFileSync(policyFile, original)
     assert.match(run(1), /the front matter must say/)
     writeFileSync(contract, valid)
     writeFileSync(policyFile, changed)
     writeFileSync(adapter, readFileSync(adapter, 'utf8').replace(hash(original), hash(changed)))
-    assert.ok(run(1).startsWith(matched + 'flows: configured flow results differ for dotnet=from-use-case'))
+    const facade: typeof import('./flows.ts') = await import(path.join(verifier, 'flows.ts'))
+    assert.deepEqual([...facade.WEB_PARTICIPANTS], [])
+    const designed = facade.loadFlows(contracts)
+    const [pilot] = designed
+    assert.ok(pilot?.pilot)
+    const log = path.join(logs, 'dotnet', flow + '.jsonl')
+    const text = readFileSync(log, 'utf8')
+    const expected = 'actor->>patronprofile: POST /edition (line 13)'
+    const recorded = 'actor->>story: ReleaseEdition'
+    assert.deepEqual(facade.compareFlow(pilot.contract, facade.readFlowLog(text, log), 'from-use-case'),
+      [{ flow, position: 1, expected, recorded }])
+    const finding = 'FLOWS dotnet release-edition: record 1: the diagram expects ' + expected + ', recorded ' + recorded
+    const lines = [finding, 'design vs tests: dotnet flows 1/1']
+    assert.deepEqual(facade.checkAppFlows(designed, 'dotnet', 'from-use-case', path.dirname(log),
+      [{ name: path.basename(log), text }]), { failed: true, lines })
+    assert.ok(run(1).startsWith(['design vs tests: node flows 1/1', ...lines,
+      'flows: V-7: flow results differ from the original for dotnet=from-use-case'].join('\n')))
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
