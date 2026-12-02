@@ -94,6 +94,7 @@ whether the gates stay smaller than what they check, and cheap to run.
 | P9 (C# port, gates for both) | 8bebc4b | 5,524 | 3,554 | 8,403 | 10,377 | 0.66 |
 | J07 (to J07-4) | 58c3ac3 | 6,268 | 4,192 | 9,119 | 10,890 | 0.69 |
 | V-1 to V-6 (the parser) | 21246cb | 6,479 | 4,743 | 9,119 | 10,890 | 0.71 |
+| V-7 (retirement) | 0f95c58 | 7,103 | 6,640 | 9,119 | 10,890 | 0.78 |
 
 V-6 did not shrink the gates much: the scanner went from 1,059 lines (`imports.ts`) to 935 (`imports.ts` 266,
 `source.ts` 538, `scanned.ts` 131), not the 400 fewer the design estimated, and V-1, V-3, V-5 and the lockfile
@@ -106,6 +107,12 @@ compare 0.1 s, the Node tests with the gates' tests 6.0 s, and the .NET build 7.
 f2feaaf) the gates took 1.1 s, the type check 1.7 s and the tests 12.0 s (9.3 s in another run), since every
 gate now parses each file. The cost is lines to read and keep: every new rule names what it catches and its finding (V-1's
 register).
+
+**V-7 maintenance cost.** The worker counted newline-delimited lines recursively at `0f95c58`. The table counts production and test TypeScript separately. Outside those columns are 180 lines of ambient declarations, 916 lines of configuration and other verifier data, and 1,118 lines in 204 fixture files. Before V-7 those three counts were 153, 119 and 833. At the Step 5 merge, 62 migration files alone added 9,889 lines. The release no longer carries them.
+
+The lasting cost is concentrated in verification. The apps gained no lines during V-7. The verifier went from 23 to 59 production files and gained 624 lines. A maintainer tracing a G3 event finding now crosses the public gate, repository binding and configured event reader. Keep the public commands and app-test readers stable. For the next gate change, start with the failure it must catch and reuse the existing reader. A second repository with a concrete requirement would justify revisiting packaging.
+
+The contributor documentation also repeats itself. At Step 5 the verification guide was 630 lines and mixed gate behavior with bus, outbox, SQLite and concurrency design. Nine historical security reviews accounted for 4,593 of the 8,169 Markdown lines in the root guides and `docs/`. Keep those reviews available as evidence. For the next documentation edit, let the verification guide own failure messages and commands, link application behavior to its architecture document, and keep project status in the plan. This step shortened the verifier introduction, retired the migration diary to a permanent link, and removed the repeated work queue from the agent guide.
 
 ## The demo on Cloudflare (D41-D48)
 
