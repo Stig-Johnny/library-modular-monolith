@@ -92,3 +92,9 @@ was about was removed). Fix one, then mark it done with the pull request that fi
 | # | Finding | State |
 |---|---|---|
 | 159-1 | If a diagram permits an incoming import to the composition root, G1 refuses the import past a face but names the kernel's face in its diagnostic. Check the wording on a renamed project when migrating diagnostics. | open |
+
+## V-7 Step 3 (#161)
+
+| # | Finding | State |
+|---|---|---|
+| 161-1 | The configured build gate enforces its protected dotfiles but names Library’s `.editorconfig` and `.gitignore` in a refusal. Derive the message from the configured pins when migrating diagnostics. | open |

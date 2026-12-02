@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
+import { candidate } from './test-support/csharp-candidate.ts'
+import { csharpCases } from './test-support/csharp-cases.ts'
 
 import * as legacyDotnetExtract from './dotnet-extract.ts'
 import { type DotnetResult } from './dotnet-extract.ts'
 
-const cases = gateCases(import.meta.filename)
+const cases = csharpCases(import.meta.filename)
 const test = cases.test
 const temporary = cases.temporary
-const dotnetSummaryLines = cases.entry(legacyDotnetExtract.dotnetSummaryLines)
-const extractDotnet = cases.entry(legacyDotnetExtract.extractDotnet)
+const dotnetSummaryLines = cases.entry(legacyDotnetExtract.dotnetSummaryLines, candidate.dotnetSummaryLines)
+const extractDotnet = cases.entry(legacyDotnetExtract.extractDotnet, candidate.extractDotnet)
 const plainString = cases.entry(legacyDotnetExtract.plainString)
 
 const repo = path.resolve(import.meta.dirname, '../..')

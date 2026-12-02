@@ -5,8 +5,9 @@ status: updated by hand 2026-11-30 (V-6, steps 1 to 5: the gates read through Ty
 
 # Verification
 
-V-7 Step 2 runs the configured Node scanner, gates G1–G4 and model extractor alongside the original
-readers in tests. See the [migration baseline](v7-baseline.md) for the policy, case inventories and comparison method.
+V-7 runs the configured Node and C# gates alongside the original readers in tests. The .NET
+pre-build command also verifies that the configuration selects CI’s actual build target. The
+[migration baseline](v7-baseline.md) describes the comparisons and the standalone build checks.
 
 `node tools/verify/all.ts` runs the gates; G7 is the type check and test run. All of it runs in
 the worker VM (`repo-tool check all`: tests, gates, then types) and, once a workflow exists, in
