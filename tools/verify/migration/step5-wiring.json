@@ -63,6 +63,10 @@
     "sha256": "8fc88ac2d368b33a79991891c46259bb92bb4fe46a686131cc496a0b9360c620",
     "change": "Supply fixed engine classifications with authenticated repository notes."
   },
+  "tools/verify/scanned.ts": {
+    "sha256": "27daa5045b110c83281b105471bf234be58131dcf1a04fcfde5ebd818bb3dc53",
+    "change": "Public scanner result types accept configured member names. The original bindings explicitly retain the legacy names."
+  },
   "tools/verify/source.ts": {
     "sha256": "5bdda6ef2dfb7ea90809dd32dc0ad6930357dad6c14f00fc458987187b2b5af0",
     "change": "Bind the public scanner to repository SQL names. Preserve the independent original predicate behind the reviewed single parser loader."

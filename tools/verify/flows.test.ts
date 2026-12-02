@@ -17,7 +17,7 @@ const extractContracts = cases.entry(legacyContracts.extractContracts)
 const checkAppFlows = cases.entry(legacyFlows.checkAppFlows, candidate.checkAppFlows)
 const compareFlow = cases.entry(legacyFlows.compareFlow, candidate.compareFlow)
 const loadFlows = cases.entry(legacyFlows.loadFlows)
-const parseFlowArgs = cases.entry(legacyFlows.parseFlowArgs)
+const parseFlowArgs = cases.entry(legacyFlows.parseFlowArgs, candidate.parseFlowArgs)
 const readFlowLog = cases.entry(legacyFlows.readFlowLog)
 
 const architectureDir = path.resolve(import.meta.dirname, '../../docs/architecture')

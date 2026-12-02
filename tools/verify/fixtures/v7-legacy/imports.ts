@@ -22,7 +22,7 @@ export function tokenize(source: string, file: string): Token[] {
 }
 
 /** Scan one source file for imports, re-exports, dynamic-loading hazards, SQL and calls, from its syntax tree. */
-export function scanSource(source: string, file: string): Scanned {
+export function scanSource(source: string, file: string): Scanned<LegacyCallName> {
   return scanTree(parse(source, file))
 }
 

@@ -29,19 +29,19 @@ export type SqlTemplate = { line: number; text: string }
 
 export type SqlMisuse = { line: number; otherTag?: boolean }
 
-/** Source spellings promised by the existing Library scanner's public interface. */
+/** SQL method spellings used by the original Library scanner in migration comparisons. */
 export type LegacyCallName = 'exec' | 'prepare'
 
-export type Call<Name extends string = LegacyCallName> = {
+export type Call<Name extends string = string> = {
   line: number
   name: Name
   arg: string | null
-  /** J06: the one exact shape `(checkedSql: string) => <db>.prepare(checkedSql)`. */
+  /** The prepared call uses the checked string parameter of the configured callback. */
   checked: boolean
 }
 
 /** What the reader reads from one file (source.ts scanTree, from its syntax tree). */
-export type Scanned<Name extends string = LegacyCallName> = {
+export type Scanned<Name extends string = string> = {
   refs: ImportRef[]
   hazards: Hazard[]
   sqlTemplates: SqlTemplate[]

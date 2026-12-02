@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { validateLibraryConfig } from './engine/config.ts'
+import type { Call, Scanned } from './scanned.ts'
 
 test('the shipped Node readers, gates and commands follow a reviewed policy change', async () => {
   const repo = path.resolve(import.meta.dirname, '../..')
@@ -108,8 +109,11 @@ test('the shipped Node readers, gates and commands follow a reviewed policy chan
       { line: 1, name: 'runStatement', arg: 'COMMIT', checked: false },
       { line: 2, name: 'compileStatement', arg: null, checked: true },
     ]
-    assert.deepEqual(scanner.scanTree(scanner.parse(input, file)).calls, calls)
-    assert.deepEqual(graph.scanSource(input, file).calls, calls)
+    const treeScan: Scanned = scanner.scanTree(scanner.parse(input, file))
+    const sourceScan: Scanned = graph.scanSource(input, file)
+    const publicCalls: Call[] = sourceScan.calls
+    assert.deepEqual(treeScan.calls, calls)
+    assert.deepEqual(publicCalls, calls)
     assert.deepEqual(graph.buildImportGraph(src).calls.filter(row => row.file === file), calls.map(call => ({ file, ...call })))
     const data: typeof import('./g4-data.ts') = await import(path.join(verifier, 'g4-data.ts'))
     assert.deepEqual(data.checkData(src, contracts), [])
