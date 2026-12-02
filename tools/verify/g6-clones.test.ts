@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import { checkClones, findClones, loadCloneExceptions, type CloneException } from './g6-clones.ts'
+import * as legacyG6Clones from './g6-clones.ts'
+import { type CloneException } from './g6-clones.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const temporary = cases.temporary
+const checkClones = cases.entry(legacyG6Clones.checkClones)
+const findClones = cases.entry(legacyG6Clones.findClones)
+const loadCloneExceptions = cases.entry(legacyG6Clones.loadCloneExceptions)
 
 const fixtures = path.join(import.meta.dirname, 'fixtures/g6')
 
@@ -96,7 +103,7 @@ test('an exception that matches no clone fails, so the list cannot go stale', ()
 })
 
 test('an exception without owner, rationale or a dated expiry is refused', () => {
-  const file = path.join(mkdtempSync(path.join(tmpdir(), 'g6-')), 'duplicates-baseline.json')
+  const file = path.join(temporary('g6-'), 'duplicates-baseline.json')
   writeFileSync(file, JSON.stringify([{ files: ['a.ts', 'b.ts'], owner: 'Owner', rationale: 'x', fingerprint: '0badc0de', expires: 'soon' }]))
   assert.throws(() => loadCloneExceptions(file), /exception 0 needs files \(two paths\), fingerprint, owner, rationale and expires/)
 })
@@ -104,3 +111,5 @@ test('an exception without owner, rationale or a dated expiry is refused', () =>
 test('a missing exceptions file means no exceptions', () => {
   assert.deepEqual(loadCloneExceptions(path.join(fixtures, 'no-such-file.json')), [])
 })
+
+cases.verifyInventory()

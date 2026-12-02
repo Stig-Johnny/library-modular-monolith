@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import { checkEvents } from './g3-events.ts'
+import * as legacyG3Events from './g3-events.ts'
 import type { Violation } from './g1-modules.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const temporary = cases.temporary
+const checkEvents = cases.entry(legacyG3Events.checkEvents)
 
 const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const fixturesDir = path.join(import.meta.dirname, 'fixtures')
@@ -139,7 +143,7 @@ test('C: a missing src directory returns no violations', () => {
 
 // Review addition: a manifest the scanner cannot read is reported, not thrown.
 test('G3: an unreadable manifest is a violation', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'g3-'))
+  const dir = temporary('g3-')
   try {
     mkdirSync(path.join(dir, 'catalogue'))
     writeFileSync(path.join(dir, 'catalogue', 'module.ts'), "export const manifest = { publishes: { catalogue: ['Caf\u00e9'] }, handles: {} } as const\n")
@@ -150,3 +154,5 @@ test('G3: an unreadable manifest is a violation', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+cases.verifyInventory()

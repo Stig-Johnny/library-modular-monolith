@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import { droppedLine, parseWithout, repositoryStandards, runAll, type StandardsOptions } from './all.ts'
+import * as legacyAll from './all.ts'
+import { type StandardsOptions } from './all.ts'
 import { elementAt } from './checked.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const droppedLine = cases.entry(legacyAll.droppedLine)
+const parseWithout = cases.entry(legacyAll.parseWithout)
+const repositoryStandards = cases.entry(legacyAll.repositoryStandards)
+const runAll = cases.entry(legacyAll.runAll)
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const contractsDir = path.join(repo, 'docs/architecture')
@@ -130,3 +138,5 @@ test('D52: the switch takes --without worker or nothing; it cannot turn the desi
   assert.throws(() => parseWithout(['--without', 'design']), /usage: node tools\/verify\/all\.ts \[--without worker\]/)
   assert.throws(() => parseWithout(['--without']), /usage/)
 })
+
+cases.verifyInventory()

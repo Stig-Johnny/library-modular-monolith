@@ -28,6 +28,13 @@ declare module 'node:test' {
   export default test
 }
 
+declare module 'node:async_hooks' {
+  export class AsyncLocalStorage<T> {
+    getStore(): T | undefined
+    run<R>(store: T, callback: () => R): R
+  }
+}
+
 declare module 'node:path' {
   function join(...paths: string[]): string
   function resolve(...paths: string[]): string
@@ -86,6 +93,7 @@ declare module 'node:fs' {
   export function mkdirSync(path: string, options?: { recursive?: boolean }): void
   export function mkdtempSync(prefix: string): string
   export function symlinkSync(target: string, path: string, type?: 'dir' | 'file' | 'junction'): void
+  export function readlinkSync(path: string): string
   export function rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void
 }
 

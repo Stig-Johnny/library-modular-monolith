@@ -1,0 +1,320 @@
+{
+  "schemaVersion": 1,
+  "notes": [
+    {
+      "id": "G1-scan",
+      "summary": "The import scanner fails closed: a file it cannot read, a package, require, a non-literal import(), a specifier not spelled plainly, a path that leaves src/ or does not resolve",
+      "motivatedBy": "README \"What the scanner reads\"; ADR 0002 (no packages); G1 reviews"
+    },
+    {
+      "id": "G1-source-layout",
+      "summary": "Every file under src/ has a place in the source layout",
+      "motivatedBy": "README \"Source layout (what G1 and G2 read)\""
+    },
+    {
+      "id": "G1-loading",
+      "summary": "No dynamic loading names (process, globalThis, eval, Function, createRequire, ...) and no regex literals; main.ts may read process.env and process.argv only",
+      "motivatedBy": "README \"No loading behind the scanner's back\"; three independent reviews"
+    },
+    {
+      "id": "G1-manifest-import",
+      "summary": "module.ts imports nothing, is never re-exported, and only its module face or main.ts imports it",
+      "motivatedBy": "G3 reads each manifest as one literal (README \"Code shapes G3 and G4 read\")"
+    },
+    {
+      "id": "G1-database-import",
+      "summary": "database.ts is never re-exported, never imported by another module, and imported only by its module face (or as a type by its infrastructure)",
+      "motivatedBy": "SQL goes through the module's capability (G4, J06); G1 second review"
+    },
+    {
+      "id": "G1-module-edge",
+      "summary": "An import between modules is an edge of the modules diagram",
+      "motivatedBy": "modules.md contract (D13)"
+    },
+    {
+      "id": "G1-past-face",
+      "summary": "An import between modules or lending components targets the other side's index.ts",
+      "motivatedBy": "modules.md and lending-components contracts"
+    },
+    {
+      "id": "G1-component-edge",
+      "summary": "An import between lending components, or from one to another module, is an edge of lending-components",
+      "motivatedBy": "lending-components contract"
+    },
+    {
+      "id": "G1-cycle",
+      "summary": "No cycle of value imports between files",
+      "motivatedBy": "README G1"
+    },
+    {
+      "id": "G2-scan",
+      "summary": "The import scanner's refusal (G1-scan), reported by G2",
+      "motivatedBy": "README \"What the scanner reads\""
+    },
+    {
+      "id": "G2-builtin",
+      "summary": "Each file uses only the built-ins its place allows: per layer as layers.md says, node:sqlite in database.ts (as import type in infrastructure, never re-exported), node:fs in main.ts only, none elsewhere",
+      "motivatedBy": "layers.md contract; D46"
+    },
+    {
+      "id": "G2-own-face",
+      "summary": "A layer does not import its own component's index.ts",
+      "motivatedBy": "README G2 (going through the face would hide a layer violation)"
+    },
+    {
+      "id": "G2-layer-edge",
+      "summary": "An import between two layers of one component is an edge of layers",
+      "motivatedBy": "layers.md contract"
+    },
+    {
+      "id": "G3-module-missing",
+      "summary": "A module with an index.ts has its module.ts",
+      "motivatedBy": "events.md contract"
+    },
+    {
+      "id": "G3-manifest-shape",
+      "summary": "module.ts is the one manifest literal G3 reads: the accepted shape, no component or event listed twice",
+      "motivatedBy": "README \"Code shapes G3 and G4 read\"; G3 review addition"
+    },
+    {
+      "id": "G3-manifest-component",
+      "summary": "A manifest names only its own module's components",
+      "motivatedBy": "G3 review R3"
+    },
+    {
+      "id": "G3-event-edge",
+      "summary": "The manifests' publishes and handles equal the events diagram, in both directions",
+      "motivatedBy": "events.md contract (D13)"
+    },
+    {
+      "id": "G4-scan",
+      "summary": "The import scanner's refusal (G1-scan), reported by G4",
+      "motivatedBy": "README \"What the scanner reads\""
+    },
+    {
+      "id": "G4-sql-tag",
+      "summary": "SQL is written only with the db.sql tag: no other tag, alias, brackets or type arguments",
+      "motivatedBy": "G4 re-review addition"
+    },
+    {
+      "id": "G4-factory-call",
+      "summary": ".exec and .prepare only in a module's database factory, each with a string literal; an sql template only inside an owner",
+      "motivatedBy": "J06 rulings (the SQL capability)"
+    },
+    {
+      "id": "G4-sql-unreadable",
+      "summary": "SQL the gate cannot analyse fails: ATTACH, PRAGMA, comments, more than one statement, quoted or dynamic identifiers, backslashes, load_extension",
+      "motivatedBy": "README G4 (G4 fails closed on SQL it cannot read)"
+    },
+    {
+      "id": "G4-table-owner",
+      "summary": "SQL names only its owner's tables from data.md; a CTE does not shadow a table",
+      "motivatedBy": "data.md contract"
+    },
+    {
+      "id": "G6-scan",
+      "summary": "A file G6 cannot tokenize fails",
+      "motivatedBy": "README G6"
+    },
+    {
+      "id": "G6-clone",
+      "summary": "No clone of 60 or more normalised tokens in src/ or tools/verify unless one exception waives it",
+      "motivatedBy": "D19 (\"one concept, one home\" in code-standards.md)"
+    },
+    {
+      "id": "G6-exception",
+      "summary": "A clone exception has not expired and still matches its one clone",
+      "motivatedBy": "review S-15 (an exception waives one clone, by its fingerprint)"
+    },
+    {
+      "id": "G7-reviewed-install",
+      "summary": "Before npm ci, package.json and package-lock.json install exactly the reviewed typescript 6.0.3 tarball from the npm registry, with no other package and no .npmrc, npm-shrinkwrap.json, yarn.lock or pnpm-lock.yaml",
+      "motivatedBy": "TypeScript review conditions 6.1 and 6.15 (D53); V-6 design"
+    },
+    {
+      "id": "G8-scan",
+      "summary": "A src/ or test file G8 cannot tokenize fails",
+      "motivatedBy": "README G8"
+    },
+    {
+      "id": "G8-cast-reason",
+      "summary": "A cast (as) in src/ has a one-line reason in a comment on the line above",
+      "motivatedBy": "D19; job J06-C1 finding Q4, an unchecked bookType as BookType (docs/reviews/J06.md; docs/worker.md first-pass table)"
+    },
+    {
+      "id": "G8-unused-export",
+      "summary": "An export in src/ is imported by another src/ file (a face's from outside its directory; tests do not count)",
+      "motivatedBy": "D19; job J06-C1 finding Q6, a book face exporting the repository and the whole domain (docs/reviews/J06.md; docs/worker.md); review S-17 made it follow imports"
+    },
+    {
+      "id": "G8-assert-in-if",
+      "summary": "No assertion other than assert.fail inside an if in a test",
+      "motivatedBy": "D19; job J06-C1, weak tests (docs/worker.md first-pass table; finding Q8 in docs/reviews/J06.md); seen again as J06-C2 finding R6"
+    },
+    {
+      "id": "G8-flow-log-writer",
+      "summary": "No test imports main.ts's flow log writer, by name or with *",
+      "motivatedBy": "G5 evidence: the recorder, not the test, writes the flow log (D46)"
+    },
+    {
+      "id": "G8-test-reads-only",
+      "summary": "A test reaches no file writer: node:fs only by name and only its readers, no other built-in or package, plain relative imports from src/, test/ and two verify tools, node:test's test only called, no declare, dynamic import, process, globalThis, require, getBuiltinModule or JSON, every file under test/ a regular .ts file",
+      "motivatedBy": "G5 evidence (D46); G5 reviews R1, N1, N2, P2-A to P2-H"
+    },
+    {
+      "id": "CS-layout",
+      "summary": "A C# file sits in a known project and folder (a layer folder, or a module's top file), declares one file-scoped namespace that matches its place, and its type declarations can be read",
+      "motivatedBy": "P9-6; P9-6 review R7; #94 review Y1"
+    },
+    {
+      "id": "CS-unknown-name",
+      "summary": "Every Library namespace or type a C# file names resolves",
+      "motivatedBy": "P9-6 (fails closed on what it cannot place)"
+    },
+    {
+      "id": "CS-module-edge",
+      "summary": "A C# reference between modules is an edge of the modules diagram",
+      "motivatedBy": "modules.md contract (D39)"
+    },
+    {
+      "id": "CS-component-edge",
+      "summary": "A C# reference between lending components is an edge of lending-components",
+      "motivatedBy": "lending-components contract (D39, D40)"
+    },
+    {
+      "id": "CS-event-edge",
+      "summary": "A C# manifest's events are edges of the events diagram",
+      "motivatedBy": "events.md contract (D39)"
+    },
+    {
+      "id": "CS-data-edge",
+      "summary": "A table a C# factory creates or lists is an edge of the data diagram",
+      "motivatedBy": "data.md contract (D39)"
+    },
+    {
+      "id": "CS-layer-edge",
+      "summary": "G2 for C#: a layer's reference to another layer is an edge of layers; no reference to its own face or, as a value, to its module's factory; a type declared in one layer only",
+      "motivatedBy": "#94 (G2 for C#), review Y1"
+    },
+    {
+      "id": "CS-builtin",
+      "summary": "G2's built-in rule for C#: a layer, face, the lending root and Library/ name no System or Microsoft name outside the allowed namespaces, no file, network, process, console, environment or random type, no new Guid",
+      "motivatedBy": "#94 reviews Y3 and Y5; D50 (Main.cs may name File, Directory and Path)"
+    },
+    {
+      "id": "CS-file-types",
+      "summary": "Commons and the factories name no file or network type: only Library/Main.cs writes the flow log",
+      "motivatedBy": "D50; J07-4 lead review F1"
+    },
+    {
+      "id": "CS-refused-form",
+      "summary": "No global using, P/Invoke, extension method, target-typed new or with-expression on a manifest: each reaches code without a name the extractor sees",
+      "motivatedBy": "P9-6 reviews R1, R3, R4; #94 review Y4"
+    },
+    {
+      "id": "CS-factory-sql",
+      "summary": "A factory's string literals are plain, each Exec and Prepare takes one literal that passes G4's statement check, owner lists are literal and name created tables, CREATE TABLE names are readable",
+      "motivatedBy": "P9-6 reviews R2 and R5 (G4's factory half for C#)"
+    },
+    {
+      "id": "CS-manifest-literal",
+      "summary": "One literal new Manifest(...) in each manifest file and none elsewhere",
+      "motivatedBy": "P9-6 review R4; confirm C3"
+    },
+    {
+      "id": "CS-table-list",
+      "summary": "Commons' Tables.All is a literal list equal to the data diagram's tables",
+      "motivatedBy": "S-10"
+    },
+    {
+      "id": "CS-test-reads-only",
+      "summary": "A C# test only reads files (File.ReadAllText, File.Exists, Path.Combine, Path.GetTempPath; the support also its log directory): no other file type, process, environment, reflection, P/Invoke, or System or Microsoft name outside the allowed namespaces",
+      "motivatedBy": "D50 (G8-test-reads-only's twin); J07-4"
+    },
+    {
+      "id": "PARITY-unreadable",
+      "summary": "Every Node test file and test form can be read by the parity gate",
+      "motivatedBy": "P9-6 review R6"
+    },
+    {
+      "id": "PARITY-missing",
+      "summary": "Every Node test has a C# test with the same DisplayName, outside the named exceptions",
+      "motivatedBy": "P9-6 (the port drops no scenario unseen)"
+    },
+    {
+      "id": "PARITY-exception",
+      "summary": "A parity exception still names a Node test and has no C# test",
+      "motivatedBy": "P9-6 (a stale exception fails)"
+    },
+    {
+      "id": "NET-ancestor",
+      "summary": "No .NET build file in the repository root or apps/, where a build below would read it",
+      "motivatedBy": "build-file review F1"
+    },
+    {
+      "id": "NET-tree",
+      "summary": "apps/dotnet holds only pinned build files, C# sources and Markdown, with plain names, no other dotfile, no link and no build output or tool directory",
+      "motivatedBy": "ADR 0005; D31; review R35"
+    },
+    {
+      "id": "NET-pin",
+      "summary": "Every pinned build file is present and matches its SHA-256",
+      "motivatedBy": "ADR 0005"
+    },
+    {
+      "id": "NET-project",
+      "summary": "A project file uses only the C8 allow-list: plain MSBuild XML, no expansions, only reviewed packages and pinned project references",
+      "motivatedBy": "dotnet-sdk-review.md C8"
+    },
+    {
+      "id": "NET-lock",
+      "summary": "A lock file is version 1 for net10.0 and every package is a reviewed one at its reviewed content hash",
+      "motivatedBy": "nuget-mstest-sqlite-review.md 6.1.2 and 6.2.2"
+    },
+    {
+      "id": "CS-sqlite-extension",
+      "summary": "No SQLite extension loading",
+      "motivatedBy": "nuget-mstest-sqlite-review.md 6.2.5"
+    },
+    {
+      "id": "CS-unsafe",
+      "summary": "No MemoryMarshal, Unsafe, CollectionsMarshal, unsafe code, [InlineArray] or Unicode escape in a name, which the VM's strict assembly scan refuses",
+      "motivatedBy": "D30 (the VM scan stays the hard control; CI has no assembly scan)"
+    },
+    {
+      "id": "CS-collection-expressions",
+      "summary": "No collection expression, which the compiler may lower with the helpers the VM refuses",
+      "motivatedBy": "D30"
+    },
+    {
+      "id": "CS-params-span",
+      "summary": "No params span parameter and no common call that binds to a params ReadOnlySpan overload",
+      "motivatedBy": "D30"
+    },
+    {
+      "id": "CS-unreadable-code",
+      "summary": "C# code the gates could misread fails: a format specifier in an interpolation hole, a line break or space the compiler reads differently, a preprocessor directive, a backslash in code, non-ASCII code",
+      "motivatedBy": "P9-2 security reviews S2, S15, S16, S17, S25, S26; D37"
+    },
+    {
+      "id": "CS-internals",
+      "summary": "Only a module's TestAccess.cs grants internals, and only to Library.Tests",
+      "motivatedBy": "D38"
+    },
+    {
+      "id": "CS-synchronous",
+      "summary": "No async, await, yield, task, thread, timer or exit callback: work deferred past a transaction would run after its COMMIT",
+      "motivatedBy": "P9-2 reviews D6, S5; security review S28"
+    },
+    {
+      "id": "CS-reflection",
+      "summary": "No reflection and no reflection serializer",
+      "motivatedBy": "P9-2 reviews D5, S6; security review S22"
+    },
+    {
+      "id": "CS-sql-placement",
+      "summary": "The SQLite driver only in SqliteDatabase.cs, SqlText only in its files, Exec, Prepare and Open only in a module's factory, each with one plain literal",
+      "motivatedBy": "P9-2 reviews D3, D5, S3, S4 (the SQL capability for C#)"
+    }
+  ]
+}

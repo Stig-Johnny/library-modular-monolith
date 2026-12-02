@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import { checkData } from './g4-data.ts'
+import * as legacyG4Data from './g4-data.ts'
 import type { Violation } from './gate.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const checkData = cases.entry(legacyG4Data.checkData)
 
 const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const fixturesDir = path.join(import.meta.dirname, 'fixtures')
@@ -330,3 +334,5 @@ test('C: a missing src directory returns no violations', () => {
   const srcDir = path.join(fixturesDir, 'g4/does-not-exist/src')
   assert.deepEqual(checkData(srcDir, contractsDir), [])
 })
+
+cases.verifyInventory()

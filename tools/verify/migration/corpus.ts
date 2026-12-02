@@ -1,0 +1,92 @@
+// The same inputs are handed to each implementation as individual named cases during V-7.
+// Returns and refusals stay observable separately, including when a later gate still succeeds.
+import { readFileSync, readdirSync } from 'node:fs'
+import path from 'node:path'
+
+import { runAll, runDotnet } from '../all.ts'
+import { extractContracts, loadContracts } from '../contracts.ts'
+import { extractDotnet } from '../dotnet-extract.ts'
+import { checkDotnetTests } from '../dotnet-tests.ts'
+import { extractActual, renderActual } from '../extract.ts'
+import { checkModules } from '../g1-modules.ts'
+import { checkLayers } from '../g2-layers.ts'
+import { checkEvents } from '../g3-events.ts'
+import { checkData } from '../g4-data.ts'
+import { findClones } from '../g6-clones.ts'
+import { checkStandards } from '../g8-standards.ts'
+import { buildImportGraph, scanSource } from '../imports.ts'
+import { locate } from '../layout.ts'
+import { checkParity } from '../test-parity.ts'
+
+export const legacy = { runAll, runDotnet, extractContracts, loadContracts, extractDotnet, checkDotnetTests,
+  extractActual, renderActual, checkModules, checkLayers, checkEvents, checkData, findClones, checkStandards,
+  buildImportGraph, scanSource, locate, checkParity }
+
+type Surface = typeof legacy
+export type CorpusCase = { id: string; run: (gates: Surface) => unknown }
+
+export function filesBelow(root: string): string[] {
+  return readdirSync(root, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name))).sort()
+}
+
+export function corpus(repo: string, commit: string): CorpusCase[] {
+  const contracts = path.join(repo, 'docs/architecture')
+  const fixtures = path.join(repo, 'tools/verify/fixtures')
+  const cases: CorpusCase[] = []
+  function add(id: string, run: CorpusCase['run']): void {
+    cases.push({ id, run })
+  }
+  function node(id: string, src: string): void {
+    for (const op of ['checkModules', 'checkLayers', 'checkEvents', 'checkData', 'extractActual'] as const) {
+      add(id + '/' + op, (g) => g[op](src, contracts))
+    }
+    add(id + '/report', (g) => g.runAll(src, contracts))
+    add(id + '/model', (g) => g.renderActual(g.extractActual(src, contracts), commit))
+  }
+  function scan(id: string, root: string, file: string): void {
+    const full = path.join(root, file)
+    add(id + '/scan/' + file, (g) => g.scanSource(readFileSync(full, 'utf8'), file))
+    add(id + '/locate/' + file, (g) => g.locate(full, root))
+  }
+
+  const src = path.join(repo, 'apps/node/src')
+  const tests = path.join(repo, 'apps/node/test')
+  node('real/node', src)
+  for (const [id, root] of [['real/src', src], ['real/test', tests]] as const) {
+    for (const file of filesBelow(root).filter((name) => name.endsWith('.ts'))) scan(id, root, file)
+  }
+  add('real/contracts', (g) => g.loadContracts(contracts))
+  add('real/standards', (g) => g.checkStandards(src, tests, repo))
+  add('real/dotnet', (g) => g.extractDotnet(path.join(repo, 'apps/dotnet/src'), contracts))
+  add('real/dotnet-tests', (g) => g.checkDotnetTests(path.join(repo, 'apps/dotnet/tests')))
+  add('real/parity', (g) => g.checkParity(repo))
+  add('real/dotnet-report', (g) => g.runDotnet(repo, contracts))
+
+  const projects = new Set<string>()
+  for (const file of filesBelow(fixtures)) {
+    const [group, project] = file.split('/')
+    if (!group || !project) throw new Error('unexpected fixture path ' + file)
+    if (file.endsWith('.md')) {
+      add(file, (g) => g.extractContracts(readFileSync(path.join(fixtures, file), 'utf8'), file))
+    } else {
+      projects.add(group === 'good' ? group : group + '/' + project)
+      if (file.endsWith('.ts')) {
+        const split = file.indexOf('/src/')
+        const prefix = split < 0 ? file.slice(0, file.lastIndexOf('/') + 1) : file.slice(0, split + 5)
+        scan('fixture/' + prefix.slice(0, -1), path.join(fixtures, prefix), file.slice(prefix.length))
+      }
+    }
+  }
+  add('duplicate-across/load', (g) => g.loadContracts(path.join(fixtures, 'duplicate-across')))
+  for (const project of projects) {
+    const root = path.join(fixtures, project)
+    const source = path.join(root, 'src')
+    if (project.startsWith('g6/')) add(project + '/clones', (g) => g.findClones([root], root))
+    else if (project.startsWith('imports/')) add(project + '/graph', (g) => g.buildImportGraph(source))
+    else if (project.startsWith('g8/')) add(project + '/standards', (g) => g.checkStandards(source, path.join(root, 'checks'), root))
+    else node(project, source)
+  }
+  return cases
+}

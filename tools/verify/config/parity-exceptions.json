@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "groups": [
+    {
+      "reason": "C# closes them in [TestCleanup]",
+      "titles": [
+        "the contract databases are closed when done"
+      ]
+    },
+    {
+      "reason": "tools/verify/dotnet-extract.ts checks Tables.All against the data contract",
+      "titles": [
+        "S-10: commons' table list matches the data contract"
+      ]
+    },
+    {
+      "reason": "the .NET HTTP API is D-2",
+      "titles": [
+        "J07-3: a hold the policy rejects returns 422 with the policy reason and changes nothing",
+        "J07-3: an open-ended hold leaves numberOfDays out, and a researcher may place one",
+        "J07-3: a hold for a patron the library does not know returns 404",
+        "J07-3: a malformed hold request returns 400 with a reason and changes nothing",
+        "J07-3: an unknown route returns 404 and another method on the holds route returns 405",
+        "J07-3: only a request on a route is recorded, from the request on",
+        "J07-3: the same routes are served on a real socket"
+      ]
+    }
+  ]
+}
