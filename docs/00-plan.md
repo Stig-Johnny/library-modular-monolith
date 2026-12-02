@@ -80,7 +80,7 @@ come from a peer review (D54) and follow V-7.
 | V-9 | lead | The observed-runtime view: the deployed demo's recorded flows compared with the diagrams, and the README names the version observed (with D-3/D-4) | The demo's flows compared, version named |
 | V-10 | lead | Who may hold which publisher (`events.md` says it is not checked): a gate that every `publisherFor(module, component)` call names the module and component of the file it is in, or the publishers handed out by `main.ts` and the call gated everywhere else; the same for C# | A fixture that publishes under another component's name fails the gate |
 | V-11 | lead | The C4 container diagram checked: its containers against `apps/` and each app's entry point (ADR 0004 leaves it documentation only) | A fixture with a container that has no app, or an app with no container, fails |
-| V-12 | lead | Shorter pages behind the 10-minute path: `verification/README.md` (624 lines) and `worker.md` (242) cut to what a reader needs, the rest linked | Each page at most half its length, nothing a gate or test cites lost |
+| V-12 | lead | Shorter pages behind the 10-minute path: `verification/README.md` (624 lines) and `worker.md` (242) cut to what a reader needs, the rest linked | Each page at most half its length, with cited sections preserved. Guides shortened in [#169](https://github.com/Stig-Johnny/library-modular-monolith/issues/169). |
 
 ### Verification budget (V-2)
 
