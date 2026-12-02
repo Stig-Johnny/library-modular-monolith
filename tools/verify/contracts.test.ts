@@ -1,20 +1,18 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
+import test from 'node:test'
 
-import * as legacyContracts from './contracts.ts'
-import { ContractError } from './contracts.ts'
+import {
+  ContractError,
+  extractContracts,
+  loadContracts,
+  requireContract,
+} from './contracts.ts'
 import type {
   FlowchartContract,
   SequenceContract,
 } from './contracts.ts'
-
-const cases = gateCases(import.meta.filename)
-const test = cases.test
-const extractContracts = cases.entry(legacyContracts.extractContracts)
-const loadContracts = cases.entry(legacyContracts.loadContracts)
-const requireContract = cases.entry(legacyContracts.requireContract)
 
 const architectureDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const fixtureDir = path.join(import.meta.dirname, 'fixtures/contracts')
@@ -294,5 +292,3 @@ test('C: a mermaid block inside another fence is not a contract', () => {
   const markdown = readFileSync(file, 'utf8')
   assert.deepEqual(extractContracts(markdown, file), [])
 })
-
-cases.verifyInventory()

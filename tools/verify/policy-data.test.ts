@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
 
-import { PINNED_BUILD_FILES, checkCSharpPlacement, checkLockFile, checkProject } from './fixtures/v7-legacy/dotnet-build-files.ts'
+import { PINNED_BUILD_FILES, checkCSharpPlacement, checkLockFile, checkProject } from './dotnet-build-files.ts'
 import { readConfigFile } from './engine/config-data.ts'
 import { validateBuildPolicy, validateParityPolicy, validateRuleNotes } from './engine/policy-data.ts'
-import { RULES } from './fixtures/v7-legacy/rules.ts'
-import { PARITY_EXCEPTIONS } from './fixtures/v7-legacy/test-parity.ts'
+import { RULES } from './rules.ts'
+import { PARITY_EXCEPTIONS } from './test-parity.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const project = 'tests/Library.Tests/Library.Tests.csproj'

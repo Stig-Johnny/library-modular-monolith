@@ -1,26 +1,24 @@
 import assert from 'node:assert/strict'
 import {
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
-import { candidate } from './test-support/node-candidate.ts'
+import test from 'node:test'
 
-import * as legacyImports from './fixtures/v7-legacy/imports.ts'
+import {
+  buildImportGraph,
+  findCycles,
+  resolveImport,
+  scanImports,
+  scanSource,
+} from './imports.ts'
 import { ImportError } from './scanned.ts'
-
-const cases = gateCases(import.meta.filename)
-const test = cases.test
-const temporary = cases.temporary
-const buildImportGraph = cases.entry(legacyImports.buildImportGraph, candidate.buildImportGraph)
-const findCycles = cases.entry(legacyImports.findCycles)
-const resolveImport = cases.entry(legacyImports.resolveImport)
-const scanImports = cases.entry(legacyImports.scanImports, candidate.scanImports)
-const scanSource = cases.entry(legacyImports.scanSource, candidate.scanSource)
 
 const fixtureDir = path.join(import.meta.dirname, 'fixtures/imports')
 
@@ -297,7 +295,7 @@ test('B: resolveImport rejects % and backslash before anything else', () => {
 })
 
 test('B: resolveImport refuses a path through a symlink', () => {
-  const root = temporary('imports-symlink-')
+  const root = mkdtempSync(path.join(tmpdir(), 'imports-symlink-'))
   try {
     const srcDir = path.join(root, 'src')
     mkdirSync(path.join(srcDir, 'real'), { recursive: true })
@@ -410,15 +408,10 @@ test('A: an unterminated regex literal cannot be analysed', () => {
 // Review addition: the scanner reads the verify tools themselves (they contain regexes with backticks and quotes).
 // V-6 step 4: imports.ts now reads through scanned.ts and source.ts (the file changed, not the reader).
 test('A: the verify tools scan to exactly their imports', () => {
-  const specifiers = (name: string, input = name): string[] =>
-    scanImports(readFileSync(path.join(import.meta.dirname, input), 'utf8'), name).map((ref) => ref.specifier)
+  const specifiers = (name: string): string[] =>
+    scanImports(readFileSync(path.join(import.meta.dirname, name), 'utf8'), name).map((ref) => ref.specifier)
   assert.deepEqual(specifiers('contracts.ts'), ['node:fs', 'node:path', './checked.ts'])
-  const expected = ['node:fs', 'node:path', './checked.ts', './scanned.ts', './source.ts']
-  // This inline case measures source bytes as an argument. Replay the original and retain the live check.
-  assert.deepEqual(specifiers('imports.ts', 'migration/imports-before-step4.ts.txt'), expected)
-  const current = readFileSync(path.join(import.meta.dirname, 'imports.ts'), 'utf8')
-  assert.deepEqual(legacyImports.scanImports(current, 'imports.ts').map(ref => ref.specifier),
-    [...expected.slice(0, 3), './repository-config.ts', ...expected.slice(3)])
+  assert.deepEqual(specifiers('imports.ts'), ['node:fs', 'node:path', './checked.ts', './repository-config.ts', './scanned.ts', './source.ts'])
 })
 
 // Second review additions: each hole the re-review found has a test that fails on the old scanner.
@@ -526,5 +519,3 @@ test('A: a non-tagged sql access or sql string is recorded as a misuse', () => {
 test('a backslash at the very end of a file fails closed', () => {
   assert.throws(() => scanImports("const x = 'a\\", 'end.ts'), ImportError)
 })
-
-cases.verifyInventory()

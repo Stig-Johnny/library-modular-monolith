@@ -41,7 +41,7 @@ function inStandaloneCheckout(check: (root: string, verifier: string) => void): 
   const verifier = path.join(root, 'tools/verify')
   try {
     cpSync(import.meta.dirname, verifier, { recursive: true,
-      filter: file => !['fixtures', 'migration', 'test-support'].includes(path.basename(file)) && !file.endsWith('.test.ts') })
+      filter: file => path.basename(file) !== 'fixtures' && !file.endsWith('.test.ts') })
     writeFileSync(path.join(root, 'package.json'), '{"type":"module"}')
     assert.equal(existsSync(path.join(root, 'node_modules')), false)
     check(root, verifier)

@@ -10,7 +10,7 @@ import { validateLibraryConfig } from './engine/config.ts'
 import { readConfigFile } from './engine/config-data.ts'
 
 function newsroom() {
-  return validateLibraryConfig(readConfigFile(import.meta.dirname, 'migration/newsroom-policy.json'))
+  return validateLibraryConfig(readConfigFile(import.meta.dirname, 'fixtures/newsroom/policy.json'))
 }
 
 test('renamed C# test roots, pinned entry and support grants identify the exact test file', () => {

@@ -6,21 +6,20 @@ import test from 'node:test'
 
 import { configuredNode } from './configured-node.ts'
 import { configuredDotnetExtractor } from './dotnet-extract.ts'
-import { extractDotnet } from './fixtures/v7-legacy/dotnet-extract.ts'
+import { extractDotnet } from './dotnet-extract.ts'
 import { validateLibraryConfig, type LibraryConfig } from './engine/config.ts'
 import { readConfigFile } from './engine/config-data.ts'
 import { configuredDotnetLayout } from './engine/dotnet-layout.ts'
-import { checkModules } from './fixtures/v7-legacy/g1-modules.ts'
+import { checkModules } from './g1-modules.ts'
 import { loadRepositoryConfig } from './repository-config.ts'
-import { compareOutcomes } from './test-support/gate-cases.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
-const spec = path.join(import.meta.dirname, 'migration')
+const spec = path.join(import.meta.dirname, 'fixtures/newsroom')
 const placement = { factorySuffix: 'Store.cs' }
 
 function newsroom(run: (config: LibraryConfig, src: string, contracts: string, files: Record<string, string>) => void) {
-  const config = validateLibraryConfig(readConfigFile(spec, 'newsroom-policy.json'))
-  const files: Record<string, string> = JSON.parse(readFileSync(path.join(spec, 'newsroom-csharp.json'), 'utf8'))
+  const config = validateLibraryConfig(readConfigFile(spec, 'policy.json'))
+  const files: Record<string, string> = JSON.parse(readFileSync(path.join(spec, 'csharp.json'), 'utf8'))
   const root = mkdtempSync(path.join(tmpdir(), 'newsroom-csharp-'))
   const src = path.join(root, config.roots.dotnet, config.roots.dotnetSource)
   const contracts = path.join(root, config.roots.contracts)
@@ -31,7 +30,7 @@ function newsroom(run: (config: LibraryConfig, src: string, contracts: string, f
       writeFileSync(target, text)
     }
     mkdirSync(contracts, { recursive: true })
-    writeFileSync(path.join(contracts, 'contracts.md'), readFileSync(path.join(spec, 'newsroom-contracts.md'), 'utf8'))
+    writeFileSync(path.join(contracts, 'contracts.md'), readFileSync(path.join(spec, 'contracts.md'), 'utf8'))
     run(config, src, contracts, files)
   } finally { rmSync(root, { force: true, recursive: true }) }
 }
@@ -76,9 +75,6 @@ test('C# SQL methods and file access follow their configured scopes in newsroom 
     const moved = configuredDotnetExtractor(validateLibraryConfig(changed), placement).extractDotnet(src, contracts)
     assert.equal(moved.violations.filter(v => v.file === archive && v.rule === 'CS-builtin').length, 0)
     assert.ok(moved.violations.some(v => v.file === 'News/Launch.cs' && v.rule === 'CS-builtin'))
-    const differences: string[] = []
-    assert.throws(() => compareOutcomes('C# writer path', () => baseline, () => moved, differences), /gate results differ/)
-    assert.deepEqual(differences, ['C# writer path'])
   })
 })
 
@@ -133,7 +129,7 @@ test('the C# table list binds the property and its file independently of its enc
 
 test('each changed C# binding alters the finding or edge attached to its own fixture input', () => {
   newsroom((config, src, contracts) => {
-    const baseline = configuredDotnetExtractor(config, placement).extractDotnet(src, contracts)
+    assert.deepEqual(configuredDotnetExtractor(config, placement).extractDotnet(src, contracts).violations, [])
     const changes: { label: string; alter(config: LibraryConfig): void; file: string; rule: string }[] = [
       { label: 'layer directory', alter: c => {
         const layer = c.layers.find(item => item.id === 'storage')
@@ -150,9 +146,6 @@ test('each changed C# binding alters the finding or edge attached to its own fix
       alter(changed)
       const result = configuredDotnetExtractor(validateLibraryConfig(changed), placement).extractDotnet(src, contracts)
       assert.ok(result.violations.some(v => v.file === file && v.rule === rule), label)
-      const differences: string[] = []
-      assert.throws(() => compareOutcomes(label, () => baseline, () => result, differences), /gate results differ/)
-      assert.deepEqual(differences, [label])
     }
   })
 })
@@ -171,9 +164,6 @@ test('D40 belongs only to the configured C# root file and never changes the Node
   const result = find(validateLibraryConfig(changed))
   assert.deepEqual(result.components.notDesigned, ['root --> catalogue'])
   assert.ok(result.violations.some(v => v.rule === 'CS-component-edge' && v.file === 'Library.Lending/LendingModule.cs'))
-  const differences: string[] = []
-  assert.throws(() => compareOutcomes('C# D40', () => expected, () => result, differences), /gate results differ/)
-  assert.deepEqual(differences, ['C# D40'])
   const node = path.join(import.meta.dirname, 'fixtures/g1/root-imports-catalogue/src')
   const forbidden = checkModules(node, contracts)
   assert.ok(forbidden.some(v => v.rule === 'G1-component-edge'))
@@ -189,7 +179,7 @@ test('C# extraction recognizes a conventional shared-project factory and require
 })
 
 test('a C# component namespace has one owner across production projects and the test assembly', () => {
-  const config = validateLibraryConfig(readConfigFile(spec, 'newsroom-policy.json'))
+  const config = validateLibraryConfig(readConfigFile(spec, 'policy.json'))
   const collision = 'News.Press.Copy'
   const feedModule = (changed: LibraryConfig) => {
     const feed = changed.modules.domains.find(domain => domain.id === 'feed')

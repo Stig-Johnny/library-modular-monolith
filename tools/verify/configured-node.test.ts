@@ -7,18 +7,17 @@ import test from 'node:test'
 import { configuredNode } from './configured-node.ts'
 import { readConfigFile } from './engine/config-data.ts'
 import { validateLibraryConfig, type LibraryConfig } from './engine/config.ts'
-import { checkModules } from './fixtures/v7-legacy/g1-modules.ts'
-import { checkLayers } from './fixtures/v7-legacy/g2-layers.ts'
-import { checkEvents } from './fixtures/v7-legacy/g3-events.ts'
-import { checkData } from './fixtures/v7-legacy/g4-data.ts'
+import { checkModules } from './g1-modules.ts'
+import { checkLayers } from './g2-layers.ts'
+import { checkEvents } from './g3-events.ts'
+import { checkData } from './g4-data.ts'
 import { loadRepositoryConfig } from './repository-config.ts'
-import { compareOutcomes } from './test-support/gate-cases.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
-const spec = path.join(import.meta.dirname, 'migration')
+const spec = path.join(import.meta.dirname, 'fixtures/newsroom')
 
 function newsroom() {
-  const config = validateLibraryConfig(readConfigFile(spec, 'newsroom-policy.json'))
+  const config = validateLibraryConfig(readConfigFile(spec, 'policy.json'))
   const root = mkdtempSync(path.join(tmpdir(), 'newsroom-'))
   const src = path.join(root, config.roots.nodeSource)
   const contracts = path.join(root, config.roots.contracts)
@@ -28,10 +27,10 @@ function newsroom() {
     writeFileSync(full, text)
   }
   try {
-    const files: Record<string, string> = JSON.parse(readFileSync(path.join(spec, 'newsroom-sources.json'), 'utf8'))
+    const files: Record<string, string> = JSON.parse(readFileSync(path.join(spec, 'sources.json'), 'utf8'))
     for (const [file, text] of Object.entries(files)) write(file, text)
     mkdirSync(contracts, { recursive: true })
-    writeFileSync(path.join(contracts, 'contracts.md'), readFileSync(path.join(spec, 'newsroom-contracts.md'), 'utf8'))
+    writeFileSync(path.join(contracts, 'contracts.md'), readFileSync(path.join(spec, 'contracts.md'), 'utf8'))
     return { root, src, contracts, config, gates: configuredNode(config), write }
   } catch (error) {
     rmSync(root, { recursive: true, force: true })
@@ -163,8 +162,5 @@ for (const { gate, fixture, rule, before, after, change } of policyChanges) {
     const right = configured[gate](src, contracts)
     assert.equal(left.filter(finding => finding.rule === rule).length, before)
     assert.equal(right.filter(finding => finding.rule === rule).length, after)
-    const differences: string[] = []
-    assert.throws(() => compareOutcomes(rule, () => left, () => right, differences), /gate results differ/)
-    assert.deepEqual(differences, [rule])
   })
 }

@@ -9,9 +9,8 @@ import { validateLibraryConfig } from './engine/config.ts'
 import { readConfigFile } from './engine/config-data.ts'
 import { configuredBuild } from './engine/dotnet-build.ts'
 import { validateBuildPolicy } from './engine/policy-data.ts'
-import { compareOutcomes } from './test-support/gate-cases.ts'
 
-const config = validateLibraryConfig(readConfigFile(import.meta.dirname, 'migration/newsroom-policy.json'))
+const config = validateLibraryConfig(readConfigFile(import.meta.dirname, 'fixtures/newsroom/policy.json'))
 const target = 'specs/News.Specs/News.Specs.csproj'
 const project = '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="News.Formatting" Version="1.2.3" /></ItemGroup></Project>'
 const checksum = (text: string) => createHash('sha256').update(text).digest('hex')
@@ -77,10 +76,6 @@ test('the configured tree binds protected hashes and distinguishes direct packag
     const changed = configuredBuild(config, policy)
     const findings = changed.checkDotnetTree(root)
     assert.deepEqual(findings.map(({ file, rule }) => ({ file, rule })), [{ file: target, rule: 'NET-pin' }])
-    const differences: string[] = []
-    assert.throws(() => compareOutcomes('protected hash', () => original.checkDotnetTree(root), () => findings, differences),
-      /gate results differ/)
-    assert.deepEqual(differences, ['protected hash'])
 
     const [pkg] = policy.packages
     assert.ok(pkg)

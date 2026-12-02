@@ -29,9 +29,6 @@ export type SqlTemplate = { line: number; text: string }
 
 export type SqlMisuse = { line: number; otherTag?: boolean }
 
-/** SQL method spellings used by the original Library scanner in migration comparisons. */
-export type LegacyCallName = 'exec' | 'prepare'
-
 export type Call<Name extends string = string> = {
   line: number
   name: Name

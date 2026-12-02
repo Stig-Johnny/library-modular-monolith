@@ -5,13 +5,12 @@
 //   node tools/verify/flows.ts --logs <dir> --app node=full --app dotnet=from-use-case
 //
 // reads <dir>/<app>/<flow-name>.jsonl for each app named, after all of that app's tests have run.
-import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { group } from './checked.ts'
 import { loadReviewedLibraryConfig } from './repository-build-target.ts'
-import { configuredFlows, flowChecks, loadFlows, type FlowMode, type LogEntry } from './engine/flows.ts'
+import { configuredFlows, type FlowMode, type LogEntry } from './engine/flows.ts'
 
 export { FlowLogError, loadFlows, readFlowLog } from './engine/flows.ts'
 export type { DesignedFlow, FlowDifference, FlowMode, FlowRecord, LogEntry } from './engine/flows.ts'
@@ -58,24 +57,15 @@ function readLogEntries(dir: string): LogEntry[] | null {
 
 function checkRecordings(repo: string, flows: RepositoryFlows, options: FlowOptions): number {
   const designed = flows.loadRepositoryFlows(repo)
-  const reports = options.apps.map(({ app, mode }) => {
+  let failed = false
+  for (const { app, mode } of options.apps) {
     const dir = path.resolve(options.logs, app)
     const entries = readLogEntries(dir)
     const result = flows.checkAppFlows(designed, app, mode, dir, entries)
     for (const line of result.lines) console.log(line)
-    return { app, mode, dir, entries, result }
-  })
-
-  // Step 5 only: CI and the VM call this command after each app's tests. Replay the old root
-  // and web binding against the very same log bytes, after printing the configured findings.
-  const originalDiagrams = loadFlows(path.join(repo, 'docs/architecture'))
-  assert.deepEqual(designed, originalDiagrams, 'V-7: flow diagrams differ from the original')
-  const original = flowChecks(name => name === 'patronprofile')
-  for (const { app, mode, dir, entries, result } of reports) {
-    assert.deepEqual(result, original.checkAppFlows(originalDiagrams, app, mode, dir, entries),
-      'V-7: flow results differ from the original for ' + app + '=' + mode)
+    if (result.failed) failed = true
   }
-  return reports.some(report => report.result.failed) ? 1 : 0
+  return failed ? 1 : 0
 }
 
 try {

@@ -7,9 +7,9 @@ import test from 'node:test'
 import { loadContracts } from './contracts.ts'
 import { parseConfigJson, readConfigFile, relativePath } from './engine/config-data.ts'
 import { validateConfigContracts, validateLibraryConfig } from './engine/config.ts'
-import { WEB_PARTICIPANTS } from './fixtures/v7-legacy/flows.ts'
-import { MODULES } from './fixtures/v7-legacy/g3-events.ts'
-import { locate } from './fixtures/v7-legacy/layout.ts'
+import { WEB_PARTICIPANTS } from './flows.ts'
+import { MODULES } from './g3-events.ts'
+import { locate } from './layout.ts'
 import { BUILD_TARGET, loadRepositoryConfig } from './repository-config.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
@@ -100,7 +100,7 @@ test('V-7: contract references resolve without inspecting an implementation', ()
   assert.throws(() => validateConfigContracts(undeclared, contracts), /unknown reference undeclared/)
 })
 
-test('V-7: each configured Node path matches the role and owner read by the old gate', () => {
+test('V-7: each configured Node path matches the role and owner reported by the shipped gate', () => {
   const config = loadRepositoryConfig(repo).library
   const root = path.join(repo, config.roots.nodeSource)
   function check(file: string, module: string, component: string | null, role: NonNullable<ReturnType<typeof locate>>['role'], layer: string | null = null) {
@@ -133,27 +133,6 @@ test('V-7: each configured Node path matches the role and owner read by the old 
       }
     }
   }
-})
-
-test('V-7: configured grants reproduce the private legacy tables entry for entry', () => {
-  const { node, dotnet } = fresh()
-  // Inspect the frozen literal tables without exposing them as production APIs. This accepts
-  // only an array of quoted strings; a change to the old representation requires review.
-  function legacyTable(file: string, name: string): string[] {
-    const source = readFileSync(path.join(import.meta.dirname, 'fixtures/v7-legacy', file), 'utf8')
-    const match = new RegExp('^const ' + name + '(?:\\s*:[^=\\n]+)?\\s*=\\s*(?:new Set\\()?\\[([^\\]]*)\\]', 'm').exec(source)
-    const contents = match?.[1]
-    assert.ok(contents && /^\s*'[^'\\]*'(?:\s*,\s*'[^'\\]*')*\s*,?\s*$/.test(contents), file + ': ' + name)
-    return [...contents.matchAll(/'([^'\\]*)'/g)].map(item => item[1] ?? '')
-  }
-  assert.deepEqual(node.tests.builtins, legacyTable('g8-standards.ts', 'TEST_BUILTINS'))
-  assert.deepEqual(node.tests.readers, legacyTable('g8-standards.ts', 'TEST_FS_NAMES'))
-  assert.deepEqual(node.tests.tools, legacyTable('g8-standards.ts', 'TEST_TOOLS'))
-  assert.deepEqual(node.factoryTransactions, legacyTable('g4-data.ts', 'TRANSACTION_CONTROLS'))
-  assert.deepEqual(dotnet.namespaces, legacyTable('dotnet-extract.ts', 'ALLOWED_NAMESPACES'))
-  assert.deepEqual(dotnet.mainFileTypes, legacyTable('dotnet-extract.ts', 'MAIN_FILE_TYPES'))
-  assert.deepEqual(dotnet.tests.namespaces, legacyTable('dotnet-tests.ts', 'TEST_MICROSOFT'))
-  assert.deepEqual([dotnet.bindings.publishes, dotnet.bindings.handles], legacyTable('dotnet-extract.ts', 'MANIFEST_MEMBERS'))
 })
 
 /** Both fields must come from the same CI step that actually invokes the reviewed build command. */

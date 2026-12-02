@@ -1,22 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
-import { candidate } from './test-support/node-candidate.ts'
+import test from 'node:test'
 
-import * as legacyContracts from './contracts.ts'
-import * as legacyExtract from './fixtures/v7-legacy/extract.ts'
+import { extractContracts, loadContracts, requireContract } from './contracts.ts'
+import { extractActual, renderActual, summaryLines } from './extract.ts'
 import { generatedLine } from './generated.ts'
-
-const cases = gateCases(import.meta.filename)
-const test = cases.test
-const temporary = cases.temporary
-const extractContracts = cases.entry(legacyContracts.extractContracts)
-const loadContracts = cases.entry(legacyContracts.loadContracts)
-const requireContract = cases.entry(legacyContracts.requireContract)
-const extractActual = cases.entry(legacyExtract.extractActual, candidate.extractActual)
-const renderActual = cases.entry(legacyExtract.renderActual, candidate.renderActual)
-const summaryLines = cases.entry(legacyExtract.summaryLines, candidate.summaryLines)
 
 const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const fixturesDir = path.join(import.meta.dirname, 'fixtures')
@@ -112,7 +102,7 @@ test('F: summaryLines reports each diagram', () => {
 
 // Review addition: an undesigned edge is "not designed", never counted as built.
 test('extract: an undesigned edge does not count as built', () => {
-  const dir = temporary('extract-')
+  const dir = mkdtempSync(path.join(tmpdir(), 'extract-'))
   try {
     mkdirSync(path.join(dir, 'catalogue'))
     mkdirSync(path.join(dir, 'lending'))
@@ -125,5 +115,3 @@ test('extract: an undesigned edge does not count as built', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
-
-cases.verifyInventory()

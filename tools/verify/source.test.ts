@@ -5,19 +5,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
-import { candidate } from './test-support/node-candidate.ts'
+import test from 'node:test'
 
 import { ImportError } from './scanned.ts'
-import * as legacySource from './source.ts'
-import { type Keyword, type Located } from './source.ts'
-
-const cases = gateCases(import.meta.filename)
-const test = cases.test
-const diagnosticsOf = cases.entry(legacySource.diagnosticsOf)
-const parse = cases.entry(legacySource.parse)
-const refsOf = cases.entry(legacySource.refsOf)
-const scanTree = cases.entry(legacySource.legacyScanTree, candidate.scanTree)
+import { diagnosticsOf, parse, refsOf, scanTree, type Keyword, type Located } from './source.ts'
 
 /** The ts.<name> uses review addendum 6.11 allows, as source.ts names them. */
 const ALLOWED = new Set([
@@ -115,7 +106,7 @@ test('V-6: exactly one module loads typescript, by its explicit path (addendum 6
 
 /** scanTree on a source text, as the gates read it since step 4: parse, then read the syntax tree. */
 function tree(source: string): ReturnType<typeof scanTree> {
-  return scanTree(cases.fromSource(parse(source, 'f.ts'), source))
+  return scanTree(parse(source, 'f.ts'))
 }
 
 /** The parser's path refuses the source at this line with exactly this message (the hand scanner's words). */
@@ -224,5 +215,3 @@ test('V-6 step 4: an import or require after a spread is read, not taken for a p
   // A property is still a property, after "." and after "?.".
   assert.deepEqual(tree('const m = { ...a.import, ...b?.require(x) }').refs, [])
 })
-
-cases.verifyInventory()

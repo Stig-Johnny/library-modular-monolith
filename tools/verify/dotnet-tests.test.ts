@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { candidate } from './test-support/csharp-candidate.ts'
-import { csharpCases } from './test-support/csharp-cases.ts'
+import test from 'node:test'
 
 import type { DotnetViolation } from './dotnet-extract.ts'
-import * as legacyDotnetTests from './fixtures/v7-legacy/dotnet-tests.ts'
-
-const cases = csharpCases(import.meta.filename)
-const test = cases.test
-const temporary = cases.temporary
-const checkDotnetTests = cases.entry(legacyDotnetTests.checkDotnetTests, candidate.checkDotnetTests)
+import { checkDotnetTests } from './dotnet-tests.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
 
@@ -21,7 +16,7 @@ const SUPPORT_FILE = 'Library.Tests/Support/TestLibrary.cs'
 
 /** The C# test rule over a tests directory holding exactly `files`. */
 function checkTree(files: Readonly<Record<string, string>>): DotnetViolation[] {
-  const dir = temporary('dotnet-tests-')
+  const dir = mkdtempSync(path.join(tmpdir(), 'dotnet-tests-'))
   try {
     for (const [file, text] of Object.entries(files)) {
       mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
@@ -129,5 +124,3 @@ test('D50: the pinned MTP entry point (Program.cs) is the lead\'s, reviewed with
 test('D50: the real C# tests only read files', () => {
   assert.deepEqual(checkDotnetTests(path.join(repo, 'apps/dotnet/tests')), [])
 })
-
-cases.verifyInventory()

@@ -20,7 +20,6 @@ import {
   isAfterDot,
   type Call,
   type ImportRef,
-  type LegacyCallName,
   type Scanned,
   type SqlMisuse,
   type SqlNames,
@@ -380,26 +379,6 @@ function byStart(left: { start: number }, right: { start: number }): number {
   return left.start - right.start
 }
 
-/**
- * V-6 step 3: what the retired hand scanner read from one file, read from its syntax tree, with the same
- * results, refusals, messages and lines (held side by side by an equivalence test until step 5).
- * - Refs (J3): import declarations, `export ... from`, `import('<string>')` and `import('<string>')` types, each
- *   recognised by node kind. Refused by name: `import x = ...` (an import-equals declaration), `import defer`, a
- *   dynamic import with type arguments ("unrecognised import"), one with anything but exactly one string
- *   ("non-literal dynamic import"), and `import.<name>` other than import.meta. `export * as "ns" from` is left
- *   to the tripwire in refsOf, which refuses it as the hand scanner does.
- * - Hazards (J5) stay on the token stream (scanned.ts findHazards); the regular expressions (J6) come from the
- *   tree.
- * - SQL (J7, J8): a template tagged by `sql` or `<x>.sql`, without type arguments, is an SQL template (each `${}`
- *   read as "?"); any other tagged template is a misuse (otherTag, at most one per line, as the hand scanner); a
- *   `sql` property that is not such a tag is a misuse; so is every 'sql' string token.
- * - Calls (J9): every `.exec` and `.prepare` property, and every 'exec' or 'prepare' string token; the argument
- *   only for a plain call with one string literal; `checked` only for J06's exact shape (isCheckedPrepare).
- */
-export const legacyScanTree = function scanTree(sourceFile: TS.SourceFile): Scanned<LegacyCallName> {
-  return readTree(sourceFile, legacyNames)
-}
-
 let namesForRepository: SqlNames<string> | undefined
 export function scanTree(sourceFile: TS.SourceFile): Scanned<string> {
   namesForRepository ??= configuredSqlNames(repositoryPolicy().library.node.bindings)
@@ -411,19 +390,6 @@ type TreeNames<Name extends string> = {
   property(node: SyntaxNode): string | undefined
   checkedParameter(node: SyntaxNode): boolean
   member: SqlNames<Name>['member']
-}
-
-// Keep the original AST predicates on the legacy path for the full Step 2 comparison.
-const legacyNames: TreeNames<LegacyCallName> = {
-  tag: (node) => isNamed(node, 'sql') || (ts.isPropertyAccessExpression(node) && isNamed(node.name, 'sql')),
-  property: (node) => (['sql', 'exec', 'prepare'] as const).find((candidate) => isNamed(node, candidate)),
-  checkedParameter: (node) => isNamed(node, 'checkedSql'),
-  member(word) {
-    if (word === 'sql') return { kind: 'tag' }
-    if (word === 'prepare') return { kind: 'prepare', name: word }
-    if (word === 'exec') return { kind: 'execute', name: word }
-    return undefined
-  },
 }
 
 /** This adapter alone translates parser identifiers for the configured SQL bindings. */
