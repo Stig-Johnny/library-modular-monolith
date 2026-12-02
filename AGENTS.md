@@ -1,6 +1,6 @@
 ---
 title: Notes for AI agents
-status: updated by hand 2026-11-30 (A-1, D51); the generated repository map follows in A-2
+status: updated by hand 2026-12-02 by the lead (Claude) at the handover to Codex (A-1, D51, D54); the generated repository map follows in A-2
 ---
 
 # Notes for AI agents
@@ -9,6 +9,21 @@ This repository is two ports of [`ddd-by-examples/library`](https://github.com/d
 Node/TypeScript and C#/.NET 10, held to **one set of diagrams** by gates that fail the build when the
 code drifts from them. If you review or change the code, read this page first. Every link here works
 from a raw GitHub URL, so you need no clone, terminal or API to follow it.
+
+## Where the work stands
+
+Updated by hand 2026-12-02 by the lead (Claude), at the handover to Codex (D55).
+
+- **Built:** the pilot slice in both apps, gates G1 to G8 on both (G7 in part, as
+  [Verification](docs/verification/README.md) says), the G5 flow recorder and compare in both
+  (J07-1 to J07-5), and V-1 to V-6 (the gates read TypeScript through its own parser).
+- **Next, in order** ([plan](docs/00-plan.md), decisions D52 and D54): V-7 (split `tools/verify`
+  into an engine and a per-repo config; start with a design pass that counts what moves, then prove
+  old and new give the same results, as V-6 did), V-10 to V-12, V-8 (a sizing note only), A-2,
+  J07-6, the demo D-0 to D-4 with V-9, then M1, P7 and P3's runtime layer, then P10 (the Java
+  extractor over the original only).
+- **Open:** issues #9, #19, #27, #45, #99, and the low-severity findings in
+  [review follow-ups](docs/reviews/follow-ups.md).
 
 ## Read in this order
 
@@ -80,6 +95,23 @@ test assembly with the exact count from `tools/verify/expected-tests.json`).
 
 `npm run verify` prints one `design vs code: <diagram> N/M edges built` line per diagram for each app;
 an edge that is designed but not built yet is counted, not failed.
+
+## How a change lands
+
+- One issue, one branch (`feature/`, `fix/`, `docs/`, ...), one pull request with `Closes #N` and a
+  `## Work record` section: who wrote it, which models (with ids), which reviews and their verdicts,
+  what ran. Never push to `main`; never force-push (merge `main` in instead).
+- Scan the branch with gitleaks (8.30.1, as CI) before its first push.
+- CI's required `check` and `dotnet` jobs must both pass on the exact head; a run with no checks is
+  not green.
+- A gate or rule change shows it can fail: a broken fixture, and a negative control (break the code,
+  see the gate fail, restore). Security-relevant code gets a fresh, independent review until it
+  approves; low-severity findings go to [review follow-ups](docs/reviews/follow-ups.md).
+- The owner merges, or gives the word to merge that exact head. Each decision goes into the
+  [decisions log](docs/decisions-log.md) with the owner's words; docs change in the same pull
+  request or in the batch that closes the plan step.
+- Third-party code (a package, an action, a tool) is reviewed in [`docs/security`](docs/security)
+  and approved by the owner before it is used.
 
 ## Where things are reviewed
 
