@@ -19,6 +19,8 @@ function arrow(from: string | null, to: string | null): string {
 export function configuredStructure(config: LibraryConfig, locate: Located, readGraph: (root: string) => ImportGraph<string>) {
   const { composition, kernel, domains } = config.modules
   const faces = new Map<string, string>([kernel, ...domains].map(m => [m.id, m.nodeDirectory + '/' + m.nodeFace]))
+  // A common face convention can also describe the composition entry's lack of a module face.
+  const commonFace = domains.every(module => module.nodeFace === kernel.nodeFace) ? kernel.nodeFace : null
   const grants = config.node.builtins
   const layers = new Map(grants.layers.map(grant => [grant.layer, grant]))
 
@@ -66,7 +68,10 @@ export function configuredStructure(config: LibraryConfig, locate: Located, read
         if (to.role === 'factory') return ['G1-database-import', `${basename} of another module: ${target}`]
         const face = faces.get(to.module)
         if (target !== face) {
-          return ['G1-past-face', `import past ${face ? path.basename(face) : kernel.nodeFace}: ${target}`]
+          const expected = face === undefined ? commonFace : path.basename(face)
+          return ['G1-past-face', expected
+            ? `import past ${expected}: ${target}`
+            : `the composition entry has no importable module face: ${target}`]
         }
       } else if (to.role === 'factory') {
         const allowed = edge.typeOnly ? from.role === 'layer' && from.layer === config.node.factoryTypeImporterLayer : importerIsFace

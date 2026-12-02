@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
+import { policyCases as gateCases } from './test-support/policy-cases.ts'
 
+import { configuredClones } from './engine/clones.ts'
+import { loadRepositoryConfig } from './repository-config.ts'
 import * as legacyG6Clones from './g6-clones.ts'
 import { type CloneException } from './g6-clones.ts'
 
+const { library } = loadRepositoryConfig(path.resolve(import.meta.dirname, '../..'))
+const candidate = configuredClones(library)
 const cases = gateCases(import.meta.filename)
 const test = cases.test
 const temporary = cases.temporary
-const checkClones = cases.entry(legacyG6Clones.checkClones)
-const findClones = cases.entry(legacyG6Clones.findClones)
+const checkClones = cases.entry(legacyG6Clones.checkClones, candidate.checkClones)
+const findClones = cases.entry(legacyG6Clones.findClones, candidate.findClones)
 const loadCloneExceptions = cases.entry(legacyG6Clones.loadCloneExceptions)
 
 const fixtures = path.join(import.meta.dirname, 'fixtures/g6')

@@ -3,17 +3,19 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
+import { policyCases as gateCases } from './test-support/policy-cases.ts'
 
+import { configuredKind } from './engine/rule-register.ts'
+import { loadRepositoryConfig } from './repository-config.ts'
 import * as legacyRules from './rules.ts'
 import { RULES } from './rules.ts'
 
 const cases = gateCases(import.meta.filename)
 const test = cases.test
-const kindOf = cases.entry(legacyRules.kindOf)
 
 const verifyDir = import.meta.dirname
 const repo = path.resolve(verifyDir, '../..')
+const kindOf = cases.entry(legacyRules.kindOf, configuredKind(loadRepositoryConfig(repo).library.roots.verifier))
 
 /** A rule id as a gate writes it: a quoted literal such as 'G8-cast-reason'. */
 const RULE_LITERAL = /'((?:G[1-8]|CS|NET|PARITY)-[a-z][a-z0-9-]*)'/g
@@ -26,7 +28,7 @@ function emittedIds(): Set<string> {
   const gates = [
     ...readdirSync(verifyDir),
     ...readdirSync(path.join(verifyDir, 'engine'), { recursive: true }).map((name) => path.join('engine', name)),
-  ].filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && name !== 'rules.ts')
+  ].filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && name !== 'rules.ts' && name !== path.join('engine', 'rule-register.ts'))
   for (const name of gates) {
     for (const match of readFileSync(path.join(verifyDir, name), 'utf8').matchAll(RULE_LITERAL)) ids.add(match[1] ?? '')
   }

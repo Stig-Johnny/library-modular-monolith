@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { readImportGraph } from '../imports.ts'
 import { parse, readBoundTree } from '../source.ts'
 import type { SqlMember, SqlNames } from '../scanned.ts'
@@ -22,6 +23,6 @@ export function configuredReader(config: LibraryConfig) {
     scanTree,
     scanSource,
     scanImports: (source: string, file: string) => scanSource(source, file).refs,
-    buildImportGraph: (srcDir: string) => readImportGraph(srcDir, scanSource),
+    buildImportGraph: (srcDir: string) => readImportGraph(srcDir, scanSource, path.basename(config.roots.nodeSource)),
   }
 }

@@ -76,7 +76,16 @@ export function configuredBuild(config: LibraryConfig, policy: BuildPolicy) {
     if (pkg.direct) packages.add(key)
     content.set(key, pkg.contentHash)
   }
+  const dotfiles = policy.pins.map(pin => pin.path).filter(file => file.split('/').at(-1)?.startsWith('.')).sort()
+  const root = config.roots.dotnet
+  let dotfileAdvice = `no dotfiles are allowed in ${root} (D31)`
+  if (dotfiles.length === 1) dotfileAdvice = `the only dotfile in ${root} is the pinned ${dotfiles[0]} (D31)`
+  if (dotfiles.length > 1) {
+    const list = new Intl.ListFormat('en').format(dotfiles)
+    dotfileAdvice = `the only dotfiles in ${root} are the pinned ${list} (D31)`
+  }
   return buildReaders({
+    dotfileAdvice,
     placement: placementFor(config, policy.placement), pins: Object.fromEntries(policy.pins.map(pin => [pin.path, pin.sha256])),
     packages, content, framework: policy.framework, ancestors, verifier: config.roots.verifier,
   })

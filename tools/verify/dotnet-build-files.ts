@@ -99,6 +99,7 @@ const original = buildReaders({
   },
   pins: PINNED_BUILD_FILES, framework: 'net10.0', packages: REVIEWED_PACKAGES, content: REVIEWED_CONTENT,
   ancestors: ['', 'apps'], verifier: 'tools/verify',
+  dotfileAdvice: 'the only dotfiles in apps/dotnet are the pinned .editorconfig and .gitignore (D31)',
 })
 
 export const { checkAncestors, checkCSharpPlacement, checkDotnetTree, checkLockFile, checkProject } = original

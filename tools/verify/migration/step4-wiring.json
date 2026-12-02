@@ -1,0 +1,34 @@
+{
+  "tools/verify/all.ts": {
+    "sha256": "2299981f5937eb05b725495f485d327343785d0a1863023479c8785b0113e08b",
+    "change": "Original Node and C# gates supply the reporter with their own checks and rule kinds. The CLI keeps its original arguments, paths and output."
+  },
+  "tools/verify/dotnet-build-files.ts": {
+    "sha256": "05928a55baf3e5597af623a576b6645d65b318aef2449edb32b3c1a71e63d3b0",
+    "change": "The original build gate supplies its original dotfile advice to the shared formatter."
+  },
+  "tools/verify/flows.ts": {
+    "sha256": "64bb486c43291f1f4c33775710e7f2af3cff9f7c605ad0d74e0862a1f3879f11",
+    "change": "Original web participant membership supplies shared traversal. The standalone command checks the configured result against each original result on the same recorded files."
+  },
+  "tools/verify/g6-clones.ts": {
+    "sha256": "70beb5447e37bd1eddcc3f8d05657acc8fe773a57fc1732028967de0b45e347f",
+    "change": "Original exclusion predicate supplies token traversal and exception matching. Configured G6 binds its own root-relative exclusions and repository settings."
+  },
+  "tools/verify/g8-standards.ts": {
+    "sha256": "21ed8df8d7fc67af9378453fb7f338fedff040b4509f332221e08f5b7caa2d40",
+    "change": "Original test imports, writer, face and support decisions feed shared TypeScript traversal. The configured reader binds these independently."
+  },
+  "tools/verify/generated.ts": {
+    "sha256": "63d3cf8df03d8547299c1d249718c62f4236a3a1fda5e4a8915ab4f74783b995",
+    "change": "The original stamp keeps its original verifier label. The configured renderer obtains the display path from the policy."
+  },
+  "tools/verify/imports.ts": {
+    "sha256": "764bcd4d75799794a11763d1267d3a503db172a7e1b63c8b8cb49b1648ebd552",
+    "change": "Original scanner callers retain their source label. The configured reader supplies the source root used in out-of-tree import diagnostics."
+  },
+  "tools/verify/test-parity.ts": {
+    "sha256": "b6c01146de140ef7f5e3ee5680924b4a2308d64c8067362d2471bd57186e022f",
+    "change": "Original paths and exception list feed shared title matching. The configured reader supplies its own roots and exception rows."
+  }
+}

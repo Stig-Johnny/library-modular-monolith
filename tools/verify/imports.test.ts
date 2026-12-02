@@ -410,10 +410,14 @@ test('A: an unterminated regex literal cannot be analysed', () => {
 // Review addition: the scanner reads the verify tools themselves (they contain regexes with backticks and quotes).
 // V-6 step 4: imports.ts now reads through scanned.ts and source.ts (the file changed, not the reader).
 test('A: the verify tools scan to exactly their imports', () => {
-  const specifiers = (name: string): string[] =>
-    scanImports(readFileSync(path.join(import.meta.dirname, name), 'utf8'), name).map((ref) => ref.specifier)
+  const specifiers = (name: string, input = name): string[] =>
+    scanImports(readFileSync(path.join(import.meta.dirname, input), 'utf8'), name).map((ref) => ref.specifier)
   assert.deepEqual(specifiers('contracts.ts'), ['node:fs', 'node:path', './checked.ts'])
-  assert.deepEqual(specifiers('imports.ts'), ['node:fs', 'node:path', './checked.ts', './scanned.ts', './source.ts'])
+  const expected = ['node:fs', 'node:path', './checked.ts', './scanned.ts', './source.ts']
+  // This inline case measures source bytes as an argument. Replay the original and retain the live check.
+  assert.deepEqual(specifiers('imports.ts', 'migration/imports-before-step4.ts.txt'), expected)
+  const current = readFileSync(path.join(import.meta.dirname, 'imports.ts'), 'utf8')
+  assert.deepEqual(legacyImports.scanImports(current, 'imports.ts').map(ref => ref.specifier), expected)
 })
 
 // Second review additions: each hole the re-review found has a test that fails on the old scanner.

@@ -77,7 +77,7 @@ export function configuredModel(config: LibraryConfig,
     const fields = [['modules', modules], ['components', compatibilityChart()], ['events', events]] as const
     return fields.map(([field, name]) => ({ name, comparison: result[field], edges: result.actual[field], events: field === 'events' }))
   }
-  const renderDiagrams = (charts: ModelDiagram[], commit: string | undefined) => markdown(config.generator, commit, charts)
+  const renderDiagrams = (charts: ModelDiagram[], commit: string | undefined) => markdown(config.generator, commit, charts, config.roots.verifier)
   const summaryDiagrams = (charts: ModelDiagram[]) => charts.map(chart => summaryLine(chart.name, chart.comparison))
   const renderActual = (result: ExtractResult, commit: string | undefined) => renderDiagrams(diagrams(result), commit)
   const summaryLines = (result: ExtractResult) => summaryDiagrams(diagrams(result))

@@ -1,0 +1,32 @@
+{
+  "all": {
+    "runAll": "b83f19d4738587f335c1097d0690a49041c67ced28bd079ba8f7a1254e8d875b",
+    "repositoryStandards": "179aed6b157540a8570cdf29c889259a3125e7892b38673f28cb175f1b060f83",
+    "droppedLine": "50c6a74a1b7c6685d42295bf758e9106ebd9f2632530095a66e6e5d200305b8b",
+    "parseWithout": "b3022d58cc8cd4c99d16e84a3d83f6c188baaaf773ee5c5703e8b8c8cd6ca8d1"
+  },
+  "flows": {
+    "loadFlows": "4f76675f7191cd9aa43d5c9c5d440cfad2a3a8d1e94e506711d421f37eddcec0",
+    "readFlowLog": "4b30d8a745b8d02da3ee677477d5b5c93e7c9d5d2dd2b9221cbe87e58a418e8a",
+    "compareFlow": "c422e42328a4bb863bb0b95104d5425c33e0db9728ce904bae204db1d1e7e459",
+    "extractContracts": "2b6a23aa0b01cf1a61ba33476d8e1067abba95b05258bc591b553120a299ae16",
+    "checkAppFlows": "fd1aa8050587f2de90d2d5c9917215645200e395d5aad366cab1463d0cb7ad46",
+    "parseFlowArgs": "b2eaace7440038cf66806352c2e5d26cdea92784cc2a0058a23b0d965b5ff388"
+  },
+  "g6-clones": {
+    "checkClones": "493ef4e242219d1ea408a249f63563c1ac837da854d38ce30b3683609bf43907",
+    "findClones": "03a0985428e14b735325590dbc953990bafc60efa908462a0f1ee8f980c95b8e",
+    "loadCloneExceptions": "1e22ca7252f4831c92b0f3f53826d2e29886dcd97cb1a0b3019b03d21661f693"
+  },
+  "g8-standards": {
+    "checkStandards": "4bdefded7030f321dd9e1462fb20089ea964e8adc065cf523d61488270870613"
+  },
+  "rules": {
+    "kindOf": "8cd7edec778e4e537d50650c3f254fc30ae8edac7cc5ec89432f28f17b2f0e9d"
+  },
+  "test-parity": {
+    "checkParity": "df8033bcc854d530157451607faed6fd560bfa8bad9206a40b8b3ccfb83ab224",
+    "nodeTitles": "83c8128177b8679c39b3f70ef7d543265e3f2b111169e63262e755a1755f0229",
+    "csharpNames": "3f0a74b90d37445515e15a5aa3e5275fbabe6c4af3049eebb51816c4d591d805"
+  }
+}

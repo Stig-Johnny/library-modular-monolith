@@ -144,7 +144,7 @@
     "tests": {
       "support": "helpers/news.ts",
       "tools": [
-        "audit/trace.ts"
+        "audit/flows.ts"
       ],
       "builtins": [
         "node:test"

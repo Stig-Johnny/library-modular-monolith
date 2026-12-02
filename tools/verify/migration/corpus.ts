@@ -62,10 +62,10 @@ export function corpus(repo: string, commit: string): CorpusCase[] {
     for (const file of filesBelow(root).filter((name) => name.endsWith('.ts'))) scan(id, root, file)
   }
   add('real/contracts', (g) => g.loadContracts(contracts))
-  add('real/standards', (g) => g.checkStandards(src, tests, repo))
+  add('real/standards', (g) => g.checkStandards(src, tests, repo), true)
   add('real/dotnet', (g) => g.extractDotnet(path.join(repo, 'apps/dotnet/src'), contracts), true)
   add('real/dotnet-tests', (g) => g.checkDotnetTests(path.join(repo, 'apps/dotnet/tests')), true)
-  add('real/parity', (g) => g.checkParity(repo))
+  add('real/parity', (g) => g.checkParity(repo), true)
   add('real/dotnet-report', (g) => g.runDotnet(repo, contracts), true)
 
   const projects = new Set<string>()
@@ -87,9 +87,9 @@ export function corpus(repo: string, commit: string): CorpusCase[] {
   for (const project of projects) {
     const root = path.join(fixtures, project)
     const source = path.join(root, 'src')
-    if (project.startsWith('g6/')) add(project + '/clones', (g) => g.findClones([root], root))
+    if (project.startsWith('g6/')) add(project + '/clones', (g) => g.findClones([root], root), true)
     else if (project.startsWith('imports/')) add(project + '/graph', (g) => g.buildImportGraph(source), true)
-    else if (project.startsWith('g8/')) add(project + '/standards', (g) => g.checkStandards(source, path.join(root, 'checks'), root))
+    else if (project.startsWith('g8/')) add(project + '/standards', (g) => g.checkStandards(source, path.join(root, 'checks'), root), true)
     else node(project, source)
   }
   return cases
