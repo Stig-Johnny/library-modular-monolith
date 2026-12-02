@@ -140,18 +140,8 @@ J06 puts the commons ports on SQLite and builds the pilot slice. Rulings (owner,
 
 ## Concurrency: two different tests
 
-1. **Stale view, deterministic.** Two patrons place a hold while the dispatcher is paused. Draining
-   produces the duplicate and its compensation ([flow](architecture/flows/duplicate-hold.md)).
-   No race is involved, so it runs once.
-2. **Version conflict, real.** Ordering is guaranteed per *publishing* aggregate, so A's and B's
-   `BookPlacedOnHold` (from two patron aggregates) may be handled at the same time by two
-   dispatchers. Both then write the same row: **`books`, guarded by its `version` column**. The test
-   runs two dispatchers on two connections, with a barrier in the book repository after the read and
-   before the write (5 s timeout). The second write must fail with `AggregateRootIsStale`, retry
-   (at most 3 times), re-read, and end in the same final state as test 1.
-
-Flow tests (G5) always run with one dispatcher per module, so their order is deterministic; test 2
-asserts final state only.
+1. **Running today: duplicate hold.** Two patrons place a hold while the dispatcher is paused. Once it drains, the first patron keeps the hold and the second patron’s hold is canceled. A single dispatcher makes the message order reproducible. [Duplicate-hold diagram](architecture/flows/duplicate-hold.md)
+2. **Planned in J07-6: two dispatchers race.** The proposed test uses two connections and pauses both dispatchers after they read the same book version. The second write should raise `AggregateRootIsStale`. After a retry, the test should find the same final state as the duplicate-hold flow. The [existing book test](../apps/node/test/lending/book.test.ts) already checks that a stale write is refused. The [project plan](00-plan.md#the-demo-on-cloudflare-d41-d48) tracks the two-dispatcher scenario.
 
 ## Test layers
 

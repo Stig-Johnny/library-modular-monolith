@@ -12,7 +12,7 @@ The worker writes a patch for one bounded job. A lead supplies the brief, reads 
 
 The worker runs in a Linux VM. It can inspect Git and request tests. It has no push rights, shared host folders or direct internet access. A metered gateway handles model requests and holds the provider API key.
 
-A separate account runs repository code with a read-only checkout, private scratch space and no network access. The runner checks the installed toolchain against reviewed hashes. A green run means the configured checks passed. The reviewer still has to decide whether those checks cover what the brief asked for. [Sandbox reviews](reviews/P9P10-sandbox.md) · [Dated isolation and toolchain checks](https://github.com/Stig-Johnny/library-modular-monolith/blob/5880588a12b4e3cfe941e2a8ac301796f9a044e3/docs/worker.md#boundary)
+A separate account runs repository code with a read-only checkout, private scratch space and no network access. The runner checks the installed toolchain against reviewed hashes. A green run means the runner observed the expected success signals. Test code can report success even when it misses a defect. The reviewer reads the assertions and checks whether the patch delivers the behavior in the brief. [Sandbox reviews](reviews/P9P10-sandbox.md) · [Dated isolation and toolchain checks](https://github.com/Stig-Johnny/library-modular-monolith/blob/5880588a12b4e3cfe941e2a8ac301796f9a044e3/docs/worker.md#boundary)
 
 ## Data boundary
 

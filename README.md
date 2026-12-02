@@ -8,7 +8,7 @@ Both apps port the MIT-licensed Java library example by Jakub Pilimon and Bartł
 
 1. See how the catalogue and lending modules fit together in the [architecture overview](docs/architecture/README.md).
 2. Follow a real error from a failed check to the rule it broke in the [verification guide](docs/verification/README.md#reading-a-failure).
-3. Compare the ports with [what we found in the original Java code](docs/java-reference/README.md#findings).
+3. Read [finding F2 in the Java comparison](docs/java-reference/README.md#findings). In the original, canceling the second hold made the book available even though the first patron still held it.
 
 A sandboxed AI worker implements bounded jobs. The lead reviews every patch and records design decisions. The owner approves spending, credentials, infrastructure, third-party code and merges. [Worker guide](docs/worker.md) · [Decisions log](docs/decisions-log.md) · [Agent instructions](AGENTS.md)
 

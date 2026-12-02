@@ -23,7 +23,7 @@ Open the file at line 1. `G2` means a layer broke an import rule. The domain lay
 | G5 · Flows | A pilot recording is missing or its first differing message identifies where execution diverged. Open the corresponding [sequence diagram](../architecture/flows/). |
 | G6 · Clones | Two source locations repeat 60 or more normalized tokens. The finding points to the pair. Check the [existing waivers](../../tools/verify/duplicates-baseline.json) for scope and expiry. |
 | G7 · Types and tests | Read the strict TypeScript error, C# build diagnostic or failing test assertion. Coverage thresholds and mutation testing are planned. |
-| G8 · Code standards | Look up the rule ID in the [standards table](../code-standards.md#what-the-gates-check). It gives the requirement and its classification. |
+| G8 · Code standards | The report gives the file, line and message. Match the message to a G8 row in the [standards table](../code-standards.md#what-the-gates-check) to find the rule ID and its classification. |
 
 **Rule kinds (D52):** 60 design and 3 worker rules. Both kinds run in CI and the worker VM. When investigating a failure, `node tools/verify/all.ts --without worker` shows the design findings and reports how many worker findings it dropped. Run repository commands in the worker VM or CI.
 
@@ -60,7 +60,7 @@ If a feature intentionally changes a dependency, event, table owner or flow, cha
 | <a name="event-delivery"></a>How a failed handler retries | [Event delivery](../runtime.md#event-delivery) |
 | <a name="commons-bus-outbox-dispatcher"></a>How receipts prevent duplicate effects | [Bus, outbox and dispatcher](../runtime.md#commons-bus-outbox-dispatcher) |
 | <a name="sqlite-and-the-pilot-slice-j06"></a>Who owns the transaction for a hold | [SQLite and the pilot slice](../runtime.md#sqlite-and-the-pilot-slice-j06) |
-| <a name="concurrency-two-different-tests"></a>How the stale-view and version-conflict tests differ | [Concurrency tests](../runtime.md#concurrency-two-different-tests) |
+| <a name="concurrency-two-different-tests"></a>Which concurrency case runs today and which is planned | [Concurrency tests](../runtime.md#concurrency-two-different-tests) |
 | <a name="test-layers"></a>Which tests use a real database | [Test layers](../runtime.md#test-layers) |
 
 The [V-7 evidence](v7-baseline.md) records how the configurable gates were checked against the originals.
