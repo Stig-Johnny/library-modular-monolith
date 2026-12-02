@@ -166,20 +166,29 @@ export function nodeReport(
  * tests only read files (G8 rule 5's twin). No lines when apps/dotnet/src does not exist.
  */
 export function runDotnet(repo: string, contractsDir: string, without: Without = null): RunResult {
-  const dotnetSrc = path.join(repo, 'apps/dotnet/src')
+  return dotnetReport(repo, contractsDir, without, 'apps/dotnet/src', 'apps/dotnet/tests', (src, contracts) => {
+    const result = extractDotnet(src, contracts)
+    return { violations: result.violations, summary: dotnetSummaryLines(result) }
+  }, checkDotnetTests)
+}
+
+export function dotnetReport(repo: string, contractsDir: string, without: Without, sourceRoot: string, testsRoot: string,
+  extract: (src: string, contracts: string) => { violations: ReturnType<typeof checkDotnetTests>; summary: string[] },
+  checkTests: typeof checkDotnetTests): RunResult {
+  const dotnetSrc = path.join(repo, sourceRoot)
   if (!existsSync(dotnetSrc)) return { lines: [], exitCode: 0, dropped: 0 }
   const rules = ruleSwitch(without)
-  const dotnet = extractDotnet(dotnetSrc, contractsDir)
+  const dotnet = extract(dotnetSrc, contractsDir)
   const sources = rules.keep(dotnet.violations)
-  const tests = rules.keep(checkDotnetTests(path.join(repo, 'apps/dotnet/tests')))
+  const tests = rules.keep(checkTests(path.join(repo, testsRoot)))
   const parity = checkParity(repo)
   const parityViolations = rules.keep(parity.violations)
   const lines = [
-    ...sources.map((violation) => `DOTNET apps/dotnet/src/${violation.file}:${violation.line}: ${violation.message}`),
-    ...tests.map((violation) => `DOTNET apps/dotnet/tests/${violation.file}:${violation.line}: ${violation.message}`),
+    ...sources.map((violation) => `DOTNET ${sourceRoot}/${violation.file}:${violation.line}: ${violation.message}`),
+    ...tests.map((violation) => `DOTNET ${testsRoot}/${violation.file}:${violation.line}: ${violation.message}`),
     ...parityViolations.map((violation) => `PARITY ${violation.text}`),
     `PARITY skipped ${parity.skipped} Node tests with computed names`,
-    ...dotnetSummaryLines(dotnet),
+    ...dotnet.summary,
   ]
   const dotnetCount = sources.length + tests.length
   lines.push(`DOTNET: ${dotnetCount} violation(s); PARITY: ${parityViolations.length} violation(s)`)

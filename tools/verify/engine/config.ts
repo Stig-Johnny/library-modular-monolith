@@ -173,6 +173,21 @@ export function validateLibraryConfig(input: unknown): LibraryConfig {
     unique([api.publishes, api.handles], 'manifest members')
   }
   unique([config.dotnet.bindings.execute, config.dotnet.bindings.prepare], 'C# database operations')
+  // The reader and the support exception may select only the D50 operations that were reviewed.
+  const tests = config.dotnet.tests
+  references(tests.readers, ['File.ReadAllText', 'File.Exists', 'Path.Combine', 'Path.GetTempPath'], 'C# test readers')
+  references(tests.namespaces, ['Microsoft.VisualStudio.TestTools.UnitTesting', 'Microsoft.Data.Sqlite'], 'C# test namespaces')
+  references([tests.supportCreate], ['Directory.CreateTempSubdirectory'], 'C# test support creation')
+  references([tests.requiredResultMember], ['FullName'], 'C# test support result')
+  references([tests.supportDelete], ['Directory.Delete'], 'C# test support cleanup')
+  // D50 grants only these System.IO types, and only in the configured composition entry file.
+  references(config.dotnet.mainFileTypes, ['File', 'Directory', 'Path'], 'C# composition file types')
+  // The G2 namespace review permits a repository to select a subset of these System imports.
+  references(config.dotnet.namespaces, [
+    'System', 'System.Collections', 'System.Collections.Generic', 'System.Collections.ObjectModel',
+    'System.Collections.Immutable', 'System.Linq', 'System.Globalization', 'System.Text',
+    'System.Text.RegularExpressions', 'System.Numerics', 'System.Diagnostics.CodeAnalysis',
+  ], 'C# System namespaces')
   return config
 }
 

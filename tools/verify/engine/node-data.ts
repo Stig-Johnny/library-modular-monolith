@@ -1,30 +1,16 @@
 import { existsSync } from 'node:fs'
 
-import { loadContracts, type Contract } from '../contracts.ts'
+import { loadContracts } from '../contracts.ts'
 import { graphOrViolation, sortViolations, type Violation } from '../gate.ts'
 import type { ImportGraph } from '../imports.ts'
 import { relativeName, type Location } from '../layout.ts'
 import type { LibraryConfig } from './config.ts'
-import { componentIds, flowchart } from './node-domain.ts'
-import { checkOwnedStatement } from './sql-statement.ts'
+import { configuredOwnership } from './sql-ownership.ts'
 
 export function configuredData(config: LibraryConfig,
   locate: (file: string, root: string) => Location | null, readGraph: (root: string) => ImportGraph<string>) {
-  const members = new Map(config.modules.domains.map(domain => [domain.id, componentIds(domain)]))
   const api = config.node.bindings
-
-  function designedTables(contracts: Contract[]) {
-    const diagram = flowchart(contracts, config.contracts.data)
-    const databases = new Set(diagram.databaseNodes.map(entry => entry.id))
-    return diagram.edges.flatMap(({ from, to }) => databases.has(to) ? [] : [{ owner: from, table: to.toLowerCase() }])
-  }
-
-  function checkStatement(text: string, owner: string, file: string, line: number, factory: boolean,
-    owned: Map<string, Set<string>>, tableOwner: Map<string, string>, violations: Violation[]) {
-    const owners = factory ? [owner, ...(members.get(owner) ?? [])] : [owner]
-    const allowed = new Set(owners.flatMap(id => [...(owned.get(id) ?? [])]))
-    checkOwnedStatement(text, owner, file, line, allowed, tableOwner, violations, config.contracts.data)
-  }
+  const { designedTables, checkStatement } = configuredOwnership(config)
 
   function checkData(srcDir: string, contractsDir: string): Violation[] {
     if (!existsSync(srcDir)) return []

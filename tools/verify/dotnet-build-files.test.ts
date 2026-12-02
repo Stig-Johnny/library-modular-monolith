@@ -2,20 +2,21 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
+import { candidate } from './test-support/csharp-candidate.ts'
+import { csharpCases } from './test-support/csharp-cases.ts'
 
 import * as legacyDotnetBuildFiles from './dotnet-build-files.ts'
 import { PINNED_BUILD_FILES } from './dotnet-build-files.ts'
 
-const cases = gateCases(import.meta.filename)
+const cases = csharpCases(import.meta.filename)
 const test = cases.test
 const temporary = cases.temporary
-const checkAncestors = cases.entry(legacyDotnetBuildFiles.checkAncestors)
+const checkAncestors = cases.entry(legacyDotnetBuildFiles.checkAncestors, candidate.checkAncestors)
 const checkCSharp = cases.entry(legacyDotnetBuildFiles.checkCSharp)
-const checkCSharpPlacement = cases.entry(legacyDotnetBuildFiles.checkCSharpPlacement)
-const checkDotnetTree = cases.entry(legacyDotnetBuildFiles.checkDotnetTree)
-const checkLockFile = cases.entry(legacyDotnetBuildFiles.checkLockFile)
-const checkProject = cases.entry(legacyDotnetBuildFiles.checkProject)
+const checkCSharpPlacement = cases.entry(legacyDotnetBuildFiles.checkCSharpPlacement, candidate.checkCSharpPlacement)
+const checkDotnetTree = cases.entry(legacyDotnetBuildFiles.checkDotnetTree, candidate.checkDotnetTree)
+const checkLockFile = cases.entry(legacyDotnetBuildFiles.checkLockFile, candidate.checkLockFile)
+const checkProject = cases.entry(legacyDotnetBuildFiles.checkProject, candidate.checkProject)
 
 const repo = path.resolve(import.meta.dirname, '../..')
 

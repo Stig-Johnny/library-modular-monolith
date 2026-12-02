@@ -1,0 +1,29 @@
+import { validateLibraryConfig } from './engine/config.ts'
+import { validateBuildPolicy } from './engine/policy-data.ts'
+import { reviewedConfig } from './engine/config-snapshot.ts'
+
+// CI selects the root and project independently of the policy it asks the gate to check.
+export const BUILD_TARGET = { root: 'apps/dotnet', project: 'tests/Library.Tests/Library.Tests.csproj' } as const
+
+// The standalone pre-build gate uses two reviewed documents from the same revision.
+const libraryHash = 'f18e6dd346db56ee513f930359d2eb6e383f46ffc238cf74e6243a3e32295167'
+const buildHash = '750955f9029e7343d29258071972629c244c107ee8fdb6794fb4693b03738243'
+
+export function bindBuildTarget(libraryInput: unknown, readBuild: () => unknown) {
+  const library = validateLibraryConfig(libraryInput)
+  if (library.roots.dotnet !== BUILD_TARGET.root) throw new Error('configured .NET root differs from build target')
+  const build = validateBuildPolicy(readBuild(), BUILD_TARGET.project)
+  const { composition, kernel, domains } = library.modules
+  for (const module of [composition, kernel, ...domains]) {
+    const project = library.roots.dotnetSource + '/' + module.dotnetProject + '/' + module.dotnetProject + '.csproj'
+    if (!build.pins.some(pin => pin.path === project)) throw new Error('configured project is missing a build pin: ' + project)
+  }
+  const testRoot = library.roots.dotnetTests + '/' + library.dotnet.testAssembly + '/'
+  if (!BUILD_TARGET.project.startsWith(testRoot)) throw new Error('configured test project differs from build target')
+  return { library, build }
+}
+
+export function checkReviewedBuildTarget(repo: string): void {
+  bindBuildTarget(reviewedConfig(repo, 'tools/verify/config/library.json', libraryHash),
+    () => reviewedConfig(repo, 'tools/verify/config/dotnet-build.json', buildHash))
+}

@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
+import { candidate } from './test-support/csharp-candidate.ts'
+import { csharpCases } from './test-support/csharp-cases.ts'
 
 import type { DotnetViolation } from './dotnet-extract.ts'
 import * as legacyDotnetTests from './dotnet-tests.ts'
 
-const cases = gateCases(import.meta.filename)
+const cases = csharpCases(import.meta.filename)
 const test = cases.test
 const temporary = cases.temporary
-const checkDotnetTests = cases.entry(legacyDotnetTests.checkDotnetTests)
+const checkDotnetTests = cases.entry(legacyDotnetTests.checkDotnetTests, candidate.checkDotnetTests)
 
 const repo = path.resolve(import.meta.dirname, '../..')
 

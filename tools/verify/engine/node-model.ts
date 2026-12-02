@@ -6,6 +6,7 @@ import type { ImportGraph } from '../imports.ts'
 import type { Location } from '../layout.ts'
 import type { LibraryConfig } from './config.ts'
 import type { Manifest } from './manifest-grammar.ts'
+import { configuredPlaceEdges } from './model-edges.ts'
 import { compare, contractEdges, renderDiagrams as markdown, summaryLine,
   type ExtractResult, type ModelDiagram, type Place } from './model-format.ts'
 
@@ -22,13 +23,7 @@ export function configuredModel(config: LibraryConfig,
   const names = [modules, ...componentCharts.values(), events]
   const arrow = (from: string, to: string) => from + ' --> ' + to
 
-  function placeEdges(from: Place, to: Place) {
-    const crossing = from.module !== to.module
-    const target = crossing ? to.module : to.component
-    const component = componentCharts.has(from.module) && from.component !== null &&
-      target !== null && (crossing || target !== from.component) ? arrow(from.component, target) : null
-    return { module: crossing ? arrow(from.module, to.module) : null, component }
-  }
+  const placeEdges = (from: Place, to: Place) => configuredPlaceEdges(componentCharts, from, to)
 
   function extractDiagrams(srcDir: string, contractsDir: string): ModelDiagram[] {
     const contracts = loadContracts(contractsDir)

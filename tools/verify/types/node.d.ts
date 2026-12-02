@@ -69,6 +69,12 @@ declare module 'node:crypto' {
 }
 
 declare module 'node:fs' {
+  export const constants: { O_RDONLY: number; O_NOFOLLOW: number; O_NONBLOCK: number }
+  export function openSync(path: string, flags: number): number
+  export function closeSync(fd: number): void
+  export function fstatSync(fd: number): Stats & { size: number }
+  export function readSync(fd: number, buffer: Uint8Array, offset: number, length: number, position: number | null): number
+  export function cpSync(source: string, destination: string, options: { recursive: boolean; filter?: (source: string) => boolean }): void
   interface Stats {
     isFile(): boolean
     isDirectory(): boolean
@@ -95,6 +101,12 @@ declare module 'node:fs' {
   export function symlinkSync(target: string, path: string, type?: 'dir' | 'file' | 'junction'): void
   export function readlinkSync(path: string): string
   export function rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void
+}
+declare module 'node:util' {
+  export class TextDecoder {
+    constructor(label: string, options: { fatal: boolean })
+    decode(bytes: Uint8Array): string
+  }
 }
 
 // J07-3: the patron-profile web layer serves its routes (G2 allows node:http in web/ only).
@@ -146,10 +158,15 @@ interface ImportMeta {
 declare const console: { log(...values: unknown[]): void }
 
 declare const process: {
+  readonly execPath: string
   readonly argv: string[]
   readonly env: Record<string, string | undefined>
   exitCode: number | undefined
   readonly stdout: { write(text: string): boolean }
+}
+declare module 'node:child_process' {
+  export function spawnSync(command: string, args: string[], options: { cwd: string; encoding: 'utf8'; env: Record<string, string> }):
+    { status: number | null; stdout: string; stderr: string; error?: Error }
 }
 
 declare function structuredClone<T>(value: T): T

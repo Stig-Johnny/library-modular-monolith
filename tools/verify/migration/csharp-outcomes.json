@@ -1,0 +1,18 @@
+{
+  "dotnet-build-files": {
+    "checkAncestors": "e8a55f1a2e945d585b7344e94c36eb698c576c84e7b74ed8d05fa995f696a76a",
+    "checkCSharp": "1128512d4093456d04a733315d8d01ee58d1dc8dc3acd0b7a307adc3c7157a50",
+    "checkCSharpPlacement": "fea71200263b399371c580f345a52744e6990eae1ab0b23e04c17299e93a1b82",
+    "checkDotnetTree": "3a79c67ec443bf16dc99b17c3b7b4be6d4cb328966f9c214ff10a7969bcbe097",
+    "checkLockFile": "4bfc1d032f72fd5d7699445f15122b8e96bb0f8842d214228b67a56d0ee42ea5",
+    "checkProject": "5779b08ee0a708deccdf7cb0ff7e2a6ab4c6552475459606a1708be4813880b7"
+  },
+  "dotnet-extract": {
+    "dotnetSummaryLines": "ec587c77a492ff8247a6a0952ef4ee6f8573d67fe7ba6a53c8d053cbd0d54ded",
+    "extractDotnet": "f442aafe1aff9662560a94f8661e9224fe9a43a5c3407d1c7117513bd5587fcc",
+    "plainString": "459c87793722113a790bfbbfad1bdcd592d9242a2d2be07eab1cc692a78d54ef"
+  },
+  "dotnet-tests": {
+    "checkDotnetTests": "882775264221a3e09b67c1ce25525cb19a60ea95a902047528d704b30c528bf4"
+  }
+}

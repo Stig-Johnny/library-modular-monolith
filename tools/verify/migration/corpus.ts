@@ -63,10 +63,10 @@ export function corpus(repo: string, commit: string): CorpusCase[] {
   }
   add('real/contracts', (g) => g.loadContracts(contracts))
   add('real/standards', (g) => g.checkStandards(src, tests, repo))
-  add('real/dotnet', (g) => g.extractDotnet(path.join(repo, 'apps/dotnet/src'), contracts))
-  add('real/dotnet-tests', (g) => g.checkDotnetTests(path.join(repo, 'apps/dotnet/tests')))
+  add('real/dotnet', (g) => g.extractDotnet(path.join(repo, 'apps/dotnet/src'), contracts), true)
+  add('real/dotnet-tests', (g) => g.checkDotnetTests(path.join(repo, 'apps/dotnet/tests')), true)
   add('real/parity', (g) => g.checkParity(repo))
-  add('real/dotnet-report', (g) => g.runDotnet(repo, contracts))
+  add('real/dotnet-report', (g) => g.runDotnet(repo, contracts), true)
 
   const projects = new Set<string>()
   for (const file of filesBelow(fixtures)) {

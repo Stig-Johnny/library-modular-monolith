@@ -52,7 +52,7 @@ function summarize(ids: Ids) {
   }))
 }
 
-export function gateCases(suiteFile: string) {
+export function gateCases(suiteFile: string, observe?: (entry: string, id: string, outcome: unknown) => void) {
   const suite = path.basename(suiteFile, '.test.ts')
   const inputs = caseInputs(path.resolve(import.meta.dirname, '../../..'))
   const titles = new Set<string>()
@@ -78,7 +78,12 @@ export function gateCases(suiteFile: string) {
       const observed = ids.get(legacy.name) ?? []
       observed.push(id)
       ids.set(legacy.name, observed)
-      return candidate === undefined ? legacy(...args) : compareOutcomes(id, () => legacy(...args), () => candidate(...args), differences)
+      const run = () => candidate === undefined ? legacy(...args) : compareOutcomes(id, () => legacy(...args), () => candidate(...args), differences)
+      if (!observe) return run()
+      const outcome = capture(run)
+      observe(legacy.name, id, outcome.returned ? outcome : { returned: false, error: errorDetails(outcome.error) })
+      if (outcome.returned) return outcome.value
+      throw outcome.error
     }
   }
 
