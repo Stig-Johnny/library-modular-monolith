@@ -396,21 +396,13 @@ function byStart(left: { start: number }, right: { start: number }): number {
  * - Calls (J9): every `.exec` and `.prepare` property, and every 'exec' or 'prepare' string token; the argument
  *   only for a plain call with one string literal; `checked` only for J06's exact shape (isCheckedPrepare).
  */
-export const legacyScanTree = function scanTree(sourceFile: TS.SourceFile): Scanned {
+export const legacyScanTree = function scanTree(sourceFile: TS.SourceFile): Scanned<LegacyCallName> {
   return readTree(sourceFile, legacyNames)
 }
 
-/** The repository facade keeps the existing literal union for call.name. */
-function repositoryNames(): SqlNames<LegacyCallName> {
-  const bindings = repositoryPolicy().library.node.bindings
-  const { execute, prepare } = bindings
-  if (execute !== 'exec' || prepare !== 'prepare') throw new Error('unsupported Library scanner call names')
-  return configuredSqlNames<LegacyCallName>({ ...bindings, execute, prepare })
-}
-
-let namesForRepository: SqlNames<LegacyCallName> | undefined
-export function scanTree(sourceFile: TS.SourceFile): Scanned {
-  namesForRepository ??= repositoryNames()
+let namesForRepository: SqlNames<string> | undefined
+export function scanTree(sourceFile: TS.SourceFile): Scanned<string> {
+  namesForRepository ??= configuredSqlNames(repositoryPolicy().library.node.bindings)
   return readBoundTree(sourceFile, namesForRepository)
 }
 

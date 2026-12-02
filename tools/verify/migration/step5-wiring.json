@@ -32,7 +32,7 @@
     "change": "The public gate binds the reviewed repository policy. The original implementation remains independently callable by the migration harness."
   },
   "tools/verify/g3-events.ts": {
-    "sha256": "c91124482087eb4c4ae271ef43b2d4f6b028259537a132255c8d4e8acf46992c",
+    "sha256": "705f9c6b104fabc3bba3054cdb4dd4810a3d24c0503583cd24087cfa69aba678",
     "change": "The public gate binds the reviewed repository policy. The original implementation remains independently callable by the migration harness."
   },
   "tools/verify/g4-data.ts": {
@@ -52,7 +52,7 @@
     "change": "Re-export the shared contract-edge operation from its neutral module."
   },
   "tools/verify/imports.ts": {
-    "sha256": "ab19f6a7d0ea32b109a987f1b001e667c8f30f7bba2936378970f88a1892bd45",
+    "sha256": "72cb0f9b7c83d609caf5e6e642efc4a6fe52056428a332f47542202a174a33b9",
     "change": "Bind the public scanner and import graph to repository names through the same parser."
   },
   "tools/verify/layout.ts": {
@@ -64,7 +64,7 @@
     "change": "Supply fixed engine classifications with authenticated repository notes."
   },
   "tools/verify/source.ts": {
-    "sha256": "cedf643df23e7ca3570fb8cd9aabfdf583c18e184d4e63124ca0290eb17bf289",
+    "sha256": "5bdda6ef2dfb7ea90809dd32dc0ad6930357dad6c14f00fc458987187b2b5af0",
     "change": "Bind the public scanner to repository SQL names. Preserve the independent original predicate behind the reviewed single parser loader."
   },
   "tools/verify/test-parity.ts": {

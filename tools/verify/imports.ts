@@ -7,7 +7,7 @@ import path from 'node:path'
 
 import { elementAt } from './checked.ts'
 import { repositoryPolicy } from './repository-config.ts'
-import { ImportError, type ImportRef, type LegacyCallName, type Scanned, type Token } from './scanned.ts'
+import { ImportError, type ImportRef, type Scanned, type Token } from './scanned.ts'
 import { parse, scanTree, tokensOf } from './source.ts'
 
 // Second review addition: relative specifiers use only these characters (URL and path agree).
@@ -23,7 +23,7 @@ export function tokenize(source: string, file: string): Token[] {
 }
 
 /** Scan one source file for imports, re-exports, dynamic-loading hazards, SQL and calls, from its syntax tree. */
-export function scanSource(source: string, file: string): Scanned {
+export function scanSource(source: string, file: string): Scanned<string> {
   return scanTree(parse(source, file))
 }
 
@@ -35,6 +35,10 @@ export function scanImports(source: string, file: string): ImportRef[] {
 export type Resolved =
   | { kind: 'file'; path: string }
   | { kind: 'builtin'; name: string }
+
+function repositorySourceLabel(): string {
+  return path.basename(repositoryPolicy().library.roots.nodeSource)
+}
 
 /** Resolve one specifier against a file inside srcDir. */
 export function resolveImport(
@@ -62,7 +66,7 @@ export function resolveImport(
     }
     const relative = path.relative(root, resolved)
     if (relative.startsWith('..') || path.isAbsolute(relative)) {
-      const label = sourceLabel ?? path.basename(repositoryPolicy().library.roots.nodeSource)
+      const label = sourceLabel ?? repositorySourceLabel()
       throw new Error(`import leaves ${label}: ${specifier}`)
     }
     let target
@@ -119,7 +123,7 @@ export type ImportSqlTemplate = { file: string; line: number; text: string }
 
 export type ImportSqlMisuse = { file: string; line: number; otherTag: boolean }
 
-export type ImportCall<Name extends string = LegacyCallName> = {
+export type ImportCall<Name extends string = string> = {
   file: string
   line: number
   name: Name
@@ -127,7 +131,7 @@ export type ImportCall<Name extends string = LegacyCallName> = {
   checked: boolean
 }
 
-export type ImportGraph<Name extends string = LegacyCallName> = {
+export type ImportGraph<Name extends string = string> = {
   files: string[]
   edges: ImportEdge[]
   others: string[]
@@ -138,8 +142,8 @@ export type ImportGraph<Name extends string = LegacyCallName> = {
 }
 
 /** Build the import graph for every .ts file under srcDir, plus everything else. */
-export function buildImportGraph(srcDir: string): ImportGraph {
-  return readImportGraph(srcDir, scanSource)
+export function buildImportGraph(srcDir: string): ImportGraph<string> {
+  return readImportGraph(srcDir, scanSource, repositorySourceLabel())
 }
 
 /** Resolution and graph ordering are common to readers with different source bindings. */
