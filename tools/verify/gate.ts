@@ -1,10 +1,11 @@
 // Shared by every gate. Review addition (J03): G1 and G2 each carried a copy of edgeSet, the
 // ImportError-to-violation block and the sort; one copy lives here so the clone gate (G6) has
 // nothing to find.
-import { requireContract, type Contract } from './contracts.ts'
 import { buildImportGraph, type ImportGraph } from './imports.ts'
 import { ImportError } from './scanned.ts'
 import { relativeName } from './layout.ts'
+
+export { edgeSet } from './engine/node-domain.ts'
 
 export type Violation = {
   gate: 'G1' | 'G2' | 'G3' | 'G4'
@@ -13,15 +14,6 @@ export type Violation = {
   file: string
   line: number
   message: string
-}
-
-/** The edges of a flowchart contract as "from -> to" strings. */
-export function edgeSet(contracts: Contract[], name: string): Set<string> {
-  const contract = requireContract(contracts, 'flowchart', name)
-  if (contract.kind !== 'flowchart') {
-    throw new Error(`contract ${name} is not a flowchart`)
-  }
-  return new Set(contract.edges.map((edge) => `${edge.from} -> ${edge.to}`))
 }
 
 /** A scanner error (ImportError) as a location and message relative to `base`; rethrows anything else. */

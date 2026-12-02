@@ -1,26 +1,20 @@
 import path from 'node:path'
 import { elementAt } from './checked.ts'
+import { configuredLayout, relativeName, type Location } from './engine/node-layout.ts'
+import { repositoryPolicy } from './repository-config.ts'
 
-export type Location = {
-  module: string
-  component: string | null
-  layer: string | null
-  role: 'main' | 'commons' | 'face' | 'layer' | 'factory' | 'root' | 'manifest'
+export { relativeName, type Location } from './engine/node-layout.ts'
+let repositoryLayout: ReturnType<typeof configuredLayout> | undefined
+export function locate(file: string, srcDir: string): Location | null {
+  repositoryLayout ??= configuredLayout(repositoryPolicy().library)
+  return repositoryLayout(file, srcDir)
 }
 
 const LENDING_COMPONENTS = new Set(['patron', 'book', 'dailysheet', 'patronprofile'])
 const LAYERS = new Set(['domain', 'application', 'infrastructure', 'web'])
 
-/** The path relative to srcDir with "/" separators, as used in every message. */
-export function relativeName(file: string, srcDir: string): string {
-  return path
-    .relative(path.resolve(srcDir), path.resolve(file))
-    .split(path.sep)
-    .join('/')
-}
-
-/** Read a file's place in src/ from the table in the verification docs. */
-export function locate(file: string, srcDir: string): Location | null {
+/** Frozen for the Step 5 oracle and its reviewed G6 exception. */
+export const legacyLocate = function locate(file: string, srcDir: string): Location | null {
   const relative = relativeName(file, srcDir)
   if (
     relative === '' ||

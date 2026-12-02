@@ -5,7 +5,7 @@ import { candidate } from './test-support/csharp-candidate.ts'
 import { csharpCases } from './test-support/csharp-cases.ts'
 
 import type { DotnetViolation } from './dotnet-extract.ts'
-import * as legacyDotnetTests from './dotnet-tests.ts'
+import * as legacyDotnetTests from './fixtures/v7-legacy/dotnet-tests.ts'
 
 const cases = csharpCases(import.meta.filename)
 const test = cases.test

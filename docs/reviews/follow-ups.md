@@ -98,3 +98,9 @@ was about was removed). Fix one, then mark it done with the pull request that fi
 | # | Finding | State |
 |---|---|---|
 | 161-1 | The configured build gate enforces its protected dotfiles but names Library’s `.editorconfig` and `.gitignore` in a refusal. Derive the message from the configured pins when migrating diagnostics. | Addressed in #163. The configured build gate lists the protected dotfiles for that repository, including their paths, and also covers an empty list. |
+
+## V-7 Step 5 (#166)
+
+| # | Finding | State |
+|---|---|---|
+| 166-1 | The production dependency check allows `readFileSync` by name. Calls reachable from the app test facades use read-only forms, and the verifier’s ambient declarations accept only a path and an optional `'utf8'` encoding. If those declarations gain an options object, consider checking its `flag` argument for write access. | open |

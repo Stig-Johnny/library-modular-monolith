@@ -5,9 +5,8 @@ import { policyCases as gateCases } from './test-support/policy-cases.ts'
 
 import * as legacyContracts from './contracts.ts'
 import { ContractError, type SequenceContract } from './contracts.ts'
-import * as legacyFlows from './flows.ts'
-import { configuredFlows } from './engine/flows.ts'
-import { loadReviewedLibraryConfig } from './repository-build-target.ts'
+import * as legacyFlows from './fixtures/v7-legacy/flows.ts'
+import * as candidate from './flows.ts'
 import { FlowLogError, WEB_PARTICIPANTS, type FlowMode, type FlowRecord } from './flows.ts'
 import type { FlowRecorder } from '../../apps/node/src/commons/index.ts'
 
@@ -15,11 +14,10 @@ const cases = gateCases(import.meta.filename)
 const test = cases.test
 const temporary = cases.temporary
 const extractContracts = cases.entry(legacyContracts.extractContracts)
-const candidate = configuredFlows(loadReviewedLibraryConfig(path.resolve(import.meta.dirname, '../..')))
 const checkAppFlows = cases.entry(legacyFlows.checkAppFlows, candidate.checkAppFlows)
 const compareFlow = cases.entry(legacyFlows.compareFlow, candidate.compareFlow)
 const loadFlows = cases.entry(legacyFlows.loadFlows)
-const parseFlowArgs = cases.entry(legacyFlows.parseFlowArgs)
+const parseFlowArgs = cases.entry(legacyFlows.parseFlowArgs, candidate.parseFlowArgs)
 const readFlowLog = cases.entry(legacyFlows.readFlowLog)
 
 const architectureDir = path.resolve(import.meta.dirname, '../../docs/architecture')

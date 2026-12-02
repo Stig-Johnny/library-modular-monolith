@@ -163,6 +163,7 @@ declare const process: {
   readonly argv: string[]
   readonly env: Record<string, string | undefined>
   exitCode: number | undefined
+  exit(code: number): never
   readonly stdout: { write(text: string): boolean }
 }
 declare module 'node:child_process' {

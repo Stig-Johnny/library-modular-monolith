@@ -5,7 +5,7 @@ import path from 'node:path'
 import { candidate } from './test-support/csharp-candidate.ts'
 import { csharpCases } from './test-support/csharp-cases.ts'
 
-import * as legacyDotnetBuildFiles from './dotnet-build-files.ts'
+import * as legacyDotnetBuildFiles from './fixtures/v7-legacy/dotnet-build-files.ts'
 import { PINNED_BUILD_FILES } from './dotnet-build-files.ts'
 
 const cases = csharpCases(import.meta.filename)

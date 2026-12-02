@@ -3,7 +3,7 @@ import path from 'node:path'
 import { loadContracts } from '../contracts.ts'
 import { edgeSet, graphOrViolation, sortViolations, type Violation } from '../gate.ts'
 import { findCycles, type ImportEdge, type ImportGraph } from '../imports.ts'
-import { relativeName, type Location } from '../layout.ts'
+import { relativeName, type Location } from './node-layout.ts'
 import type { LibraryConfig } from './config.ts'
 
 type Finding = [rule: string, message: string]

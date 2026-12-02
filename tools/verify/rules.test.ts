@@ -5,17 +5,15 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { policyCases as gateCases } from './test-support/policy-cases.ts'
 
-import { configuredKind } from './engine/rule-register.ts'
-import { loadRepositoryConfig } from './repository-config.ts'
-import * as legacyRules from './rules.ts'
-import { RULES } from './rules.ts'
+import * as legacyRules from './fixtures/v7-legacy/rules.ts'
+import { kindOf as productionKind, RULES } from './rules.ts'
 
 const cases = gateCases(import.meta.filename)
 const test = cases.test
 
 const verifyDir = import.meta.dirname
 const repo = path.resolve(verifyDir, '../..')
-const kindOf = cases.entry(legacyRules.kindOf, configuredKind(loadRepositoryConfig(repo).library.roots.verifier))
+const kindOf = cases.entry(legacyRules.kindOf, productionKind)
 
 /** A rule id as a gate writes it: a quoted literal such as 'G8-cast-reason'. */
 const RULE_LITERAL = /'((?:G[1-8]|CS|NET|PARITY)-[a-z][a-z0-9-]*)'/g

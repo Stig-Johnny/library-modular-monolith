@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
-import { scanSource, tokenize } from './imports.ts'
+import { scanSource, tokenize } from './fixtures/v7-legacy/imports.ts'
 import { ImportError } from './scanned.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
@@ -59,7 +59,7 @@ test('V-7: shared traversal reproduces the independent Step 1 VM reader baseline
   }
   const measured = {
     real: measure([...files('apps/node/src'), ...files('apps/node/test')]),
-    fixtures: measure(files('tools/verify/fixtures')),
+    fixtures: measure(files('tools/verify/fixtures').filter(file => !file.startsWith('tools/verify/fixtures/v7-legacy/'))),
     verifier: measure(originals, archived),
   }
   try { assert.deepEqual(measured, pins.expected) }

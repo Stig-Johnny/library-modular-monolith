@@ -1,0 +1,78 @@
+{
+  "tools/verify/all.ts": {
+    "sha256": "07295796a38ff7e7d5ad571d1af12047e15b69061f1356784e867b54cfbb54cd",
+    "change": "Dispatch the existing entry points to the configured reporter, preserving public optional-source and filter behavior."
+  },
+  "tools/verify/dotnet-build-files.ts": {
+    "sha256": "0311eb70cc8de608ec982cd7eedcf12b492ac3237aaf49de1e4744ef1d5bea15",
+    "change": "Run the standalone checks on the same pair of authenticated policy snapshots used to validate the build target."
+  },
+  "tools/verify/dotnet-extract.ts": {
+    "sha256": "de8bdd75057cc043bd8ef1f7e26f8013002acf90d752673d1d41a9f864adfcc5",
+    "change": "Delegate extraction, namespace checking and summaries to the configured C# binder."
+  },
+  "tools/verify/dotnet-tests.ts": {
+    "sha256": "47ddd13fa34cbbc4ff56b21b025e272f454140d7cca5c51d387599ec865c5237",
+    "change": "Bind the shipped test reader to the configured test permissions."
+  },
+  "tools/verify/extract.ts": {
+    "sha256": "863fca92a9bbb1427f13faf49b0c7d668c93d0eed6954e317b671fae7ddb9ebb",
+    "change": "Render and extract through the repository engine, using the configured generator and roots."
+  },
+  "tools/verify/flows.ts": {
+    "sha256": "b4ded1902039ed148c1da3a3001bfb39cfaa476002156c4c98f0f323e704570e",
+    "change": "Read authenticated repository policy for both facade and CLI. The temporary old projection compares the same recording bytes after the configured report."
+  },
+  "tools/verify/g1-modules.ts": {
+    "sha256": "e1d1e94f82c2d199e68fbce237a2838d82aee05cc362fbdf916f39796fc05040",
+    "change": "The public gate binds the reviewed repository policy. The original implementation remains independently callable by the migration harness."
+  },
+  "tools/verify/g2-layers.ts": {
+    "sha256": "b08403378f55e052a3cefab1398e469cabc4130fca329d727cc5521239a4512c",
+    "change": "The public gate binds the reviewed repository policy. The original implementation remains independently callable by the migration harness."
+  },
+  "tools/verify/g3-events.ts": {
+    "sha256": "705f9c6b104fabc3bba3054cdb4dd4810a3d24c0503583cd24087cfa69aba678",
+    "change": "The public gate binds the reviewed repository policy. The original implementation remains independently callable by the migration harness."
+  },
+  "tools/verify/g4-data.ts": {
+    "sha256": "2e5d91837cc27eaba0abffa62fc1b3856896376ee1de025295f833e2c9a58f2d",
+    "change": "The public gate binds the reviewed repository policy. The original implementation remains independently callable by the migration harness."
+  },
+  "tools/verify/g6-clones.ts": {
+    "sha256": "e0720a3befb4744d990cb9dc3347f8454e872a30752b6ef26818cc56ba2ea7d0",
+    "change": "The public gate binds the reviewed repository policy. The original implementation remains independently callable by the migration harness."
+  },
+  "tools/verify/g8-standards.ts": {
+    "sha256": "bfe64f33229b1cd93d3efd02bcf8e9d36b1aa3a0f0d19cf7328ef6ef81a77b7f",
+    "change": "The public gate binds the reviewed repository policy. The original implementation remains independently callable by the migration harness."
+  },
+  "tools/verify/gate.ts": {
+    "sha256": "6cd45442ba4e63978a86a6b816878ffe5ca480985e32b843cac28be1d8dec03a",
+    "change": "Re-export the shared contract-edge operation from its neutral module."
+  },
+  "tools/verify/imports.ts": {
+    "sha256": "72cb0f9b7c83d609caf5e6e642efc4a6fe52056428a332f47542202a174a33b9",
+    "change": "Bind the public scanner and import graph to repository names through the same parser."
+  },
+  "tools/verify/layout.ts": {
+    "sha256": "1b45db0575e4d50167a97d23a117a1c0fe142518fd2e131612ef51df87f4a1c6",
+    "change": "Bind the public layout to the configured module tree and keep the original locate callable for comparisons."
+  },
+  "tools/verify/rules.ts": {
+    "sha256": "8fc88ac2d368b33a79991891c46259bb92bb4fe46a686131cc496a0b9360c620",
+    "change": "Supply fixed engine classifications with authenticated repository notes."
+  },
+  "tools/verify/scanned.ts": {
+    "sha256": "27daa5045b110c83281b105471bf234be58131dcf1a04fcfde5ebd818bb3dc53",
+    "change": "Public scanner result types accept configured member names. The original bindings explicitly retain the legacy names."
+  },
+  "tools/verify/source.ts": {
+    "sha256": "5bdda6ef2dfb7ea90809dd32dc0ad6930357dad6c14f00fc458987187b2b5af0",
+    "change": "Bind the public scanner to repository SQL names. Preserve the independent original predicate behind the reviewed single parser loader."
+  },
+  "tools/verify/test-parity.ts": {
+    "sha256": "322da7aeebef413678126ba7a3acc54bd23459403b3a8febd317897e26400046",
+    "change": "Bind parity roots and the default exception list to authenticated policy, retaining the caller override."
+  }
+}

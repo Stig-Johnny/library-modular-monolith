@@ -4,7 +4,7 @@ import path from 'node:path'
 import { candidate } from './test-support/csharp-candidate.ts'
 import { csharpCases } from './test-support/csharp-cases.ts'
 
-import * as legacyDotnetExtract from './dotnet-extract.ts'
+import * as legacyDotnetExtract from './fixtures/v7-legacy/dotnet-extract.ts'
 import { type DotnetResult } from './dotnet-extract.ts'
 
 const cases = csharpCases(import.meta.filename)

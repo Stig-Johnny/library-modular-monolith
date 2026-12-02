@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { policyCases as gateCases } from './test-support/policy-cases.ts'
-import { candidate } from './test-support/node-candidate.ts'
 
-import * as legacyAll from './all.ts'
-import { type StandardsOptions } from './all.ts'
+import * as legacyAll from './fixtures/v7-legacy/all.ts'
+import * as candidate from './all.ts'
 import { elementAt } from './checked.ts'
 
 const cases = gateCases(import.meta.filename)
 const test = cases.test
-const droppedLine = cases.entry(legacyAll.droppedLine)
-const parseWithout = cases.entry(legacyAll.parseWithout)
+const droppedLine = cases.entry(legacyAll.droppedLine, candidate.droppedLine)
+const parseWithout = cases.entry(legacyAll.parseWithout, candidate.parseWithout)
 const repositoryStandards = cases.entry(legacyAll.repositoryStandards, candidate.repositoryStandards)
 const runAll = cases.entry(legacyAll.runAll, candidate.runAll)
 
@@ -100,7 +99,7 @@ test('E: the real repository parses its contracts and passes', () => {
 })
 
 /** G6 and G8 on a fixture project: no clone roots, so only G8 reads it. */
-function fixtureStandards(project: string): StandardsOptions {
+function fixtureStandards(project: string): candidate.StandardsOptions {
   return { repo: project, cloneRoots: [], cloneExceptions: [], today: '2026-11-30' }
 }
 

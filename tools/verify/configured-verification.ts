@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { droppedLine, readWithout } from './all.ts'
+import { droppedLine, readWithout } from './engine/report.ts'
 import { configuredDotnet } from './configured-dotnet.ts'
 import { configuredNode } from './configured-node.ts'
 import { configuredRules } from './engine/rule-register.ts'
 import type { loadRepositoryConfig } from './repository-config.ts'
 
-/** Side-by-side command composition for a validated repository. Both reports use the same policy. */
+/** Production command composition for a validated repository. Both reports use the same policy. */
 export function configuredVerification(policy: ReturnType<typeof loadRepositoryConfig>) {
   const { library, build, parity, notes } = policy
   const node = configuredNode(library)
@@ -26,5 +26,5 @@ export function configuredVerification(policy: ReturnType<typeof loadRepositoryC
     if (without !== null) print(droppedLine(without, result.dropped + managed.dropped))
     return Math.max(result.exitCode, managed.exitCode)
   }
-  return { command, rules }
+  return { node, dotnet, command, rules }
 }

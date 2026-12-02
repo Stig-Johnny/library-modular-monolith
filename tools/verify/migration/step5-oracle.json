@@ -1,0 +1,70 @@
+{
+  "all.ts": {
+    "original": "2299981f5937eb05b725495f485d327343785d0a1863023479c8785b0113e08b",
+    "archive": "bcd4ea241a82ccf734c070ec0a095ab1ac2bb4ee0166db3d99e3adfb8ecf758a"
+  },
+  "dotnet-build-files.ts": {
+    "original": "05928a55baf3e5597af623a576b6645d65b318aef2449edb32b3c1a71e63d3b0",
+    "archive": "6db5eab33181ecdbdb54909e0387751bc314c594eb20269f9bc23e329c23ad14"
+  },
+  "dotnet-extract.ts": {
+    "original": "9dd9f80d6624d3f69d4907d7fdd7ed7bfd28341217ff37fca103c313a4ec1d0f",
+    "archive": "20c9d8f8dcda725b92c242af026453bbb168350ed296ff6002fc079e05d42c48"
+  },
+  "dotnet-tests.ts": {
+    "original": "c1dbd5efa677a3b70c326fcbc4355df2792b02d355c8d70a9fdf28e26be15f97",
+    "archive": "e7c4ee9fce3693b471516b8a8342fa71e7f16e5b996ed34e4a82c48a9a0c821d"
+  },
+  "extract.ts": {
+    "original": "5dc8671f29181b1147f310425e8511bb5f2eeb39b6af5c40e2948fbeffd13cda",
+    "archive": "dd58ecc592961128d74f40d0d1bb8359df2a1755f5f58766b72b0439d9f1c7db"
+  },
+  "flows.ts": {
+    "original": "64bb486c43291f1f4c33775710e7f2af3cff9f7c605ad0d74e0862a1f3879f11",
+    "archive": "82062f11c6e914eb4786fd64128c82f65ee2c89f5b815efe4ace608cb90d7cc2"
+  },
+  "g1-modules.ts": {
+    "original": "51ce9db8e08aecdd162fc9c39874171da6972d956370bee2e66142d22a8d1fe7",
+    "archive": "5de0ccbeb835bdb7ac0b9a6c532fa08c661b9822f9277ebb97d08f2525fca5e3"
+  },
+  "g2-layers.ts": {
+    "original": "0bfd58ef8a74c067317abbac27929ba0bab637bc5693f7df4cc915838095c66b",
+    "archive": "247ad90c54a7e57fc12b9713c6d963a6fe6699070c52701dcabe9bf0f233ceed"
+  },
+  "g3-events.ts": {
+    "original": "ceebffd44101b4674919d304aadbc8acfde4052d6701ab39765501e99691369f",
+    "archive": "2819f8bd375956666d096b14836b708e16908e60bdd262f65e51b937be23a8fc"
+  },
+  "g4-data.ts": {
+    "original": "1843ea0a8ef2ef154f8b2ff9ecc2170be9592ed0a26aef9c392a71ce8c18e60c",
+    "archive": "b13a671bccc2dfdc4e45038d010496a74596cc81e828c208bc0f88a68a0403b9"
+  },
+  "g6-clones.ts": {
+    "original": "70beb5447e37bd1eddcc3f8d05657acc8fe773a57fc1732028967de0b45e347f",
+    "archive": "36edca6be227f885747597b12bcce6d3b62871dc5939d8f284475f33d9fb249b"
+  },
+  "g8-standards.ts": {
+    "original": "21ed8df8d7fc67af9378453fb7f338fedff040b4509f332221e08f5b7caa2d40",
+    "archive": "46ecce814e15890106ad268cbe9d71947375561ba8798b3519a901da98c15314"
+  },
+  "gate.ts": {
+    "original": "f2fa9a4bacd6586b6f01518cdc52a5c4bb574a387d3eec7190b4efc86218365b",
+    "archive": "2ecac949b9336d12e4cd5649427b44fe32c375e5f387e97ddd72152fa6adb6a6"
+  },
+  "imports.ts": {
+    "original": "764bcd4d75799794a11763d1267d3a503db172a7e1b63c8b8cb49b1648ebd552",
+    "archive": "43eb6d396330112137b06c95f3ad92c8bec853b9347c368f3dcbf0592b4f462d"
+  },
+  "layout.ts": {
+    "original": "a9d823149f8df4843110e80d3b58f157d0f45f5c3394dee0487abf46437330ba",
+    "archive": "6488161f9edd09a1d3728fa42e60e8809d95e18c0235fd5939038ef27e87f553"
+  },
+  "rules.ts": {
+    "original": "dd9f9cef90159a6d39f0d482a1f93709f3bb918fdf898121bf98288d32e18ef8",
+    "archive": "dd9f9cef90159a6d39f0d482a1f93709f3bb918fdf898121bf98288d32e18ef8"
+  },
+  "test-parity.ts": {
+    "original": "b6c01146de140ef7f5e3ee5680924b4a2308d64c8067362d2471bd57186e022f",
+    "archive": "968a17f0bc639751151f9ef377aff631541948f93ad484fbf7d1e82233083020"
+  }
+}

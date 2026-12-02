@@ -11,6 +11,8 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { elementAt } from './checked.ts'
+import { configuredSqlNames } from './engine/sql-names.ts'
+import { repositoryPolicy } from './repository-config.ts'
 import {
   ImportError,
   checkCharacters,
@@ -394,8 +396,14 @@ function byStart(left: { start: number }, right: { start: number }): number {
  * - Calls (J9): every `.exec` and `.prepare` property, and every 'exec' or 'prepare' string token; the argument
  *   only for a plain call with one string literal; `checked` only for J06's exact shape (isCheckedPrepare).
  */
-export function scanTree(sourceFile: TS.SourceFile): Scanned {
+export const legacyScanTree = function scanTree(sourceFile: TS.SourceFile): Scanned<LegacyCallName> {
   return readTree(sourceFile, legacyNames)
+}
+
+let namesForRepository: SqlNames<string> | undefined
+export function scanTree(sourceFile: TS.SourceFile): Scanned<string> {
+  namesForRepository ??= configuredSqlNames(repositoryPolicy().library.node.bindings)
+  return readBoundTree(sourceFile, namesForRepository)
 }
 
 type TreeNames<Name extends string> = {

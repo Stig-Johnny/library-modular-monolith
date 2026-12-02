@@ -4,9 +4,11 @@ import path from 'node:path'
 import { elementAt, group } from '../checked.ts'
 import { loadContracts, type Contract } from '../contracts.ts'
 import { codeView, csTokens, lineAt, type CsToken } from './dotnet-code.ts'
-import { relativeName } from '../layout.ts'
+import { relativeName } from './node-layout.ts'
 import type { Violation } from '../gate.ts'
-import type { DotnetLayout } from './dotnet-layout.ts'
+import type { LibraryConfig } from './config.ts'
+import { configuredDotnetLayout, type DotnetLayout } from './dotnet-layout.ts'
+import { configuredOwnership } from './sql-ownership.ts'
 import { compare, contractEdges, summaryLine, type Comparison, type Place } from './model-format.ts'
 
 /** A finding in a C# file; `file` is relative to src/, `rule` the id in tools/verify/rules.ts (D52). */
@@ -849,4 +851,32 @@ export function runDotnetExtractor(policy: DotnetExtractionPolicy) {
     extractDiagrams: (srcDir: string, contractsDir: string) => extractDiagrams(policy, srcDir, contractsDir),
     summaryDiagrams: (result: DotnetDiagrams) => result.diagrams.map(line),
   }
+}
+
+const NO_FILE_TYPES: ReadonlySet<string> = new Set()
+
+export function configuredDotnetExtractor(config: LibraryConfig, placement: { factorySuffix: string }) {
+  const layout = configuredDotnetLayout(config, placement.factorySuffix)
+  const { bindings, namespaces } = config.dotnet
+  const allowedFiles = new Set(config.dotnet.mainFileTypes)
+  const statements = new Set([bindings.execute, bindings.prepare])
+  const setters = new Set([bindings.publishes, bindings.handles])
+  const argument = (member: string) => '<' + member.charAt(0).toLowerCase() + member.slice(1) + '>'
+  const policy: DotnetExtractionPolicy = {
+    layout, contracts: config.contracts, namespaces, systemTypes: namespaces.includes('System'),
+    fileTypes: file => file === layout.mainFile ? allowedFiles : NO_FILE_TYPES,
+    manifestType: bindings.manifest, isManifest: word => word === bindings.manifest,
+    isManifestMember: word => setters.has(word),
+    manifestArgs: [argument(bindings.publishes), argument(bindings.handles)].join(', '),
+    isStatement: word => statements.has(word), ownerMethod: bindings.createOwner,
+    isOwnerMethod: word => word === bindings.createOwner,
+    tableTitle: config.diagnostics.tableType + '.' + bindings.tableList, tableProperty: bindings.tableList,
+    tablePattern: [bindings.tableList, '{', 'get', ';', '}', '=', 'new', '[', ']'],
+    factoryTypeLayer: config.node.factoryTypeImporterLayer,
+    portNames: [config.diagnostics.clock, config.diagnostics.idGenerator].join(', '),
+    ...configuredOwnership(config),
+  }
+  return { ...runDotnetExtractor(policy),
+    outsideNamespaces: (file: string, text: string, microsoft: readonly string[]) =>
+      readOutsideNamespaces(policy, file, text, microsoft) }
 }

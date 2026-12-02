@@ -6,22 +6,27 @@ import path from 'node:path'
 import test from 'node:test'
 import { readConfigFile } from './engine/config-data.ts'
 import { validateLibraryConfig } from './engine/config.ts'
-import { runAll, runDotnet, droppedLine, repositoryStandards } from './all.ts'
+import { runAll, runDotnet, droppedLine, repositoryStandards } from './fixtures/v7-legacy/all.ts'
+import { runDotnet as shippedDotnet } from './all.ts'
 import { configuredVerification } from './configured-verification.ts'
 import { loadRepositoryConfig } from './repository-config.ts'
-import { RULES } from './rules.ts'
+import { RULES } from './fixtures/v7-legacy/rules.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const policy = loadRepositoryConfig(repo)
 
 test('both CLI modes reproduce production stdout and exit status on the full checkout', () => {
-  const verifier = configuredVerification(policy)
   for (const args of [[], ['--without', 'worker']]) {
     const cli = spawnSync(process.execPath, ['--disallow-code-generation-from-strings', path.join(import.meta.dirname, 'all.ts'), ...args],
       { cwd: repo, encoding: 'utf8', env: { PATH: process.env.PATH ?? '' } })
     if (cli.error) throw cli.error
-    const lines: string[] = []
-    const status = verifier.command(repo, args, new Date().toISOString().slice(0, 10), line => lines.push(line))
+    const contracts = path.join(repo, 'docs/architecture')
+    const without = args.length ? 'worker' : null
+    const node = runAll(path.join(repo, 'apps/node/src'), contracts, repositoryStandards(repo, new Date().toISOString().slice(0, 10)), without)
+    const managed = runDotnet(repo, contracts, without)
+    const lines = [...node.lines, ...managed.lines]
+    if (without) lines.push(droppedLine(without, node.dropped + managed.dropped))
+    const status = Math.max(node.exitCode, managed.exitCode)
     assert.equal(cli.status, 0, cli.stderr + cli.stdout)
     assert.equal(status, cli.status)
     assert.equal(lines.join('\n') + '\n', cli.stdout)
@@ -71,6 +76,7 @@ test('malformed contracts with no managed tree preserve the original diagnostic,
     for (const without of [null, 'worker'] as const) {
       const node = runAll(path.join(root, policy.library.roots.nodeSource), contracts, repositoryStandards(root, day), without)
       const managed = runDotnet(root, contracts, without)
+      assert.deepEqual(shippedDotnet(root, contracts, without), managed)
       const original = [...node.lines, ...managed.lines]
       if (without) original.push(droppedLine(without, node.dropped + managed.dropped))
       const lines: string[] = []

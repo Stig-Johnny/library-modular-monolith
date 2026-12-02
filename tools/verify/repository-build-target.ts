@@ -28,8 +28,15 @@ export function loadReviewedLibraryConfig(repo: string) {
     validateLibraryConfig(reviewedConfig(directory, 'library.json', libraryHash)))
 }
 
+export function readReviewedBuildTarget(directory: number) {
+  return bindBuildTarget(reviewedConfig(directory, 'library.json', libraryHash),
+    () => reviewedConfig(directory, 'dotnet-build.json', buildHash))
+}
+
+export function loadReviewedBuildTarget(repo: string) {
+  return withConfigDirectory(repo, 'tools/verify/config', readReviewedBuildTarget)
+}
+
 export function checkReviewedBuildTarget(repo: string): void {
-  withConfigDirectory(repo, 'tools/verify/config', directory =>
-    bindBuildTarget(reviewedConfig(directory, 'library.json', libraryHash),
-      () => reviewedConfig(directory, 'dotnet-build.json', buildHash)))
+  loadReviewedBuildTarget(repo)
 }

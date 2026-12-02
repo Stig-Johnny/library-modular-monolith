@@ -10,9 +10,9 @@ import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
 import { candidate } from './test-support/node-candidate.ts'
 
-import * as legacyG1Modules from './g1-modules.ts'
+import * as legacyG1Modules from './fixtures/v7-legacy/g1-modules.ts'
 import { type Violation } from './g1-modules.ts'
-import * as legacyLayout from './layout.ts'
+import * as legacyLayout from './fixtures/v7-legacy/layout.ts'
 import { type Location } from './layout.ts'
 
 const cases = gateCases(import.meta.filename)

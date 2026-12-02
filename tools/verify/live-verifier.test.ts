@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
-import { scanSource } from './imports.ts'
+import { scanSource } from './fixtures/v7-legacy/imports.ts'
 import { filesBelow } from './migration/corpus.ts'
 import { ImportError, type Scanned } from './scanned.ts'
 import { compareOutcomes } from './test-support/gate-cases.ts'

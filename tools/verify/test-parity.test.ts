@@ -3,18 +3,15 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { policyCases as gateCases } from './test-support/policy-cases.ts'
 
-import { configuredParity } from './engine/parity.ts'
-import { loadRepositoryConfig } from './repository-config.ts'
-import * as legacyTestParity from './test-parity.ts'
+import { checkParity as productionParity } from './test-parity.ts'
+import * as legacyTestParity from './fixtures/v7-legacy/test-parity.ts'
 import { PARITY_EXCEPTIONS, type ParityResult } from './test-parity.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
-const { library, parity } = loadRepositoryConfig(repo)
 const cases = gateCases(import.meta.filename)
 const test = cases.test
 const temporary = cases.temporary
-const checkParity = cases.entry(legacyTestParity.checkParity,
-  (root, exceptions = parity) => configuredParity(library, exceptions)(root))
+const checkParity = cases.entry(legacyTestParity.checkParity, productionParity)
 const csharpNames = cases.entry(legacyTestParity.csharpNames)
 const nodeTitles = cases.entry(legacyTestParity.nodeTitles)
 
