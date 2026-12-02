@@ -86,3 +86,9 @@ was about was removed). Fix one, then mark it done with the pull request that fi
 | 146-2 | `docs/verification/README.md` (lines 92-93) overclaims "every `import` token" and "`require(` fails wherever it is written" | open (checked) |
 | 146-3 | The legacy-import test and `GATE_DIVERGENCES` | gone (#147) |
 | 147-1 to 147-4 | Plan and README wording, the `readManifest` comment | done (#149) |
+
+## V-7 Step 2 (#159)
+
+| # | Finding | State |
+|---|---|---|
+| 159-1 | If a diagram permits an incoming import to the composition root, G1 refuses the import past a face but names the kernel's face in its diagnostic. Check the wording on a renamed project when migrating diagnostics. | open |

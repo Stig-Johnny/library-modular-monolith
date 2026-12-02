@@ -65,6 +65,6 @@ test('V-7: original results and refusals on every fixture and both real apps', (
   const measured = { cases: cases.length, fixtureFiles: fixtureFiles.length, results: observed }
   const expected: unknown = JSON.parse(readFileSync(path.join(data, 'outcomes.json'), 'utf8'))
   assert.deepEqual(differences, [])
-  console.log('V-7 Node corpus comparisons: ' + compared)
+  assert.equal(compared, 1_152, 'disk cases compared with the configured Node path')
   assert.deepEqual(measured, expected)
 })

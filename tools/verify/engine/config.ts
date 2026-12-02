@@ -8,6 +8,8 @@ const identifier = spelling(/^[A-Za-z_][A-Za-z0-9_]*$/)
 const nodeName = spelling(/^[A-Za-z_$][A-Za-z0-9_$]*$/)
 const dotted = spelling(/^[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*$/)
 const builtin = spelling(/^node:[a-z0-9_]+(?:\/[a-z0-9_]+)*$/)
+// Only transaction boundaries may bypass ordinary G4 statement analysis in a Node factory.
+const transactionControl = spelling(/^(?:BEGIN(?: (?:DEFERRED|IMMEDIATE|EXCLUSIVE))?|COMMIT|ROLLBACK)$/)
 const tsFile = spelling(/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.ts$/)
 const csFile = spelling(/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.cs$/)
 const directory = spelling(/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/)
@@ -45,7 +47,7 @@ const schema = record({
       execute: nodeName, prepare: nodeName, checkedCallback: nodeName, flowWriter: nodeName }),
     factoryTypeImporterLayer: id,
     builtins: record({ composition: stringsOf(builtin), factory: stringsOf(builtin), layers: listOf(layerGrant) }),
-    mainHazards: stringsOf(dotted), factoryTransactions: stringsOf(spelling(/^[A-Z]+(?: [A-Z]+)*$/)),
+    mainHazards: stringsOf(dotted), factoryTransactions: stringsOf(transactionControl),
     tests: record({ support: relativePath, tools: stringsOf(relativePath), builtins: stringsOf(builtin),
       readers: stringsOf(nodeName), supportExtra: stringsOf(nodeName) }),
   }),

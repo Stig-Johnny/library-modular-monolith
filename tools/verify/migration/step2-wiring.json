@@ -1,6 +1,6 @@
 {
   "tools/verify/all.ts": {
-    "sha256": "e376fb7bea1976e70c1e5e2cf4769477b292d7b86b8582b5ea619763cf26c860",
+    "sha256": "36117c6908c8ca88d91a5b7ada3b7bc4af6d14cc0c9d283f995272f65bc7f79c",
     "change": "Named production readers and the existing report formatter are connected explicitly."
   },
   "tools/verify/extract.ts": {

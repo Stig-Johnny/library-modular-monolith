@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { nodeReport, type StandardsOptions, type Without } from './all.ts'
-import type { LibraryConfig } from './engine/config.ts'
+import type { Contract } from './contracts.ts'
+import { validateConfigContracts, type LibraryConfig } from './engine/config.ts'
 import { configuredLayout } from './engine/node-layout.ts'
 import { configuredStructure } from './engine/node-structure.ts'
 import { configuredReader } from './engine/node-reader.ts'
@@ -17,6 +18,7 @@ export function configuredNode(config: LibraryConfig) {
   const data = configuredData(config, locate, reader.buildImportGraph)
   const model = configuredModel(config, locate, reader.buildImportGraph, events.readManifest)
   const gates = { ...structure, ...events, ...data, ...model,
+    validateContracts: (contracts: Contract[]) => validateConfigContracts(config, contracts),
     modelLines: (src: string, contracts: string) => model.summaryDiagrams(model.extractDiagrams(src, contracts)) }
   function runAll(src: string, contracts: string, standards: StandardsOptions | null = null, without: Without = null) {
     // Fixture callers supply their own source root. Mirror its location relative to the test root.

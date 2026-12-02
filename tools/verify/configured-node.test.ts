@@ -5,10 +5,12 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { configuredNode } from './configured-node.ts'
-import { loadContracts } from './contracts.ts'
 import { readConfigFile } from './engine/config-data.ts'
-import { validateConfigContracts, validateLibraryConfig } from './engine/config.ts'
+import { validateLibraryConfig, type LibraryConfig } from './engine/config.ts'
+import { checkModules } from './g1-modules.ts'
 import { checkLayers } from './g2-layers.ts'
+import { checkEvents } from './g3-events.ts'
+import { checkData } from './g4-data.ts'
 import { loadRepositoryConfig } from './repository-config.ts'
 import { compareOutcomes } from './test-support/gate-cases.ts'
 
@@ -30,7 +32,6 @@ function newsroom() {
     for (const [file, text] of Object.entries(files)) write(file, text)
     mkdirSync(contracts, { recursive: true })
     writeFileSync(path.join(contracts, 'contracts.md'), readFileSync(path.join(spec, 'newsroom-contracts.md'), 'utf8'))
-    validateConfigContracts(config, loadContracts(contracts))
     return { root, src, contracts, config, gates: configuredNode(config), write }
   } catch (error) {
     rmSync(root, { recursive: true, force: true })
@@ -56,6 +57,29 @@ test('configured Node gates read a newsroom whose IDs, directories, layers, meth
     assert.ok(report.includes('audit/snapshot.ts') && report.includes('## workgroups'))
     assert.deepEqual(gates.locate(path.join(src, 'edition/drafts/records/load.ts'), src),
       { module: 'press', component: 'story', layer: 'storage', role: 'layer' })
+  } finally { rmSync(f.root, { recursive: true, force: true }) }
+})
+
+test('configured reports reject unresolved contract IDs before scanning or skipping source in either mode', () => {
+  const f = newsroom()
+  try {
+    const file = path.join(f.contracts, 'contracts.md')
+    const original = readFileSync(file, 'utf8')
+    for (const [before, after, error] of [
+      ['boot --> platform', 'boot --> other', 'desks: unknown reference platform'],
+      ['screen --> rules', 'other --> rules', 'tiers: unknown reference screen'],
+      ['desk --> proof', 'desk --> other', 'workgroups: unknown reference proof'],
+      ['%% contract: bulletins', '%% contract: other', 'missing flowchart: bulletins'],
+    ] as const) {
+      writeFileSync(file, original.replace(before, after))
+      for (const source of [f.src, path.join(f.root, 'absent')]) {
+        for (const without of [null, 'worker'] as const) {
+          assert.deepEqual(f.gates.runAll(source, f.contracts, null, without), {
+            lines: ['contracts: ' + error], exitCode: 1, dropped: 0,
+          })
+        }
+      }
+    }
   } finally { rmSync(f.root, { recursive: true, force: true }) }
 })
 
@@ -92,14 +116,39 @@ test('changing only policy moves scanner, layer, manifest, and layout decisions'
   } finally { rmSync(f.root, { recursive: true, force: true }) }
 })
 
-test('removing the main filesystem grant produces an observable old/new gate difference', () => {
-  const { library } = loadRepositoryConfig(repo)
-  const src = path.join(repo, library.roots.nodeSource)
-  const contracts = path.join(repo, library.roots.contracts)
-  library.node.builtins.composition = []
-  const gates = configuredNode(validateLibraryConfig(library))
-  const changed: string[] = []
-  assert.throws(() => compareOutcomes('G2 writer grant', () => checkLayers(src, contracts),
-    () => gates.checkLayers(src, contracts), changed), /gate results differ/)
-  assert.deepEqual(changed, ['G2 writer grant'])
-})
+type Gate = 'checkModules' | 'checkLayers' | 'checkEvents' | 'checkData'
+const original = { checkModules, checkLayers, checkEvents, checkData }
+const policyChanges: {
+  gate: Gate; fixture: string; rule: string; before: number; after: number
+  change: (config: LibraryConfig) => void
+}[] = [
+  { gate: 'checkModules', fixture: 'g1/commons-past-index', rule: 'G1-past-face', before: 1, after: 0,
+    change: config => { config.modules.kernel.nodeFace = 'bus.ts' } },
+  { gate: 'checkLayers', fixture: 'g2/domain-uses-fs', rule: 'G2-builtin', before: 1, after: 0,
+    change: config => {
+      const domain = config.node.builtins.layers.find(layer => layer.layer === 'domain')
+      assert.ok(domain)
+      domain.imports.push('node:fs')
+    } },
+  { gate: 'checkEvents', fixture: 'good', rule: 'G3-manifest-shape', before: 0, after: 2,
+    change: config => { config.node.bindings.manifest = 'dispatchList' } },
+  { gate: 'checkData', fixture: 'good', rule: 'G4-factory-call', before: 0, after: 1,
+    change: config => { config.node.bindings.checkedCallback = 'reviewedText' } },
+]
+
+for (const { gate, fixture, rule, before, after, change } of policyChanges) {
+  test('one policy change exposes a difference in ' + rule, () => {
+    const { library } = loadRepositoryConfig(repo)
+    const src = path.join(import.meta.dirname, 'fixtures', fixture, 'src')
+    const contracts = path.join(repo, library.roots.contracts)
+    change(library)
+    const configured = configuredNode(validateLibraryConfig(library))
+    const left = original[gate](src, contracts)
+    const right = configured[gate](src, contracts)
+    assert.equal(left.filter(finding => finding.rule === rule).length, before)
+    assert.equal(right.filter(finding => finding.rule === rule).length, after)
+    const differences: string[] = []
+    assert.throws(() => compareOutcomes(rule, () => left, () => right, differences), /gate results differ/)
+    assert.deepEqual(differences, [rule])
+  })
+}

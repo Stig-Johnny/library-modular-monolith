@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 
-import { loadContracts } from './contracts.ts'
+import { loadContracts, type Contract } from './contracts.ts'
 import { dotnetSummaryLines, extractDotnet } from './dotnet-extract.ts'
 import { checkDotnetTests } from './dotnet-tests.ts'
 import { extractActual, summaryLines } from './extract.ts'
@@ -49,6 +49,7 @@ export function droppedLine(without: 'worker', dropped: number): string {
 }
 
 type NodeGates = {
+  validateContracts?(contracts: Contract[]): void
   checkModules: typeof checkModules
   checkLayers: typeof checkLayers
   checkEvents: typeof checkEvents
@@ -110,7 +111,9 @@ export function nodeReport(
 ): RunResult {
   let contractCount: number
   try {
-    contractCount = loadContracts(contractsDir).length
+    const contracts = loadContracts(contractsDir)
+    gates.validateContracts?.(contracts)
+    contractCount = contracts.length
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     return { lines: [`contracts: ${message}`], exitCode: 1, dropped: 0 }

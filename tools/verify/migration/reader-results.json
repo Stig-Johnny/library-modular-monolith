@@ -12,7 +12,6 @@
     "dotnet-tests.test.ts",
     "dotnet-tests.ts",
     "engine/config-data.ts",
-    "engine/config.ts",
     "engine/policy-data.ts",
     "flows.test.ts",
     "flows.ts",
@@ -51,10 +50,10 @@
       "results": "3e38476a4e58362a55f314138bfb1a1812e93e1e9205576ff4847389bfdbe1da"
     },
     "verifier": {
-      "files": 35,
-      "scanned": 35,
-      "inputs": "4d1dffdd1fbc7b01ffb20f2fd452029091290e358fa91ccdfa3f25fd1d52c661",
-      "results": "c4e8be9f1b518a2ad395c0734196760633d6717cd0a1f43574a34911ddbcda05"
+      "files": 34,
+      "scanned": 34,
+      "inputs": "301e0864063af2db675a5cc4c303ec85db7196b4dcd594b7672982b98a9184e4",
+      "results": "785e381d300c1b6b5656aae4645deaa9183272d7a2158d9612cf3746cedf2b67"
     }
   }
 }
