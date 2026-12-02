@@ -23,6 +23,11 @@ export function bindBuildTarget(libraryInput: unknown, readBuild: () => unknown)
   return { library, build }
 }
 
+export function loadReviewedLibraryConfig(repo: string) {
+  return withConfigDirectory(repo, 'tools/verify/config', directory =>
+    validateLibraryConfig(reviewedConfig(directory, 'library.json', libraryHash)))
+}
+
 export function checkReviewedBuildTarget(repo: string): void {
   withConfigDirectory(repo, 'tools/verify/config', directory =>
     bindBuildTarget(reviewedConfig(directory, 'library.json', libraryHash),

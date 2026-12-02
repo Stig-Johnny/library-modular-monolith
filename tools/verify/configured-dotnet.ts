@@ -6,9 +6,14 @@ import { configuredDotnetExtractor } from './dotnet-extract.ts'
 import { configuredDotnetTests } from './dotnet-tests.ts'
 import { validateConfigContracts, type LibraryConfig } from './engine/config.ts'
 import { configuredBuild } from './engine/dotnet-build.ts'
-import type { validateBuildPolicy } from './engine/policy-data.ts'
+import { configuredParity } from './engine/parity.ts'
+import { configuredKind } from './engine/rule-register.ts'
+import type { validateBuildPolicy, validateParityPolicy } from './engine/policy-data.ts'
 
-export function configuredDotnet(library: LibraryConfig, build: ReturnType<typeof validateBuildPolicy>) {
+export function configuredDotnet(library: LibraryConfig, build: ReturnType<typeof validateBuildPolicy>,
+  exceptions: ReturnType<typeof validateParityPolicy>) {
+  const checkParity = configuredParity(library, exceptions)
+  const classify = configuredKind(library.roots.verifier)
   const extractor = configuredDotnetExtractor(library, build.placement)
   const checkTests = configuredDotnetTests(library, build, extractor.outsideNamespaces)
   const { dotnet, dotnetSource, dotnetTests } = library.roots
@@ -19,7 +24,7 @@ export function configuredDotnet(library: LibraryConfig, build: ReturnType<typeo
     return dotnetReport(repo, contracts, without, dotnet + '/' + dotnetSource, dotnet + '/' + dotnetTests, (src, docs) => {
       const result = extractor.extractDiagrams(src, docs)
       return { violations: result.violations, summary: extractor.summaryDiagrams(result) }
-    }, checkTests)
+    }, checkTests, checkParity, classify)
   }
-  return { ...extractor, ...configuredBuild(library, build), checkDotnetTests: checkTests, runDotnet }
+  return { ...extractor, checkParity, ...configuredBuild(library, build), checkDotnetTests: checkTests, runDotnet }
 }

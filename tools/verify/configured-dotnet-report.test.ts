@@ -8,9 +8,9 @@ import { loadRepositoryConfig } from './repository-config.ts'
 
 test('a configured C# report validates a present catalog before a missing source or worker filter', () => {
   const repo = path.resolve(import.meta.dirname, '../..')
-  const { library, build } = loadRepositoryConfig(repo)
+  const { library, build, parity } = loadRepositoryConfig(repo)
   library.contracts.events = 'missing-events'
-  const gates = configuredDotnet(library, build)
+  const gates = configuredDotnet(library, build, parity)
   const partial = mkdtempSync(path.join(tmpdir(), 'dotnet-partial-'))
   try {
     for (const without of [null, 'worker'] as const) {

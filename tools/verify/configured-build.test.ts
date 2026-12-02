@@ -93,6 +93,31 @@ test('the configured tree binds protected hashes and distinguishes direct packag
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
+test('the build refusal names the dotfiles pinned in this repository', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'newsroom-dotfiles-'))
+  try {
+    const policy = newsroomBuild()
+    mkdirSync(path.join(root, path.dirname(target)), { recursive: true })
+    writeFileSync(path.join(root, target), project)
+    writeFileSync(path.join(root, lockPath), lock)
+    writeFileSync(path.join(root, '.unlisted'), '')
+    function expectDotfile(message: string) {
+      assert.deepEqual(configuredBuild(config, policy).checkDotnetTree(root), [
+        { file: '.unlisted', line: 1, rule: 'NET-tree', message },
+      ])
+    }
+    expectDotfile('no dotfiles are allowed in managed (D31)')
+    for (const [file, message] of [
+      ['specs/News.Specs/.format', 'the only dotfile in managed is the pinned specs/News.Specs/.format (D31)'],
+      ['.rules', 'the only dotfiles in managed are the pinned .rules and specs/News.Specs/.format (D31)'],
+    ] as const) {
+      writeFileSync(path.join(root, file), 'reviewed')
+      policy.pins.push({ path: file, sha256: checksum('reviewed') })
+      expectDotfile(message)
+    }
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
 test('the pre-build binding rejects a renamed open method that collides with statement execution', () => {
   const policy = newsroomBuild()
   policy.placement.open = config.dotnet.bindings.execute

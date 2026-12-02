@@ -97,7 +97,8 @@ function validateRoots(config: LibraryConfig): void {
   separatePaths([roots.dotnetSource, roots.dotnetTests], '.NET subtrees')
   scopedFile(config.clones.baseline, roots.verifier, '.json')
   scopedFile(config.generator, roots.verifier, '.ts')
-  for (const file of node.tests.tools) scopedFile(file, roots.verifier, '.ts')
+  // G8 can grant only the reviewed facade files, even when the verifier directory moves.
+  references(node.tests.tools, ['contracts.ts', 'flows.ts'].map(name => roots.verifier + '/' + name), 'Node test tools')
   if (!node.tests.support.endsWith('.ts')) throw new Error('Node support must be a .ts file')
   scopedFile(dotnet.tests.support, dotnet.testAssembly, '.cs')
   nonempty(config.clones.roots, 'clone roots')
@@ -181,6 +182,11 @@ export function validateLibraryConfig(input: unknown): LibraryConfig {
   }
   const { execute: csExecute, prepare: csPrepare, createOwner } = config.dotnet.bindings
   unique([csExecute, csPrepare, createOwner], 'C# database operations')
+  // D46 allows subsets of the reviewed imports. The extra operations apply to one test support file.
+  const nodeTests = config.node.tests
+  references(nodeTests.builtins, ['node:assert/strict', 'node:fs', 'node:os', 'node:path', 'node:sqlite', 'node:test'], 'Node test builtins')
+  references(nodeTests.readers, ['existsSync', 'readFileSync'], 'Node test readers')
+  references(nodeTests.supportExtra, ['mkdtempSync', 'rmSync'], 'Node test support operations')
   // The reader and the support exception may select only the D50 operations that were reviewed.
   const tests = config.dotnet.tests
   references(tests.readers, ['File.ReadAllText', 'File.Exists', 'Path.Combine', 'Path.GetTempPath'], 'C# test readers')

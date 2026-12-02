@@ -24,18 +24,22 @@ const USAGE = 'usage: node tools/verify/all.ts [--without worker]'
 
 /** The command line: nothing, or `--without worker`; anything else throws the usage. */
 export function parseWithout(args: string[]): Without {
+  return readWithout(args, USAGE)
+}
+
+export function readWithout(args: string[], usage: string): Without {
   if (args.length === 0) return null
   if (args.length === 2 && args[0] === '--without' && args[1] === 'worker') return 'worker'
-  throw new Error(USAGE)
+  throw new Error(usage)
 }
 
 /** Keeps the violations the switch does not leave out and counts the ones it drops. */
-function ruleSwitch(without: Without): { keep<T extends { rule: string }>(violations: T[]): T[]; dropped(): number } {
+function ruleSwitch(without: Without, classify: typeof kindOf): { keep<T extends { rule: string }>(violations: T[]): T[]; dropped(): number } {
   let dropped = 0
   return {
     keep<T extends { rule: string }>(violations: T[]): T[] {
       if (without === null) return violations
-      const kept = violations.filter((violation) => kindOf(violation.rule) !== without)
+      const kept = violations.filter((violation) => classify(violation.rule) !== without)
       dropped += violations.length - kept.length
       return kept
     },
@@ -49,6 +53,9 @@ export function droppedLine(without: 'worker', dropped: number): string {
 }
 
 type NodeGates = {
+  checkClones: typeof checkClones
+  checkStandards: typeof checkStandards
+  classify: typeof kindOf
   validateContracts?(contracts: Contract[]): void
   checkModules: typeof checkModules
   checkLayers: typeof checkLayers
@@ -98,7 +105,7 @@ export function runAll(
   without: Without = null,
 ): RunResult {
   return nodeReport(
-    { checkModules, checkLayers, checkEvents, checkData,
+    { checkModules, checkLayers, checkEvents, checkData, checkClones, checkStandards, classify: kindOf,
       modelLines: (src, contracts) => summaryLines(extractActual(src, contracts)) },
     'src', path.join(path.dirname(srcDir), 'test'), srcDir, contractsDir, standards, without,
   )
@@ -127,17 +134,17 @@ export function nodeReport(
     return { lines, exitCode: 0, dropped: 0 }
   }
 
-  const rules = ruleSwitch(without)
+  const rules = ruleSwitch(without, gates.classify)
   const g1 = rules.keep(gates.checkModules(srcDir, contractsDir))
   const g2 = rules.keep(gates.checkLayers(srcDir, contractsDir))
   const g3 = rules.keep(gates.checkEvents(srcDir, contractsDir))
   const g4 = rules.keep(gates.checkData(srcDir, contractsDir))
   const g6 = standards === null
     ? []
-    : rules.keep(checkClones(standards.cloneRoots, standards.repo, standards.cloneExceptions, standards.today))
+    : rules.keep(gates.checkClones(standards.cloneRoots, standards.repo, standards.cloneExceptions, standards.today))
   const g8 = standards === null
     ? []
-    : rules.keep(checkStandards(srcDir, testDir, standards.repo))
+    : rules.keep(gates.checkStandards(srcDir, testDir, standards.repo))
 
   for (const violation of [...g1, ...g2, ...g3, ...g4]) {
     lines.push(
@@ -169,19 +176,20 @@ export function runDotnet(repo: string, contractsDir: string, without: Without =
   return dotnetReport(repo, contractsDir, without, 'apps/dotnet/src', 'apps/dotnet/tests', (src, contracts) => {
     const result = extractDotnet(src, contracts)
     return { violations: result.violations, summary: dotnetSummaryLines(result) }
-  }, checkDotnetTests)
+  }, checkDotnetTests, checkParity, kindOf)
 }
 
 export function dotnetReport(repo: string, contractsDir: string, without: Without, sourceRoot: string, testsRoot: string,
   extract: (src: string, contracts: string) => { violations: ReturnType<typeof checkDotnetTests>; summary: string[] },
-  checkTests: typeof checkDotnetTests): RunResult {
+  checkTests: typeof checkDotnetTests, parityFor: (repo: string) => ReturnType<typeof checkParity>,
+  classify: typeof kindOf): RunResult {
   const dotnetSrc = path.join(repo, sourceRoot)
   if (!existsSync(dotnetSrc)) return { lines: [], exitCode: 0, dropped: 0 }
-  const rules = ruleSwitch(without)
+  const rules = ruleSwitch(without, classify)
   const dotnet = extract(dotnetSrc, contractsDir)
   const sources = rules.keep(dotnet.violations)
   const tests = rules.keep(checkTests(path.join(repo, testsRoot)))
-  const parity = checkParity(repo)
+  const parity = parityFor(repo)
   const parityViolations = rules.keep(parity.violations)
   const lines = [
     ...sources.map((violation) => `DOTNET ${sourceRoot}/${violation.file}:${violation.line}: ${violation.message}`),

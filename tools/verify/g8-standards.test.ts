@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
+import { candidate } from './test-support/node-candidate.ts'
+import { policyCases as gateCases } from './test-support/policy-cases.ts'
 
 import * as legacyG8Standards from './g8-standards.ts'
 
 const cases = gateCases(import.meta.filename)
 const test = cases.test
-const checkStandards = cases.entry(legacyG8Standards.checkStandards)
+const checkStandards = cases.entry(legacyG8Standards.checkStandards, candidate.checkStandards)
 
 const fixtures = path.join(import.meta.dirname, 'fixtures/g8')
 

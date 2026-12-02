@@ -16,7 +16,7 @@ const oracle: { commit: string; files: Record<string, string> } =
 
 test('V-7: the legacy side uses the reviewed gate sources', () => {
   const wiring: Record<string, { sha256: string; change: string }> =
-    Object.assign({}, ...['step2-wiring.json', 'step3-wiring.json'].map(file => JSON.parse(readFileSync(path.join(data, file), 'utf8'))))
+    Object.assign({}, ...['step2-wiring.json', 'step3-wiring.json', 'step4-wiring.json'].map(file => JSON.parse(readFileSync(path.join(data, file), 'utf8'))))
   for (const [file, edit] of Object.entries(wiring)) {
     assert.ok(Object.hasOwn(oracle.files, file) && edit.change.length > 0, file)
   }
@@ -66,6 +66,6 @@ test('V-7: original results and refusals on every fixture and both real apps', (
   const measured = { cases: cases.length, fixtureFiles: fixtureFiles.length, results: observed }
   const expected: unknown = JSON.parse(readFileSync(path.join(data, 'outcomes.json'), 'utf8'))
   assert.deepEqual(differences, [])
-  assert.equal(compared, 1_155, 'disk cases compared with the configured Node and C# paths')
+  assert.equal(compared, 1_165, 'disk cases compared with the configured Node and C# paths')
   assert.deepEqual(measured, expected)
 })

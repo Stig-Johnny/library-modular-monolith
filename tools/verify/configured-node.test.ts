@@ -100,6 +100,19 @@ test('a change only to newsroom source trips the corresponding configured gate',
   } finally { rmSync(f.root, { recursive: true, force: true }) }
 })
 
+test('an allowed edge to the composition entry still fails G1 and identifies the entry as having no module face', () => {
+  const f = newsroom()
+  try {
+    const file = path.join(f.contracts, 'contracts.md')
+    const diagram = readFileSync(file, 'utf8').replace('boot --> feed', 'boot --> feed\n  feed --> boot')
+    writeFileSync(file, diagram)
+    f.write('dispatch/core/packet.ts', "import '../../launch.ts'\n")
+    const findings = f.gates.checkModules(f.src, f.contracts).filter(v => v.file === 'dispatch/core/packet.ts')
+    assert.deepEqual(findings, [{ gate: 'G1', rule: 'G1-past-face', file: 'dispatch/core/packet.ts', line: 1,
+      message: 'the composition entry has no importable module face: launch.ts' }])
+  } finally { rmSync(f.root, { recursive: true, force: true }) }
+})
+
 test('changing only policy moves scanner, layer, manifest, and layout decisions', () => {
   const f = newsroom()
   try {

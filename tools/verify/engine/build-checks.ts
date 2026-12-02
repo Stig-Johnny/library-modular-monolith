@@ -13,6 +13,7 @@ export type BuildRules = {
   placement: Placement
   pins: Pins
   framework: string
+  dotfileAdvice: string
   packages: ReadonlySet<string>
   content: ReadonlyMap<string, string>
   ancestors: readonly string[]
@@ -205,7 +206,7 @@ export function buildReaders(policy: BuildRules) {
           file: rel,
           line: 1,
           message: entry.name.startsWith('.')
-            ? `the only dotfiles in ${policy.placement.root} are the pinned .editorconfig and .gitignore (D31)`
+            ? policy.dotfileAdvice
             : 'name not allowed: only A-Z a-z 0-9 _ . - (the VM refuses others, review R35)',
         })
       } else if (stats.isSymbolicLink() || !(stats.isFile() || stats.isDirectory())) {
