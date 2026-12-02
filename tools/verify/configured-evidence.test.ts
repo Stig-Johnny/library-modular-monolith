@@ -139,17 +139,33 @@ test('renamed clone roots, exclusions and baseline waive only the matching pair,
   })
 })
 
-test('an absent clone baseline is empty and malformed data or links fail closed', () => {
+test('regular malformed clone baselines preserve the original error class, message and fields', () => {
+  inRepository((root, write) => {
+    const baseline = 'tools/verify/duplicates-baseline.json'
+    const date = '2026-12-02'
+    const candidate = configuredClones(library)
+    const original = () => repositoryStandards(root, date)
+    const configured = () => candidate.repositoryStandards(root, date)
+    write(baseline, '[{"files":]')
+    assert.throws(() => compareOutcomes('baseline syntax error', original, configured), SyntaxError)
+    write(baseline, '[{}]')
+    assert.throws(() => compareOutcomes('baseline record shape', original, configured), /exception 0 needs files/)
+    write(baseline, '{}')
+    assert.throws(() => compareOutcomes('baseline list shape', original, configured), /expected a list of exceptions/)
+
+    write(baseline, '[{"files":["a.ts","b.ts"],"owner":"first","owner":"last","rationale":"reviewed",' +
+      '"fingerprint":"0badc0de","expires":"2027-01-01"}]')
+    assert.equal(original().cloneExceptions[0]?.owner, 'last')
+    assert.throws(configured, /duplicate configuration key: owner/)
+  })
+})
+
+test('an absent clone baseline is empty and links fail closed', () => {
   inRepository((root, write) => {
     const settings = () => configuredClones(newsroom).repositoryStandards(root, '2026-12-02')
     write('audit/regular.json', '[]')
     const baseline = path.join(root, 'audit/clones.json')
     assert.deepEqual(settings().cloneExceptions, [])
-    write('audit/clones.json', '[{}]')
-    assert.throws(settings, /exception 0 needs files/)
-    write('audit/clones.json', 'not json')
-    assert.throws(settings, /audit\/clones\.json/)
-    rmSync(baseline)
     for (const target of ['regular.json', 'missing.json']) {
       symlinkSync(target, baseline)
       assert.throws(settings, /expected a regular config file under real directories/)

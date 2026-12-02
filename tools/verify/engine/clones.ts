@@ -8,7 +8,7 @@ import { scanFailure } from '../gate.ts'
 import { tokenize } from '../imports.ts'
 import type { Token } from '../scanned.ts'
 import type { LibraryConfig } from './config.ts'
-import { readConfigFile } from './config-data.ts'
+import { parseConfigJson, requireRegularConfigFile } from './config-data.ts'
 
 export const MINIMUM_CLONE_TOKENS = 60
 
@@ -251,6 +251,18 @@ function cloneExceptions(parsed: unknown, file: string): CloneException[] {
   })
 }
 
+function readBaseline(repo: string, baseline: string): CloneException[] {
+  try {
+    requireRegularConfigFile(repo, baseline)
+  } catch (error) {
+    // An absent baseline waives nothing. A dangling link is a present, invalid entry.
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return []
+    throw error
+  }
+  const file = path.join(repo, baseline)
+  return cloneExceptions(parseConfigJson(readFileSync(file, 'utf8')), file)
+}
+
 /** Share the token algorithm and exception matching. Each reader selects its own directories. */
 export function cloneReaders(excluded: (relative: string) => boolean) {
   function findClones(roots: string[], displayBase: string): Clone[] {
@@ -277,15 +289,8 @@ export function configuredClones(config: LibraryConfig) {
     return separator >= 0 && excluded.has(relative.slice(0, separator))
   })
   function repositoryStandards(repo: string, today: string) {
-    let exceptions: CloneException[]
-    try {
-      exceptions = cloneExceptions(readConfigFile(repo, baseline), path.join(repo, baseline))
-    } catch (error) {
-      // A genuinely absent baseline waives nothing. A dangling link, malformed JSON or unreadable file fails.
-      if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
-      exceptions = []
-    }
-    return { repo, cloneRoots: roots.map(root => path.join(repo, root)), cloneExceptions: exceptions, today }
+    return { repo, cloneRoots: roots.map(root => path.join(repo, root)),
+      cloneExceptions: readBaseline(repo, baseline), today }
   }
   return { ...readers, repositoryStandards }
 }

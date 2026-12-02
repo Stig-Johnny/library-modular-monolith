@@ -29,10 +29,10 @@ export function relativePath(value: unknown, label: string): string {
   return value
 }
 
-/** Read policy from a stable, trusted tree. lstat rejects links present during the walk.
+/** Validate a policy path in a stable, trusted tree. lstat rejects links present during the walk.
  * The caller must prevent concurrent changes to the directories and file for the duration
  * of the read. The checker's read-only view alone cannot establish that precondition. */
-export function readConfigFile(repoRoot: string, relativeFile: string): unknown {
+export function requireRegularConfigFile(repoRoot: string, relativeFile: string): void {
   const parts = relativePath(relativeFile, 'config file').split('/')
   let file = path.resolve(repoRoot)
   if (!lstatSync(file).isDirectory()) throw new Error('configuration root must be a directory')
@@ -43,8 +43,12 @@ export function readConfigFile(repoRoot: string, relativeFile: string): unknown 
       throw new Error(relativeFile + ': expected a regular config file under real directories')
     }
   }
+}
+
+export function readConfigFile(repoRoot: string, relativeFile: string): unknown {
+  requireRegularConfigFile(repoRoot, relativeFile)
   try {
-    return parseConfigJson(readFileSync(file, 'utf8'))
+    return parseConfigJson(readFileSync(path.resolve(repoRoot, relativeFile), 'utf8'))
   } catch (error) {
     throw new Error(relativeFile + ': ' + (error instanceof Error ? error.message : String(error)))
   }
