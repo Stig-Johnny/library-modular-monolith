@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import nodeTest from 'node:test'
+import { caseInputs } from './case-inputs.ts'
 
 type Outcome<T> = { returned: true; value: T } | { returned: false; error: unknown }
 
@@ -53,6 +54,7 @@ function summarize(ids: Ids) {
 
 export function gateCases(suiteFile: string) {
   const suite = path.basename(suiteFile, '.test.ts')
+  const inputs = caseInputs(path.resolve(import.meta.dirname, '../../..'))
   const titles = new Set<string>()
   const active = new AsyncLocalStorage<string>()
   const invocations = new Map<string, number>()
@@ -72,7 +74,7 @@ export function gateCases(suiteFile: string) {
       const key = JSON.stringify(group)
       const ordinal = (invocations.get(key) ?? 0) + 1
       invocations.set(key, ordinal)
-      const id = JSON.stringify([...group, ordinal])
+      const id = JSON.stringify([...group, ordinal, inputs.digest(args)])
       const observed = ids.get(legacy.name) ?? []
       observed.push(id)
       ids.set(legacy.name, observed)
@@ -95,5 +97,6 @@ export function gateCases(suiteFile: string) {
     })
   }
 
-  return { test, entry, verifyInventory }
+  return { test, entry, verifyInventory, temporary: inputs.temporary, fromSource: inputs.fromSource,
+    inventory: () => summarize(ids) }
 }

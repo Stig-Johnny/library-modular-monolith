@@ -5,6 +5,9 @@ status: updated by hand 2026-11-30 (V-6, steps 1 to 5: the gates read through Ty
 
 # Verification
 
+V-7 Step 1 records the answers of the current gates before introducing configured readers. The
+[migration baseline](v7-baseline.md) links the policy data, original source manifest and case inventories.
+
 `node tools/verify/all.ts` runs the gates; G7 is the type check and test run. All of it runs in
 the worker VM (`repo-tool check all`: tests, gates, then types) and, once a workflow exists, in
 CI. **Built so far:** the contract parser, G1 and G2 (each broken fixture fails with its expected

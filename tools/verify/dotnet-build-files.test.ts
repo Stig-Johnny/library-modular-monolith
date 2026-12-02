@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
 
@@ -10,6 +9,7 @@ import { PINNED_BUILD_FILES } from './dotnet-build-files.ts'
 
 const cases = gateCases(import.meta.filename)
 const test = cases.test
+const temporary = cases.temporary
 const checkAncestors = cases.entry(legacyDotnetBuildFiles.checkAncestors)
 const checkCSharp = cases.entry(legacyDotnetBuildFiles.checkCSharp)
 const checkCSharpPlacement = cases.entry(legacyDotnetBuildFiles.checkCSharpPlacement)
@@ -29,7 +29,7 @@ const BASE: Record<string, string> = {
 
 /** A tree with BASE (plus `extra`) and pins for BASE's build files. */
 function tree(extra: Record<string, string> = {}): { root: string; pins: Record<string, string> } {
-  const root = mkdtempSync(path.join(tmpdir(), 'dotnet-gate-'))
+  const root = temporary('dotnet-gate-')
   for (const [file, text] of Object.entries({ ...BASE, ...extra })) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
     writeFileSync(path.join(root, file), text)
@@ -216,7 +216,7 @@ test('a finding after a multi-line raw string keeps its line, and extension load
 
 test('no .NET build file sits above apps/dotnet in the repository, and one there is refused (review F1)', () => {
   assert.deepEqual(checkAncestors(repo), [])
-  const root = mkdtempSync(path.join(tmpdir(), 'dotnet-gate-'))
+  const root = temporary('dotnet-gate-')
   mkdirSync(path.join(root, 'apps'))
   writeFileSync(path.join(root, 'Directory.Packages.props'), '<Project />\n')
   writeFileSync(path.join(root, 'apps/Global.json'), '{}\n')

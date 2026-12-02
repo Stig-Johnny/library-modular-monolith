@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
 import {
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
 
@@ -18,6 +16,7 @@ import { type Location } from './layout.ts'
 
 const cases = gateCases(import.meta.filename)
 const test = cases.test
+const temporary = cases.temporary
 const checkModules = cases.entry(legacyG1Modules.checkModules)
 const locate = cases.entry(legacyLayout.locate)
 const relativeName = cases.entry(legacyLayout.relativeName)
@@ -513,7 +512,7 @@ test('D: a missing src directory returns no violations', () => {
 })
 
 test('E: a symlink under src is outside the source layout', () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'g1-symlink-'))
+  const root = temporary('g1-symlink-')
   try {
     const srcDir = path.join(root, 'src')
     mkdirSync(path.join(srcDir, 'catalogue', 'domain'), { recursive: true })

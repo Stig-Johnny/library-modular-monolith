@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
 
@@ -10,6 +9,7 @@ import { generatedLine } from './generated.ts'
 
 const cases = gateCases(import.meta.filename)
 const test = cases.test
+const temporary = cases.temporary
 const extractContracts = cases.entry(legacyContracts.extractContracts)
 const loadContracts = cases.entry(legacyContracts.loadContracts)
 const requireContract = cases.entry(legacyContracts.requireContract)
@@ -111,7 +111,7 @@ test('F: summaryLines reports each diagram', () => {
 
 // Review addition: an undesigned edge is "not designed", never counted as built.
 test('extract: an undesigned edge does not count as built', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'extract-'))
+  const dir = temporary('extract-')
   try {
     mkdirSync(path.join(dir, 'catalogue'))
     mkdirSync(path.join(dir, 'lending'))

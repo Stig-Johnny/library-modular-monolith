@@ -114,7 +114,7 @@ test('V-6: exactly one module loads typescript, by its explicit path (addendum 6
 
 /** scanTree on a source text, as the gates read it since step 4: parse, then read the syntax tree. */
 function tree(source: string): ReturnType<typeof scanTree> {
-  return scanTree(parse(source, 'f.ts'))
+  return scanTree(cases.fromSource(parse(source, 'f.ts'), source))
 }
 
 /** The parser's path refuses the source at this line with exactly this message (the hand scanner's words). */

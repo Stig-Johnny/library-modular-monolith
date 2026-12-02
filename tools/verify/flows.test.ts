@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
 
@@ -12,6 +11,7 @@ import type { FlowRecorder } from '../../apps/node/src/commons/index.ts'
 
 const cases = gateCases(import.meta.filename)
 const test = cases.test
+const temporary = cases.temporary
 const extractContracts = cases.entry(legacyContracts.extractContracts)
 const checkAppFlows = cases.entry(legacyFlows.checkAppFlows)
 const compareFlow = cases.entry(legacyFlows.compareFlow)
@@ -311,7 +311,7 @@ test('G5: the real diagrams name seven flows, three of them pilots', () => {
 })
 
 test('G5: a flow file without a pilot flag, or two diagrams for one flow, fail', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'flows-'))
+  const dir = temporary('flows-')
   const flowFile = (flow: string, frontMatter: string): string =>
     `---\n${frontMatter}---\n\n\`\`\`mermaid\nsequenceDiagram\n  %% contract: flow\n  %% test: ${flow}\n  actor Member\n  participant book\n  Member->>book: Do\n\`\`\`\n`
   try {

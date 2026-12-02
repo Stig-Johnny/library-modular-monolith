@@ -54,6 +54,13 @@ test('V-7: the schema rejects unknown fields, missing roles, duplicate IDs and i
   assert.throws(() => validateLibraryConfig({ ...original, modules: { kernel: original.modules.kernel } }), /missing field/)
   const variants = [
     (c: typeof original) => { c.node.bindings.sqlTag = 'bad-name' },
+    (c: typeof original) => { c.node.bindings.sqlTag = c.node.bindings.execute },
+    (c: typeof original) => { c.node.bindings.sqlTag = c.node.bindings.prepare },
+    (c: typeof original) => {
+      for (const module of c.modules.domains) {
+        if ('component' in module.layout) module.layout.component = 'unknown'
+      }
+    },
     (c: typeof original) => { c.modules.kernel.id = c.modules.composition.id },
     (c: typeof original) => { c.modules.domains = [] },
     (c: typeof original) => { c.roots.nodeTests = c.roots.nodeSource },
@@ -128,11 +135,45 @@ test('V-7: each configured Node path matches the role and owner read by the old 
   }
 })
 
+test('V-7: configured grants reproduce the private legacy tables entry for entry', () => {
+  const { node, dotnet } = fresh()
+  // Inspect the frozen literal tables without exposing them as production APIs. This accepts
+  // only an array of quoted strings; a change to the old representation requires review.
+  function legacyTable(file: string, name: string): string[] {
+    const source = readFileSync(path.join(import.meta.dirname, file), 'utf8')
+    const match = new RegExp('^const ' + name + '(?:\\s*:[^=\\n]+)?\\s*=\\s*(?:new Set\\()?\\[([^\\]]*)\\]', 'm').exec(source)
+    const contents = match?.[1]
+    assert.ok(contents && /^\s*'[^'\\]*'(?:\s*,\s*'[^'\\]*')*\s*,?\s*$/.test(contents), file + ': ' + name)
+    return [...contents.matchAll(/'([^'\\]*)'/g)].map(item => item[1] ?? '')
+  }
+  assert.deepEqual(node.tests.builtins, legacyTable('g8-standards.ts', 'TEST_BUILTINS'))
+  assert.deepEqual(node.tests.readers, legacyTable('g8-standards.ts', 'TEST_FS_NAMES'))
+  assert.deepEqual(node.tests.tools, legacyTable('g8-standards.ts', 'TEST_TOOLS'))
+  assert.deepEqual(node.factoryTransactions, legacyTable('g4-data.ts', 'TRANSACTION_CONTROLS'))
+  assert.deepEqual(dotnet.namespaces, legacyTable('dotnet-extract.ts', 'ALLOWED_NAMESPACES'))
+  assert.deepEqual(dotnet.mainFileTypes, legacyTable('dotnet-extract.ts', 'MAIN_FILE_TYPES'))
+  assert.deepEqual(dotnet.tests.namespaces, legacyTable('dotnet-tests.ts', 'TEST_MICROSOFT'))
+  assert.deepEqual([dotnet.bindings.publishes, dotnet.bindings.handles], legacyTable('dotnet-extract.ts', 'MANIFEST_MEMBERS'))
+})
+
+/** Both fields must come from the same CI step that actually invokes the reviewed build command. */
+function ciBuildTarget(workflow: string) {
+  const steps = workflow.split(/^      - /m)
+  const command = /^          "\$RUNNER_TEMP\/dotnet\/dotnet" build (\S+) /m
+  const builds = steps.filter(step => command.test(step))
+  assert.equal(builds.length, 1)
+  const build = builds[0]
+  assert.ok(build)
+  return { root: /^        working-directory: (\S+)$/m.exec(build)?.[1], project: command.exec(build)?.[1] }
+}
+
 test('V-7: the production adapter checks the root and project selected for build', () => {
   const config = loadRepositoryConfig(repo)
   const ci = readFileSync(path.join(repo, '.github/workflows/ci.yml'), 'utf8')
-  assert.ok(ci.includes('working-directory: ' + BUILD_TARGET.root + '\n'))
-  assert.ok(ci.includes(' build ' + BUILD_TARGET.project + ' '))
+  assert.deepEqual(ciBuildTarget(ci), BUILD_TARGET)
+  const changedBuild = ci.replace(/(      - name: Build [^\n]*\n        working-directory: )[^\n]+/, '$1another/app')
+  assert.ok(changedBuild.includes('working-directory: ' + BUILD_TARGET.root + '\n'), 'test step still uses the original root')
+  assert.deepEqual(ciBuildTarget(changedBuild), { root: 'another/app', project: BUILD_TARGET.project })
   assert.ok(config.build.pins.some(pin => pin.path === BUILD_TARGET.project))
   const folder = mkdtempSync(path.join(tmpdir(), 'config-target-'))
   try {

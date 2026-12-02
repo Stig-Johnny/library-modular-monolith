@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -44,4 +44,38 @@ test('V-7: every pinned gate suite still registers its runtime inventory', () =>
     .filter((name) => name.endsWith('.test.ts') && /^cases\.verifyInventory\(\)$/m.test(readFileSync(path.join(dir, name), 'utf8')))
     .map((name) => path.basename(name, '.test.ts')).sort()
   assert.deepEqual(suites, Object.keys(pins).sort())
+})
+
+test('V-7: replacing a literal in a loop changes case identity at the same invocation count', () => {
+  function inventory(values: string[]) {
+    const suite = gateCases('loop.test.ts')
+    const entry = suite.entry(function read(value: string) { return value.length })
+    for (const value of values) entry(value)
+    return suite.inventory()
+  }
+  const original = inventory(['one', 'two'])
+  const duplicate = inventory(['one', 'one'])
+  assert.equal(duplicate.read?.count, 2)
+  assert.equal(original.read?.count, 2)
+  assert.notEqual(duplicate.read?.sha256, original.read?.sha256)
+})
+
+test('V-7: generated trees with the same bytes have the same identity across fresh directories', () => {
+  function inventory(contents: string) {
+    const suite = gateCases('tree.test.ts')
+    const dir = suite.temporary('v7-input-')
+    try {
+      writeFileSync(path.join(dir, 'input.md'), contents)
+      const read = suite.entry(function contentsOf(root: string) { return readFileSync(path.join(root, 'input.md'), 'utf8') })
+      read(dir)
+      return suite.inventory()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+  const original = inventory('one')
+  assert.deepEqual(inventory('one'), original)
+  const changed = inventory('two')
+  assert.equal(changed.contentsOf?.count, original.contentsOf?.count)
+  assert.notEqual(changed.contentsOf?.sha256, original.contentsOf?.sha256)
 })

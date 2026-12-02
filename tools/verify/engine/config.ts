@@ -118,9 +118,7 @@ function validateModules(config: LibraryConfig): void {
     unique([module.dotnetManifest, module.dotnetFactory, ...module.dotnetExtraTopFiles], module.id + ' C# module files')
     const binding = module.layout
     if ('component' in binding) {
-      if (binding.component !== module.id && ids.includes(binding.component)) {
-        throw new Error(module.id + ': flat component conflicts with another module')
-      }
+      if (binding.component !== module.id) throw new Error(module.id + ': flat component must be its module')
       unique([module.nodeFace, module.nodeManifest, module.nodeFactory, ...config.layers.map(item => item.nodeDirectory)],
         module.id + ' flat Node locations')
       unique([module.dotnetManifest, module.dotnetFactory, ...module.dotnetExtraTopFiles, ...config.layers.map(item => item.dotnetFolder)],
@@ -166,10 +164,13 @@ export function validateLibraryConfig(input: unknown): LibraryConfig {
   unique(grantedLayers, 'builtin layer grants')
   references([...grantedLayers, config.node.factoryTypeImporterLayer], layerIds, 'layer policy')
   for (const grant of grants) unique([...grant.imports, ...grant.typeOnly], grant.layer + ' imports')
+  // The AST reader dispatches all three on the same property access (source.ts).
+  const { sqlTag, execute, prepare } = config.node.bindings
+  unique([sqlTag, execute, prepare], 'Node database operations')
   for (const api of [config.node.bindings, config.dotnet.bindings]) {
     unique([api.publishes, api.handles], 'manifest members')
-    unique([api.execute, api.prepare], 'database operations')
   }
+  unique([config.dotnet.bindings.execute, config.dotnet.bindings.prepare], 'C# database operations')
   return config
 }
 

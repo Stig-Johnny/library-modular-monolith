@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
 import {
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
 
@@ -16,6 +14,7 @@ import { ImportError } from './scanned.ts'
 
 const cases = gateCases(import.meta.filename)
 const test = cases.test
+const temporary = cases.temporary
 const buildImportGraph = cases.entry(legacyImports.buildImportGraph)
 const findCycles = cases.entry(legacyImports.findCycles)
 const resolveImport = cases.entry(legacyImports.resolveImport)
@@ -297,7 +296,7 @@ test('B: resolveImport rejects % and backslash before anything else', () => {
 })
 
 test('B: resolveImport refuses a path through a symlink', () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'imports-symlink-'))
+  const root = temporary('imports-symlink-')
   try {
     const srcDir = path.join(root, 'src')
     mkdirSync(path.join(srcDir, 'real'), { recursive: true })

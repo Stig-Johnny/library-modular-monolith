@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
 
@@ -9,6 +8,7 @@ import { PARITY_EXCEPTIONS, type ParityResult } from './test-parity.ts'
 
 const cases = gateCases(import.meta.filename)
 const test = cases.test
+const temporary = cases.temporary
 const checkParity = cases.entry(legacyTestParity.checkParity)
 const csharpNames = cases.entry(legacyTestParity.csharpNames)
 const nodeTitles = cases.entry(legacyTestParity.nodeTitles)
@@ -19,7 +19,7 @@ function parityOf(
   files: Readonly<Record<string, string>>,
   exceptions: ReadonlyArray<{ title: string; reason: string }>,
 ): ParityResult {
-  const dir = mkdtempSync(path.join(tmpdir(), 'test-parity-'))
+  const dir = temporary('test-parity-')
   try {
     for (const [file, text] of Object.entries(files)) {
       mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })

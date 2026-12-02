@@ -48,6 +48,5 @@ test('V-7: original results and refusals on every fixture and both real apps', (
   const fixtureFiles = filesBelow(path.join(import.meta.dirname, 'fixtures'))
   const measured = { cases: cases.length, fixtureFiles: fixtureFiles.length, results: observed }
   const expected: unknown = JSON.parse(readFileSync(path.join(data, 'outcomes.json'), 'utf8'))
-  console.log('V7_CORPUS ' + JSON.stringify(measured))
   assert.deepEqual(measured, expected)
 })

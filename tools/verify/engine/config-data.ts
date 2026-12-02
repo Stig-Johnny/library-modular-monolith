@@ -29,7 +29,9 @@ export function relativePath(value: unknown, label: string): string {
   return value
 }
 
-/** The caller supplies the trusted checkout. Check each component before opening the file. */
+/** Read policy from a stable, trusted tree. lstat rejects links present during the walk.
+ * The caller must prevent concurrent changes to the directories and file for the duration
+ * of the read. The checker's read-only view alone cannot establish that precondition. */
 export function readConfigFile(repoRoot: string, relativeFile: string): unknown {
   const parts = relativePath(relativeFile, 'config file').split('/')
   let file = path.resolve(repoRoot)
