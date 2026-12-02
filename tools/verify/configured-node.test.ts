@@ -125,11 +125,7 @@ const policyChanges: {
   { gate: 'checkModules', fixture: 'g1/commons-past-index', rule: 'G1-past-face', before: 1, after: 0,
     change: config => { config.modules.kernel.nodeFace = 'bus.ts' } },
   { gate: 'checkLayers', fixture: 'g2/domain-uses-fs', rule: 'G2-builtin', before: 1, after: 0,
-    change: config => {
-      const domain = config.node.builtins.layers.find(layer => layer.layer === 'domain')
-      assert.ok(domain)
-      domain.imports.push('node:fs')
-    } },
+    change: config => { config.node.builtins.layers.push({ layer: 'domain', imports: ['node:fs'], typeOnly: [] }) } },
   { gate: 'checkEvents', fixture: 'good', rule: 'G3-manifest-shape', before: 0, after: 2,
     change: config => { config.node.bindings.manifest = 'dispatchList' } },
   { gate: 'checkData', fixture: 'good', rule: 'G4-factory-call', before: 0, after: 1,
