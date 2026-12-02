@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import { checkStandards } from './g8-standards.ts'
+import * as legacyG8Standards from './g8-standards.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const checkStandards = cases.entry(legacyG8Standards.checkStandards)
 
 const fixtures = path.join(import.meta.dirname, 'fixtures/g8')
 
@@ -70,3 +74,5 @@ test('a test file G8 cannot read fails', () => {
 test('a cast with its reason, `as const`, renames, used exports, assert.fail, a test importing another name from main.ts and a test reading files pass', () => {
   assert.deepEqual(check('clean'), [])
 })
+
+cases.verifyInventory()

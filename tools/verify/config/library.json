@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "roots": {
+    "nodeSource": "apps/node/src",
+    "nodeTests": "apps/node/test",
+    "dotnet": "apps/dotnet",
+    "dotnetSource": "src",
+    "dotnetTests": "tests",
+    "contracts": "docs/architecture",
+    "verifier": "tools/verify"
+  },
+  "contracts": {
+    "modules": "modules",
+    "layers": "layers",
+    "events": "events",
+    "data": "data"
+  },
+  "modules": {
+    "composition": {
+      "id": "main",
+      "nodeEntry": "main.ts",
+      "dotnetProject": "Library",
+      "dotnetEntry": "Main.cs"
+    },
+    "kernel": {
+      "id": "commons",
+      "nodeDirectory": "commons",
+      "nodeFace": "index.ts",
+      "dotnetProject": "Library.Commons",
+      "dotnetTableFile": "Tables.cs"
+    },
+    "domains": [
+      {
+        "id": "catalogue",
+        "displayName": "Catalogue",
+        "nodeDirectory": "catalogue",
+        "nodeFace": "index.ts",
+        "nodeFactory": "database.ts",
+        "nodeManifest": "module.ts",
+        "dotnetProject": "Library.Catalogue",
+        "dotnetManifest": "CatalogueModule.cs",
+        "dotnetFactory": "CatalogueDatabase.cs",
+        "dotnetExtraTopFiles": [
+          "TestAccess.cs"
+        ],
+        "layout": {
+          "kind": "flat",
+          "component": "catalogue"
+        }
+      },
+      {
+        "id": "lending",
+        "displayName": "Lending",
+        "nodeDirectory": "lending",
+        "nodeFace": "index.ts",
+        "nodeFactory": "database.ts",
+        "nodeManifest": "module.ts",
+        "dotnetProject": "Library.Lending",
+        "dotnetManifest": "LendingModule.cs",
+        "dotnetFactory": "LendingDatabase.cs",
+        "dotnetExtraTopFiles": [
+          "TestAccess.cs"
+        ],
+        "layout": {
+          "kind": "nested",
+          "root": "root",
+          "contract": "lending-components",
+          "nodeComponentFace": "index.ts",
+          "components": [
+            {
+              "id": "patron",
+              "nodeDirectory": "patron",
+              "dotnetFolder": "Patron"
+            },
+            {
+              "id": "book",
+              "nodeDirectory": "book",
+              "dotnetFolder": "Book"
+            },
+            {
+              "id": "dailysheet",
+              "nodeDirectory": "dailysheet",
+              "dotnetFolder": "DailySheet"
+            },
+            {
+              "id": "patronprofile",
+              "nodeDirectory": "patronprofile",
+              "dotnetFolder": "PatronProfile"
+            }
+          ],
+          "dotnetComponentOrder": [
+            "book",
+            "patron",
+            "dailysheet",
+            "patronprofile"
+          ]
+        }
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "domain",
+      "nodeDirectory": "domain",
+      "dotnetFolder": "Domain"
+    },
+    {
+      "id": "application",
+      "nodeDirectory": "application",
+      "dotnetFolder": "Application"
+    },
+    {
+      "id": "infrastructure",
+      "nodeDirectory": "infrastructure",
+      "dotnetFolder": "Infrastructure"
+    },
+    {
+      "id": "web",
+      "nodeDirectory": "web",
+      "dotnetFolder": "Web"
+    }
+  ],
+  "node": {
+    "bindings": {
+      "manifest": "manifest",
+      "publishes": "publishes",
+      "handles": "handles",
+      "sqlTag": "sql",
+      "execute": "exec",
+      "prepare": "prepare",
+      "checkedCallback": "checkedSql",
+      "flowWriter": "openFlowLog"
+    },
+    "factoryTypeImporterLayer": "infrastructure",
+    "builtins": {
+      "composition": [
+        "node:fs"
+      ],
+      "factory": [
+        "node:sqlite"
+      ],
+      "layers": [
+        {
+          "layer": "infrastructure",
+          "imports": [],
+          "typeOnly": [
+            "node:sqlite"
+          ]
+        },
+        {
+          "layer": "web",
+          "imports": [
+            "node:http"
+          ],
+          "typeOnly": []
+        }
+      ]
+    },
+    "mainHazards": [
+      "process.env",
+      "process.argv"
+    ],
+    "factoryTransactions": [
+      "BEGIN IMMEDIATE",
+      "COMMIT",
+      "ROLLBACK"
+    ],
+    "tests": {
+      "support": "support/library.ts",
+      "tools": [
+        "tools/verify/contracts.ts",
+        "tools/verify/flows.ts"
+      ],
+      "builtins": [
+        "node:assert/strict",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "node:sqlite",
+        "node:test"
+      ],
+      "readers": [
+        "existsSync",
+        "readFileSync"
+      ],
+      "supportExtra": [
+        "mkdtempSync",
+        "rmSync"
+      ]
+    }
+  },
+  "dotnet": {
+    "bindings": {
+      "manifest": "Manifest",
+      "publishes": "Publishes",
+      "handles": "Handles",
+      "tableList": "All",
+      "createOwner": "CreateOwnerSql",
+      "execute": "Exec",
+      "prepare": "Prepare"
+    },
+    "testAssembly": "Library.Tests",
+    "namespaces": [
+      "System",
+      "System.Collections",
+      "System.Collections.Generic",
+      "System.Collections.ObjectModel",
+      "System.Collections.Immutable",
+      "System.Linq",
+      "System.Globalization",
+      "System.Text",
+      "System.Text.RegularExpressions",
+      "System.Numerics",
+      "System.Diagnostics.CodeAnalysis"
+    ],
+    "mainFileTypes": [
+      "File",
+      "Directory",
+      "Path"
+    ],
+    "rootAllowances": [
+      {
+        "module": "lending",
+        "targets": [
+          "commons",
+          "catalogue"
+        ]
+      }
+    ],
+    "tests": {
+      "support": "Library.Tests/Support/TestLibrary.cs",
+      "namespaces": [
+        "Microsoft.VisualStudio.TestTools.UnitTesting",
+        "Microsoft.Data.Sqlite"
+      ],
+      "readers": [
+        "File.ReadAllText",
+        "File.Exists",
+        "Path.Combine",
+        "Path.GetTempPath"
+      ],
+      "supportCreate": "Directory.CreateTempSubdirectory",
+      "requiredResultMember": "FullName",
+      "supportDelete": "Directory.Delete"
+    }
+  },
+  "flows": {
+    "webParticipants": [
+      "patronprofile"
+    ]
+  },
+  "clones": {
+    "roots": [
+      "apps/node/src",
+      "tools/verify"
+    ],
+    "excludedDirectories": [
+      "fixtures",
+      "types",
+      "node_modules"
+    ],
+    "baseline": "tools/verify/duplicates-baseline.json"
+  },
+  "generator": "tools/verify/extract.ts",
+  "diagnostics": {
+    "sqlReceiver": "db",
+    "clock": "Clock",
+    "idGenerator": "IdGenerator",
+    "tableType": "Tables",
+    "sqlCapability": "capability",
+    "sqlMethod": "Sql"
+  }
+}

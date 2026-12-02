@@ -9,16 +9,18 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import {
-  buildImportGraph,
-  findCycles,
-  resolveImport,
-  scanImports,
-  scanSource,
-} from './imports.ts'
+import * as legacyImports from './imports.ts'
 import { ImportError } from './scanned.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const buildImportGraph = cases.entry(legacyImports.buildImportGraph)
+const findCycles = cases.entry(legacyImports.findCycles)
+const resolveImport = cases.entry(legacyImports.resolveImport)
+const scanImports = cases.entry(legacyImports.scanImports)
+const scanSource = cases.entry(legacyImports.scanSource)
 
 const fixtureDir = path.join(import.meta.dirname, 'fixtures/imports')
 
@@ -519,3 +521,5 @@ test('A: a non-tagged sql access or sql string is recorded as a misuse', () => {
 test('a backslash at the very end of a file fails closed', () => {
   assert.throws(() => scanImports("const x = 'a\\", 'end.ts'), ImportError)
 })
+
+cases.verifyInventory()

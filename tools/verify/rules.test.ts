@@ -3,9 +3,14 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import { RULES, kindOf } from './rules.ts'
+import * as legacyRules from './rules.ts'
+import { RULES } from './rules.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const kindOf = cases.entry(legacyRules.kindOf)
 
 const verifyDir = import.meta.dirname
 const repo = path.resolve(verifyDir, '../..')
@@ -15,10 +20,13 @@ const RULE_LITERAL = /'((?:G[1-8]|CS|NET|PARITY)-[a-z][a-z0-9-]*)'/g
 /** A rule id as the docs write it: in backticks. */
 const RULE_IN_DOCS = /`((?:G[1-8]|CS|NET|PARITY)-[a-z][a-z0-9-]*)`/g
 
-/** Every rule id the gates' source emits, read from tools/verify/*.ts (not the tests, not the register). */
+/** The original gates and the new engine both emit IDs from the register. */
 function emittedIds(): Set<string> {
   const ids = new Set<string>()
-  const gates = readdirSync(verifyDir).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && name !== 'rules.ts')
+  const gates = [
+    ...readdirSync(verifyDir),
+    ...readdirSync(path.join(verifyDir, 'engine'), { recursive: true }).map((name) => path.join('engine', name)),
+  ].filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && name !== 'rules.ts')
   for (const name of gates) {
     for (const match of readFileSync(path.join(verifyDir, name), 'utf8').matchAll(RULE_LITERAL)) ids.add(match[1] ?? '')
   }
@@ -67,3 +75,5 @@ test('D52: the code standards table names every registered rule once, with its k
   }
   assert.deepEqual([...named].sort(), [...registered].sort())
 })
+
+cases.verifyInventory()

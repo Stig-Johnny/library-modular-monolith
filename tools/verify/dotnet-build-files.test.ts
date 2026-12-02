@@ -3,9 +3,19 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import { PINNED_BUILD_FILES, checkAncestors, checkCSharp, checkCSharpPlacement, checkDotnetTree, checkLockFile, checkProject } from './dotnet-build-files.ts'
+import * as legacyDotnetBuildFiles from './dotnet-build-files.ts'
+import { PINNED_BUILD_FILES } from './dotnet-build-files.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const checkAncestors = cases.entry(legacyDotnetBuildFiles.checkAncestors)
+const checkCSharp = cases.entry(legacyDotnetBuildFiles.checkCSharp)
+const checkCSharpPlacement = cases.entry(legacyDotnetBuildFiles.checkCSharpPlacement)
+const checkDotnetTree = cases.entry(legacyDotnetBuildFiles.checkDotnetTree)
+const checkLockFile = cases.entry(legacyDotnetBuildFiles.checkLockFile)
+const checkProject = cases.entry(legacyDotnetBuildFiles.checkProject)
 
 const repo = path.resolve(import.meta.dirname, '../..')
 
@@ -350,3 +360,5 @@ test('only a module\'s TestAccess.cs grants internals, and only to Library.Tests
   assert.deepEqual(placed('src/Library.Lending/TestAccess.cs', grant + '\n[assembly: InternalsVisibleTo("Library")]'), ['3: InternalsVisibleTo'])
   assert.deepEqual(placed('src/Library.Lending/TestAccess.cs', '[assembly: InternalsVisibleToAttribute("Library.Tests")]'), ['1: InternalsVisibleTo'])
 })
+
+cases.verifyInventory()

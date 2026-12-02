@@ -1,0 +1,28 @@
+{
+  "commit": "4b1772fb5f2712a748942f988cedab27391ff922",
+  "files": {
+    "tools/verify/all.ts": "d2d28299586d7d8a2fe1d910a1c6f1f9bc0ac70a0a67fe92dd055e2788b3141f",
+    "tools/verify/checked.ts": "8875ff9a7dda880dfb881049ea204180a00573daae121f4a3d1c8b8970ebce3e",
+    "tools/verify/contracts.ts": "0b610a7682fa283a1c23229cff7193ce9822412160735befd01a613eba9d8cf7",
+    "tools/verify/dotnet-build-files.ts": "b54173e17f35f8427d36c30b7242b5af564d2884bec8274964052ff6f97b3cb3",
+    "tools/verify/dotnet-extract.ts": "6c37f23b4b8b40a472dd95153bbbd6b109b5ae6428eca316af25fe53b8e25f7f",
+    "tools/verify/dotnet-tests.ts": "f1afd7fd10f835f4ba5a3aee47cde3725255b945c7cd7cfb4667f9a7245a122a",
+    "tools/verify/extract.ts": "897e729ef1baa50e26c46ffe2463342cdfd988b3613768cf69c1377518404d21",
+    "tools/verify/flows.ts": "053145fb8342cfc030252e79cd0ed01bd396e001631e1929d92fbdf835725440",
+    "tools/verify/g1-modules.ts": "51ce9db8e08aecdd162fc9c39874171da6972d956370bee2e66142d22a8d1fe7",
+    "tools/verify/g2-layers.ts": "0bfd58ef8a74c067317abbac27929ba0bab637bc5693f7df4cc915838095c66b",
+    "tools/verify/g3-events.ts": "b6f2721415013f3524acb3598810afc5a67a6acaa6a219d342c4e9627d2ac139",
+    "tools/verify/g4-data.ts": "5774f8ac1d9dbd0aa85a3a9eff6876560f5e62218b8e7b6fa516f4a89082022d",
+    "tools/verify/g6-clones.ts": "874a9261bd551c746b90f0cda76e2ca604a7df7cbdd7eec8f6f4e8e3554affab",
+    "tools/verify/g8-standards.ts": "9ac4074b176f2efcc7212b6cefc6d709b2374d6ccc307389716b5ae0bef5051e",
+    "tools/verify/gate.ts": "f5fff14cf545e01c4f1d22075c4113c4bd736298dcafc79e66a3fcdde626fbac",
+    "tools/verify/generated.ts": "bbc2b16997eacac850273921b15c51e6c3a3e565acb0f2fe848a29fce6042e64",
+    "tools/verify/imports.ts": "647efd06b6e1c97fdd1ac2130ef506adf7521e5bb5b206a906c1c55531bed1e4",
+    "tools/verify/layout.ts": "a9d823149f8df4843110e80d3b58f157d0f45f5c3394dee0487abf46437330ba",
+    "tools/verify/lockfile.ts": "c2787d3faa1582834e9853db5880140cdbda6d968f9b46019f10de2e354e9860",
+    "tools/verify/rules.ts": "dd9f9cef90159a6d39f0d482a1f93709f3bb918fdf898121bf98288d32e18ef8",
+    "tools/verify/scanned.ts": "9363002aad695f5c316713e8c0e8a6d70a296e30016a91b8e4fc90d46590b81b",
+    "tools/verify/source.ts": "374014ebd4690b03ccb45f695772bb4b7e0ba70359a3f87f65fa517ec5a834d9",
+    "tools/verify/test-parity.ts": "7f03309aa1ae601f06068fae52ebffc0fe49abe0a1f56afac080e91bbd5530be"
+  }
+}

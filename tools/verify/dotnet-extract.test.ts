@@ -2,9 +2,16 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import { dotnetSummaryLines, extractDotnet, plainString, type DotnetResult } from './dotnet-extract.ts'
+import * as legacyDotnetExtract from './dotnet-extract.ts'
+import { type DotnetResult } from './dotnet-extract.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const dotnetSummaryLines = cases.entry(legacyDotnetExtract.dotnetSummaryLines)
+const extractDotnet = cases.entry(legacyDotnetExtract.extractDotnet)
+const plainString = cases.entry(legacyDotnetExtract.plainString)
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const contractsDir = path.join(repo, 'docs/architecture')
@@ -946,3 +953,5 @@ test('P9-6: the real C# tree against the contracts', () => {
   ])
   assert.deepEqual(result.violations, [])
 })
+
+cases.verifyInventory()

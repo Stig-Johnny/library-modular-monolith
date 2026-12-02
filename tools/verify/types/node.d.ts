@@ -28,6 +28,13 @@ declare module 'node:test' {
   export default test
 }
 
+declare module 'node:async_hooks' {
+  export class AsyncLocalStorage<T> {
+    getStore(): T | undefined
+    run<R>(store: T, callback: () => R): R
+  }
+}
+
 declare module 'node:path' {
   function join(...paths: string[]): string
   function resolve(...paths: string[]): string

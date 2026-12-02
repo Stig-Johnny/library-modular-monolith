@@ -2,9 +2,16 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import { PARITY_EXCEPTIONS, checkParity, csharpNames, nodeTitles, type ParityResult } from './test-parity.ts'
+import * as legacyTestParity from './test-parity.ts'
+import { PARITY_EXCEPTIONS, type ParityResult } from './test-parity.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const checkParity = cases.entry(legacyTestParity.checkParity)
+const csharpNames = cases.entry(legacyTestParity.csharpNames)
+const nodeTitles = cases.entry(legacyTestParity.nodeTitles)
 
 const repo = path.resolve(import.meta.dirname, '../..')
 
@@ -159,3 +166,5 @@ test('P9-6: the real repository has a C# test for every Node test', () => {
   assert.equal(result.skipped, 0)
   assert.deepEqual(result.violations, [])
 })
+
+cases.verifyInventory()

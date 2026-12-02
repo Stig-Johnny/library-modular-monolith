@@ -4,9 +4,13 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import { checkLockfile } from './lockfile.ts'
+import * as legacyLockfile from './lockfile.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const checkLockfile = cases.entry(legacyLockfile.checkLockfile)
 
 const repo = path.resolve(import.meta.dirname, '../..')
 
@@ -85,3 +89,5 @@ test('6.15: the lockfile version, the dev flag and a missing or malformed lockfi
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+cases.verifyInventory()

@@ -2,11 +2,20 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import { extractContracts, loadContracts, requireContract } from './contracts.ts'
-import { extractActual, renderActual, summaryLines } from './extract.ts'
+import * as legacyContracts from './contracts.ts'
+import * as legacyExtract from './extract.ts'
 import { generatedLine } from './generated.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const extractContracts = cases.entry(legacyContracts.extractContracts)
+const loadContracts = cases.entry(legacyContracts.loadContracts)
+const requireContract = cases.entry(legacyContracts.requireContract)
+const extractActual = cases.entry(legacyExtract.extractActual)
+const renderActual = cases.entry(legacyExtract.renderActual)
+const summaryLines = cases.entry(legacyExtract.summaryLines)
 
 const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const fixturesDir = path.join(import.meta.dirname, 'fixtures')
@@ -115,3 +124,5 @@ test('extract: an undesigned edge does not count as built', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+cases.verifyInventory()

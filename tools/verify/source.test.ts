@@ -5,10 +5,18 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
 import { ImportError } from './scanned.ts'
-import { diagnosticsOf, parse, refsOf, scanTree, type Keyword, type Located } from './source.ts'
+import * as legacySource from './source.ts'
+import { type Keyword, type Located } from './source.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const diagnosticsOf = cases.entry(legacySource.diagnosticsOf)
+const parse = cases.entry(legacySource.parse)
+const refsOf = cases.entry(legacySource.refsOf)
+const scanTree = cases.entry(legacySource.scanTree)
 
 /** The ts.<name> uses review addendum 6.11 allows, as source.ts names them. */
 const ALLOWED = new Set([
@@ -215,3 +223,5 @@ test('V-6 step 4: an import or require after a spread is read, not taken for a p
   // A property is still a property, after "." and after "?.".
   assert.deepEqual(tree('const m = { ...a.import, ...b?.require(x) }').refs, [])
 })
+
+cases.verifyInventory()

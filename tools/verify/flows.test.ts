@@ -2,21 +2,22 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
-import { ContractError, extractContracts, type SequenceContract } from './contracts.ts'
-import {
-  FlowLogError,
-  WEB_PARTICIPANTS,
-  checkAppFlows,
-  compareFlow,
-  loadFlows,
-  parseFlowArgs,
-  readFlowLog,
-  type FlowMode,
-  type FlowRecord,
-} from './flows.ts'
+import * as legacyContracts from './contracts.ts'
+import { ContractError, type SequenceContract } from './contracts.ts'
+import * as legacyFlows from './flows.ts'
+import { FlowLogError, WEB_PARTICIPANTS, type FlowMode, type FlowRecord } from './flows.ts'
 import type { FlowRecorder } from '../../apps/node/src/commons/index.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const extractContracts = cases.entry(legacyContracts.extractContracts)
+const checkAppFlows = cases.entry(legacyFlows.checkAppFlows)
+const compareFlow = cases.entry(legacyFlows.compareFlow)
+const loadFlows = cases.entry(legacyFlows.loadFlows)
+const parseFlowArgs = cases.entry(legacyFlows.parseFlowArgs)
+const readFlowLog = cases.entry(legacyFlows.readFlowLog)
 
 const architectureDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const designed = loadFlows(architectureDir)
@@ -372,3 +373,5 @@ const nodeMessageIsRecordWithoutFlowAndSeq: SameShape<NodeFlowMessage, Omit<Flow
 test("G5: the Node recorder's message is a flow record without flow and seq", () => {
   assert.equal(nodeMessageIsRecordWithoutFlowAndSeq, true)
 })
+
+cases.verifyInventory()

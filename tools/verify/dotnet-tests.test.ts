@@ -2,10 +2,14 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import { gateCases } from './test-support/gate-cases.ts'
 
 import type { DotnetViolation } from './dotnet-extract.ts'
-import { checkDotnetTests } from './dotnet-tests.ts'
+import * as legacyDotnetTests from './dotnet-tests.ts'
+
+const cases = gateCases(import.meta.filename)
+const test = cases.test
+const checkDotnetTests = cases.entry(legacyDotnetTests.checkDotnetTests)
 
 const repo = path.resolve(import.meta.dirname, '../..')
 
@@ -124,3 +128,5 @@ test('D50: the pinned MTP entry point (Program.cs) is the lead\'s, reviewed with
 test('D50: the real C# tests only read files', () => {
   assert.deepEqual(checkDotnetTests(path.join(repo, 'apps/dotnet/tests')), [])
 })
+
+cases.verifyInventory()
