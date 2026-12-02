@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import type { LibraryConfig } from './config.ts'
+import { configuredLayout } from './node-layout.ts'
 import { scanFailure } from '../gate.ts'
 import { RELATIVE_SPECIFIER, tokenize } from '../imports.ts'
 import type { Token } from '../scanned.ts'
@@ -15,7 +16,7 @@ type TestDirs = { srcDir: string; testDir: string; base: string }
 type StandardsPolicy = {
   sourceLabel: string
   isEntry(file: string, relativeSource: string): boolean
-  isFace(file: string): boolean
+  isFace(file: string, srcDir: string): boolean
   reachesWriter(statement: ModuleStatement, srcDir: string): boolean
   writerAdvice: string
   permitsBuiltin(specifier: string): boolean
@@ -271,7 +272,7 @@ function moduleStatements(source: Source): ModuleStatement[] {
  * through re-exports; a face's export counts only when imported from outside the face's directory.
  * Tests do not count: an export only a test uses is code nothing runs.
  */
-function unusedExports(sources: Source[], exporters: Source[], everyone: Source[], policy: StandardsPolicy): StandardsViolation[] {
+function unusedExports(sources: Source[], exporters: Source[], everyone: Source[], srcDir: string, policy: StandardsPolicy): StandardsViolation[] {
   const byFile = new Map(sources.map((source) => [source.absolute, source]))
   const statements = new Map(sources.map((source) => [source.absolute, moduleStatements(source)]))
   const used = new Set<string>()
@@ -289,7 +290,7 @@ function unusedExports(sources: Source[], exporters: Source[], everyone: Source[
   for (const importer of sources) {
     for (const statement of statements.get(importer.absolute) ?? []) {
       if (statement.kind !== 'import') continue
-      const isFace = policy.isFace(statement.target)
+      const isFace = policy.isFace(statement.target, srcDir)
       if (isFace && importer.absolute.startsWith(path.dirname(statement.target) + path.sep)) continue
       if (statement.names === 'all') markAll(statement.target)
       else for (const name of statement.names) pending.push({ file: statement.target, name })
@@ -311,7 +312,7 @@ function unusedExports(sources: Source[], exporters: Source[], everyone: Source[
   }
   const violations: StandardsViolation[] = []
   for (const source of exporters) {
-    const isFace = policy.isFace(source.file)
+    const isFace = policy.isFace(source.absolute, srcDir)
     for (const { name, line } of exportedNames(source.tokens)) {
       if (used.has(`${source.absolute}\0${name}`)) continue
       // A thrown error's class is how callers and tests recognise the failure: it is API even when
@@ -464,7 +465,7 @@ export function bindStandards(policy: StandardsPolicy) {
     const testDirs = { srcDir: path.resolve(srcDir), testDir: path.resolve(testDir), base }
     return [
       ...src.flatMap(castsWithoutReason),
-      ...unusedExports(src, exporters, [...src, ...tests], policy),
+      ...unusedExports(src, exporters, [...src, ...tests], srcDir, policy),
       ...tests.flatMap(assertionsInsideIf),
       ...tests.flatMap((source) => flowLogWriterImports(source, srcDir, policy)),
       ...tests.flatMap((source) => testBuiltins(source, testDirs, policy)),
@@ -473,15 +474,15 @@ export function bindStandards(policy: StandardsPolicy) {
   }
 }
 
-/** G8 recognises faces by basename, including in an unfamiliar source tree. */
+/** A single face basename is a repository-wide convention, including in unfamiliar fixture trees. */
 export function configuredStandards(config: LibraryConfig) {
   const { composition, kernel, domains } = config.modules
   const entry = composition.nodeEntry
   const writer = config.node.bindings.flowWriter
-  const faces = new Set([kernel.nodeFace, ...domains.map(module => module.nodeFace)])
-  for (const { layout } of domains) {
-    if ('nodeComponentFace' in layout) faces.add(layout.nodeComponentFace)
-  }
+  const faceName = kernel.nodeFace
+  const uniformFaces = domains.every(({ nodeFace, layout }) =>
+    nodeFace === faceName && (!('nodeComponentFace' in layout) || layout.nodeComponentFace === faceName))
+  const locate = configuredLayout(config)
   const { tools, support, supportExtra, builtins, readers } = config.node.tests
   const sourceLabel = path.basename(config.roots.nodeSource)
   const testLabel = path.basename(config.roots.nodeTests)
@@ -493,7 +494,11 @@ export function configuredStandards(config: LibraryConfig) {
   return bindStandards({
     sourceLabel,
     isEntry: (file, src) => path.relative(src, file) === entry,
-    isFace: file => faces.has(path.basename(file)),
+    isFace(file, srcDir) {
+      if (uniformFaces) return path.basename(file) === faceName
+      const role = locate(file, srcDir)?.role
+      return role === 'face' || role === 'root'
+    },
     reachesWriter(statement, srcDir) {
       if (path.relative(srcDir, statement.target) !== entry) return false
       const names = statement.names

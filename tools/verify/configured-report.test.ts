@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -36,7 +36,7 @@ test('the configured command preserves missing source and reports its own comman
   try {
     const contracts = changed.library.roots.contracts
     mkdirSync(path.join(root, contracts), { recursive: true })
-    copyFileSync(path.join(import.meta.dirname, 'migration/newsroom-contracts.md'), path.join(root, contracts, 'catalog.md'))
+    cpSync(path.join(import.meta.dirname, 'migration/newsroom-contracts.md'), path.join(root, contracts, 'catalog.md'), { recursive: false })
     const lines: string[] = []
     const print = (line: string) => lines.push(line)
     assert.equal(command(root, ['--without', 'worker'], '2026-12-02', print), 0)

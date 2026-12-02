@@ -34,6 +34,9 @@ test('renamed source and test roots, entry, all face names, writer and support f
     for (const [i, file] of faces.entries()) write(src, file, 'export const item' + i + ' = 1\n')
     write(src, 'launch.ts', faces.map((file, i) => "import { item" + i + " } from './" + file + "'").join('\n') +
       '\nexport const mode = 1\nexport const recordTrace = 2\n')
+    // A component face and an ordinary file in another module may share a basename.
+    write(src, 'dispatch/core/work.ts', 'export const localStory = 1\n')
+    write(src, 'dispatch/core/editor.ts', "import { localStory } from './work.ts'\n")
     write(root, 'audit/flows.ts', 'export const report = 1\n')
     write(tests, 'helpers/news.ts', "import { mkdtempSync } from 'node:fs'\n")
     write(tests, 'mode.test.ts', "import { mode } from '../../product/code/launch.ts'\n" +
@@ -57,6 +60,7 @@ test('renamed source and test roots, entry, all face names, writer and support f
     for (const [i, file] of faces.entries()) {
       write(src, path.join(path.dirname(file), 'internal.ts'), "import { item" + i + " } from './" + path.basename(file) + "'\n")
     }
+    write(src, 'dispatch/core/work.ts', 'export const localStory = 1\nexport const unusedDraft = 2\n')
     write(src, 'nested/launch.ts', 'export const unseen = 1\n')
     write(tests, 'mode.test.ts', "import { recordTrace as writer } from '../../product/code/launch.ts'\n" +
       "export * from '../../product/code/launch.ts'\nimport { mkdtempSync } from 'node:fs'\n" +
@@ -64,6 +68,8 @@ test('renamed source and test roots, entry, all face names, writer and support f
     const findings = check()
     assert.deepEqual(findings.filter(v => v.rule === 'G8-unused-export' && v.message.includes('by a face'))
       .map(v => v.file), faces.map(file => 'product/code/' + file).sort())
+    assert.deepEqual(findings.filter(v => v.file === 'product/code/dispatch/core/work.ts').map(v => [v.line, v.message]),
+      [[2, '`unusedDraft` is exported but no other code/ file imports it']])
     assert.deepEqual(findings.filter(v => v.file.endsWith('/nested/launch.ts')).map(v => v.message),
       ['`unseen` is exported but no other code/ file imports it'])
     const testFindings = findings.filter(v => v.file === 'quality/checks/mode.test.ts')
