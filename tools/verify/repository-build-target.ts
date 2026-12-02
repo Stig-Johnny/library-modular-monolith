@@ -10,7 +10,7 @@ const libraryHash = 'f18e6dd346db56ee513f930359d2eb6e383f46ffc238cf74e6243a3e322
 const buildHash = '750955f9029e7343d29258071972629c244c107ee8fdb6794fb4693b03738243'
 
 export function bindBuildTarget(libraryInput: unknown, readBuild: () => unknown) {
-  const library = validateLibraryConfig(libraryInput)
+  const library = validateLibraryConfig(libraryInput, 'library')
   if (library.roots.dotnet !== BUILD_TARGET.root) throw new Error('configured .NET root differs from build target')
   const build = validateBuildPolicy(readBuild(), BUILD_TARGET.project)
   const { composition, kernel, domains } = library.modules
@@ -25,7 +25,7 @@ export function bindBuildTarget(libraryInput: unknown, readBuild: () => unknown)
 
 export function loadReviewedLibraryConfig(repo: string) {
   return withConfigDirectory(repo, 'tools/verify/config', directory =>
-    validateLibraryConfig(reviewedConfig(directory, 'library.json', libraryHash)))
+    validateLibraryConfig(reviewedConfig(directory, 'library.json', libraryHash), 'library'))
 }
 
 export function readReviewedBuildTarget(directory: number) {

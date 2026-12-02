@@ -1,24 +1,22 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { policyCases as gateCases } from './test-support/policy-cases.ts'
+import test from 'node:test'
 
-import * as legacyContracts from './contracts.ts'
-import { ContractError, type SequenceContract } from './contracts.ts'
-import * as legacyFlows from './fixtures/v7-legacy/flows.ts'
-import * as candidate from './flows.ts'
-import { FlowLogError, WEB_PARTICIPANTS, type FlowMode, type FlowRecord } from './flows.ts'
+import { ContractError, extractContracts, type SequenceContract } from './contracts.ts'
+import {
+  FlowLogError,
+  WEB_PARTICIPANTS,
+  checkAppFlows,
+  compareFlow,
+  loadFlows,
+  parseFlowArgs,
+  readFlowLog,
+  type FlowMode,
+  type FlowRecord,
+} from './flows.ts'
 import type { FlowRecorder } from '../../apps/node/src/commons/index.ts'
-
-const cases = gateCases(import.meta.filename)
-const test = cases.test
-const temporary = cases.temporary
-const extractContracts = cases.entry(legacyContracts.extractContracts)
-const checkAppFlows = cases.entry(legacyFlows.checkAppFlows, candidate.checkAppFlows)
-const compareFlow = cases.entry(legacyFlows.compareFlow, candidate.compareFlow)
-const loadFlows = cases.entry(legacyFlows.loadFlows)
-const parseFlowArgs = cases.entry(legacyFlows.parseFlowArgs, candidate.parseFlowArgs)
-const readFlowLog = cases.entry(legacyFlows.readFlowLog)
 
 const architectureDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const designed = loadFlows(architectureDir)
@@ -312,7 +310,7 @@ test('G5: the real diagrams name seven flows, three of them pilots', () => {
 })
 
 test('G5: a flow file without a pilot flag, or two diagrams for one flow, fail', () => {
-  const dir = temporary('flows-')
+  const dir = mkdtempSync(path.join(tmpdir(), 'flows-'))
   const flowFile = (flow: string, frontMatter: string): string =>
     `---\n${frontMatter}---\n\n\`\`\`mermaid\nsequenceDiagram\n  %% contract: flow\n  %% test: ${flow}\n  actor Member\n  participant book\n  Member->>book: Do\n\`\`\`\n`
   try {
@@ -374,5 +372,3 @@ const nodeMessageIsRecordWithoutFlowAndSeq: SameShape<NodeFlowMessage, Omit<Flow
 test("G5: the Node recorder's message is a flow record without flow and seq", () => {
   assert.equal(nodeMessageIsRecordWithoutFlowAndSeq, true)
 })
-
-cases.verifyInventory()

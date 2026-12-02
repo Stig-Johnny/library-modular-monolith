@@ -1,26 +1,18 @@
 import assert from 'node:assert/strict'
 import {
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
-import { candidate } from './test-support/node-candidate.ts'
+import test from 'node:test'
 
-import * as legacyG1Modules from './fixtures/v7-legacy/g1-modules.ts'
-import { type Violation } from './g1-modules.ts'
-import * as legacyLayout from './fixtures/v7-legacy/layout.ts'
-import { type Location } from './layout.ts'
-
-const cases = gateCases(import.meta.filename)
-const test = cases.test
-const temporary = cases.temporary
-const checkModules = cases.entry(legacyG1Modules.checkModules, candidate.checkModules)
-const locate = cases.entry(legacyLayout.locate, candidate.locate)
-const relativeName = cases.entry(legacyLayout.relativeName)
+import { checkModules, type Violation } from './g1-modules.ts'
+import { locate, relativeName, type Location } from './layout.ts'
 
 const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const fixturesDir = path.join(import.meta.dirname, 'fixtures')
@@ -513,7 +505,7 @@ test('D: a missing src directory returns no violations', () => {
 })
 
 test('E: a symlink under src is outside the source layout', () => {
-  const root = temporary('g1-symlink-')
+  const root = mkdtempSync(path.join(tmpdir(), 'g1-symlink-'))
   try {
     const srcDir = path.join(root, 'src')
     mkdirSync(path.join(srcDir, 'catalogue', 'domain'), { recursive: true })
@@ -539,5 +531,3 @@ test('E: a symlink under src is outside the source layout', () => {
     rmSync(root, { recursive: true, force: true })
   }
 })
-
-cases.verifyInventory()

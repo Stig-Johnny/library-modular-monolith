@@ -9,7 +9,7 @@ import { validateLibraryConfig } from './engine/config.ts'
 import { configuredStandards } from './engine/node-standards.ts'
 
 function newsroomPolicy() {
-  const policy = validateLibraryConfig(readConfigFile(import.meta.dirname, 'migration/newsroom-policy.json'))
+  const policy = validateLibraryConfig(readConfigFile(import.meta.dirname, 'fixtures/newsroom/policy.json'))
   policy.node.tests.builtins.push('node:fs')
   policy.node.tests.readers.push('existsSync')
   policy.node.tests.supportExtra.push('mkdtempSync')

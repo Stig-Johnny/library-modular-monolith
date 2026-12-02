@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
-import { candidate } from './test-support/node-candidate.ts'
+import test from 'node:test'
 
-import * as legacyG2Layers from './fixtures/v7-legacy/g2-layers.ts'
+import { checkLayers } from './g2-layers.ts'
 import type { Violation } from './g1-modules.ts'
-
-const cases = gateCases(import.meta.filename)
-const test = cases.test
-const checkLayers = cases.entry(legacyG2Layers.checkLayers, candidate.checkLayers)
 
 const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const fixturesDir = path.join(import.meta.dirname, 'fixtures')
@@ -143,5 +138,3 @@ test('C: a missing src directory returns no violations', () => {
   const srcDir = path.join(fixturesDir, 'g2/does-not-exist/src')
   assert.deepEqual(checkLayers(srcDir, contractsDir), [])
 })
-
-cases.verifyInventory()

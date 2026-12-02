@@ -9,11 +9,10 @@ import test from 'node:test'
 import { readConfigFile } from './engine/config-data.ts'
 import { validateLibraryConfig } from './engine/config.ts'
 import { configuredFlows, type FlowRecord } from './engine/flows.ts'
-import { compareOutcomes } from './test-support/gate-cases.ts'
 
 test('G5 follows the newsroom diagram root and web participant in both recording modes', () => {
-  const fixtures = path.join(import.meta.dirname, 'migration')
-  const config = validateLibraryConfig(readConfigFile(fixtures, 'newsroom-policy.json'))
+  const fixtures = path.join(import.meta.dirname, 'fixtures/newsroom')
+  const config = validateLibraryConfig(readConfigFile(fixtures, 'policy.json'))
   const flows = configuredFlows(config)
   const root = mkdtempSync(path.join(tmpdir(), 'newsroom-flows-'))
   try {
@@ -53,10 +52,6 @@ test('G5 follows the newsroom diagram root and web participant in both recording
     const compare = () => changed.compareFlow(pilot.contract, useCase, 'from-use-case')
     assert.deepEqual(compare(), [{ flow, position: 1, expected: 'actor->>proof: POST /edition (line 13)',
       recorded: 'actor->>story: ReleaseEdition' }])
-    const differences: string[] = []
-    assert.throws(() => compareOutcomes('newsroom web participant',
-      () => flows.compareFlow(pilot.contract, useCase, 'from-use-case'), compare, differences), /gate results differ/)
-    assert.deepEqual(differences, ['newsroom web participant'])
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -66,10 +61,10 @@ test('the standalone G5 command compares emitted files in the requested modes wi
   const logs = path.join(root, 'logs')
   try {
     cpSync(import.meta.dirname, verifier, { recursive: true,
-      filter: file => !['fixtures', 'migration', 'test-support'].includes(path.basename(file)) && !file.endsWith('.test.ts') })
+      filter: file => path.basename(file) !== 'fixtures' && !file.endsWith('.test.ts') })
     const contracts = path.join(root, 'docs/architecture')
     mkdirSync(contracts, { recursive: true })
-    const diagram = readFileSync(path.join(import.meta.dirname, 'migration/release-edition.md'), 'utf8')
+    const diagram = readFileSync(path.join(import.meta.dirname, 'fixtures/newsroom/release-edition.md'), 'utf8')
     writeFileSync(path.join(contracts, 'release-edition.md'), diagram.replaceAll('proof', 'patronprofile'))
 
     function run(status: number, args = ['--logs', logs, '--app', 'node=full', '--app', 'dotnet=from-use-case']) {
@@ -135,7 +130,6 @@ test('the standalone G5 command compares emitted files in the requested modes wi
     const lines = [finding, 'design vs tests: dotnet flows 1/1']
     assert.deepEqual(facade.checkAppFlows(designed, 'dotnet', 'from-use-case', path.dirname(log),
       [{ name: path.basename(log), text }]), { failed: true, lines })
-    assert.ok(run(1).startsWith(['design vs tests: node flows 1/1', ...lines,
-      'flows: V-7: flow results differ from the original for dotnet=from-use-case'].join('\n')))
+    assert.equal(run(1), ['design vs tests: node flows 1/1', ...lines, ''].join('\n'))
   } finally { rmSync(root, { recursive: true, force: true }) }
 })

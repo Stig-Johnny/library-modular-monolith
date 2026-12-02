@@ -1,16 +1,12 @@
 // TypeScript review 6.15 (D53): the lockfile check passes the real repository and fails each way a pull
 // request could change what `npm ci` installs.
 import assert from 'node:assert/strict'
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import { gateCases } from './test-support/gate-cases.ts'
+import test from 'node:test'
 
-import * as legacyLockfile from './lockfile.ts'
-
-const cases = gateCases(import.meta.filename)
-const test = cases.test
-const temporary = cases.temporary
-const checkLockfile = cases.entry(legacyLockfile.checkLockfile)
+import { checkLockfile } from './lockfile.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
 
@@ -18,7 +14,7 @@ type Json = { [key: string]: unknown }
 
 /** A copy of the real package.json and package-lock.json, changed by `change`, and the check's result. */
 function checkChanged(change: (files: { pkg: Json; lock: Json; dir: string }) => void): string[] {
-  const dir = temporary('lockfile-')
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'lockfile-'))
   try {
     const pkg = JSON.parse(readFileSync(path.join(repo, 'package.json'), 'utf8')) as Json
     const lock = JSON.parse(readFileSync(path.join(repo, 'package-lock.json'), 'utf8')) as Json
@@ -78,7 +74,7 @@ test('6.15: the lockfile version, the dev flag and a missing or malformed lockfi
   assert.match(checkChanged(({ lock }) => { typescriptEntry(lock).dev = false }).join('\n'), /dev must be true/)
   assert.match(checkChanged(({ lock }) => { delete lock.packages }).join('\n'), /packages is missing/)
   assert.match(checkChanged(({ pkg }) => { pkg.packageManager = 'npm@11.0.0' }).join('\n'), /key not allowed: packageManager/)
-  const dir = temporary('lockfile-')
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'lockfile-'))
   try {
     writeFileSync(path.join(dir, 'package.json'), readFileSync(path.join(repo, 'package.json'), 'utf8'))
     writeFileSync(path.join(dir, 'package-lock.json'), '[]')
@@ -89,5 +85,3 @@ test('6.15: the lockfile version, the dev flag and a missing or malformed lockfi
     rmSync(dir, { recursive: true, force: true })
   }
 })
-
-cases.verifyInventory()

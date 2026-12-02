@@ -1,18 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { candidate } from './test-support/csharp-candidate.ts'
-import { csharpCases } from './test-support/csharp-cases.ts'
+import test from 'node:test'
 
-import * as legacyDotnetExtract from './fixtures/v7-legacy/dotnet-extract.ts'
-import { type DotnetResult } from './dotnet-extract.ts'
-
-const cases = csharpCases(import.meta.filename)
-const test = cases.test
-const temporary = cases.temporary
-const dotnetSummaryLines = cases.entry(legacyDotnetExtract.dotnetSummaryLines, candidate.dotnetSummaryLines)
-const extractDotnet = cases.entry(legacyDotnetExtract.extractDotnet, candidate.extractDotnet)
-const plainString = cases.entry(legacyDotnetExtract.plainString)
+import { dotnetSummaryLines, extractDotnet, plainString, type DotnetResult } from './dotnet-extract.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const contractsDir = path.join(repo, 'docs/architecture')
@@ -147,7 +139,7 @@ const GOOD: Readonly<Record<string, string>> = {
 }
 
 function extractTree(files: Readonly<Record<string, string>>): DotnetResult {
-  const dir = temporary('dotnet-extract-')
+  const dir = mkdtempSync(path.join(tmpdir(), 'dotnet-extract-'))
   try {
     for (const [file, text] of Object.entries(files)) {
       mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
@@ -954,5 +946,3 @@ test('P9-6: the real C# tree against the contracts', () => {
   ])
   assert.deepEqual(result.violations, [])
 })
-
-cases.verifyInventory()

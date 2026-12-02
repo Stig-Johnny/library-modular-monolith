@@ -1,25 +1,18 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { policyCases as gateCases } from './test-support/policy-cases.ts'
+import test from 'node:test'
 
-import { checkParity as productionParity } from './test-parity.ts'
-import * as legacyTestParity from './fixtures/v7-legacy/test-parity.ts'
-import { PARITY_EXCEPTIONS, type ParityResult } from './test-parity.ts'
+import { PARITY_EXCEPTIONS, checkParity, csharpNames, nodeTitles, type ParityResult } from './test-parity.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
-const cases = gateCases(import.meta.filename)
-const test = cases.test
-const temporary = cases.temporary
-const checkParity = cases.entry(legacyTestParity.checkParity, productionParity)
-const csharpNames = cases.entry(legacyTestParity.csharpNames)
-const nodeTitles = cases.entry(legacyTestParity.nodeTitles)
 
 function parityOf(
   files: Readonly<Record<string, string>>,
   exceptions: ReadonlyArray<{ title: string; reason: string }>,
 ): ParityResult {
-  const dir = temporary('test-parity-')
+  const dir = mkdtempSync(path.join(tmpdir(), 'test-parity-'))
   try {
     for (const [file, text] of Object.entries(files)) {
       mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
@@ -166,5 +159,3 @@ test('P9-6: the real repository has a C# test for every Node test', () => {
   assert.equal(result.skipped, 0)
   assert.deepEqual(result.violations, [])
 })
-
-cases.verifyInventory()

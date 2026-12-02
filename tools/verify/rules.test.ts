@@ -3,24 +3,19 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
-import { policyCases as gateCases } from './test-support/policy-cases.ts'
+import test from 'node:test'
 
-import * as legacyRules from './fixtures/v7-legacy/rules.ts'
-import { kindOf as productionKind, RULES } from './rules.ts'
-
-const cases = gateCases(import.meta.filename)
-const test = cases.test
+import { RULES, kindOf } from './rules.ts'
 
 const verifyDir = import.meta.dirname
 const repo = path.resolve(verifyDir, '../..')
-const kindOf = cases.entry(legacyRules.kindOf, productionKind)
 
 /** A rule id as a gate writes it: a quoted literal such as 'G8-cast-reason'. */
 const RULE_LITERAL = /'((?:G[1-8]|CS|NET|PARITY)-[a-z][a-z0-9-]*)'/g
 /** A rule id as the docs write it: in backticks. */
 const RULE_IN_DOCS = /`((?:G[1-8]|CS|NET|PARITY)-[a-z][a-z0-9-]*)`/g
 
-/** The original gates and the new engine both emit IDs from the register. */
+/** Every rule id the gates' source emits, read from tools/verify/*.ts (not the tests, not the register). */
 function emittedIds(): Set<string> {
   const ids = new Set<string>()
   const gates = [
@@ -75,5 +70,3 @@ test('D52: the code standards table names every registered rule once, with its k
   }
   assert.deepEqual([...named].sort(), [...registered].sort())
 })
-
-cases.verifyInventory()

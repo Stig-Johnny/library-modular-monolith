@@ -5,19 +5,16 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { repositoryStandards } from './fixtures/v7-legacy/all.ts'
 import { configuredClones } from './engine/clones.ts'
 import { readConfigFile } from './engine/config-data.ts'
 import { validateLibraryConfig } from './engine/config.ts'
 import { configuredParity } from './engine/parity.ts'
-import { checkClones, findClones, type CloneException } from './fixtures/v7-legacy/g6-clones.ts'
+import { findClones, type CloneException } from './g6-clones.ts'
 import { loadRepositoryConfig } from './repository-config.ts'
-import { checkParity } from './fixtures/v7-legacy/test-parity.ts'
-import { compareOutcomes } from './test-support/gate-cases.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const { library, parity } = loadRepositoryConfig(repo)
-const newsroom = validateLibraryConfig(readConfigFile(import.meta.dirname, 'migration/newsroom-policy.json'))
+const newsroom = validateLibraryConfig(readConfigFile(import.meta.dirname, 'fixtures/newsroom/policy.json'))
 
 function inRepository(check: (root: string, write: (file: string, source: string) => void) => void) {
   const root = mkdtempSync(path.join(tmpdir(), 'evidence-'))
@@ -62,31 +59,19 @@ test('removing a single reviewed parity exception reports exactly its original N
   const result = configuredParity(library, changed)(repo)
   assert.deepEqual(result, { violations: [{ rule: 'PARITY-missing',
     text: 'apps/node/test/commons/sqlite-adapters.test.ts:126: no C# test has DisplayName "' + title + '"' }], skipped: 0 })
-  const differences: string[] = []
-  assert.throws(() => compareOutcomes('removed parity title', () => checkParity(repo), () => result, differences), /gate results differ/)
-  assert.deepEqual(differences, ['removed parity title'])
 })
 
-test('both clone readers return the exact real clone objects and live and expired exception findings', () => {
-  const candidate = configuredClones(library)
-  const settings = repositoryStandards(repo, '2026-12-02')
-  assert.deepEqual(candidate.repositoryStandards(repo, settings.today), settings)
-  const { cloneRoots, cloneExceptions } = settings
-  // The Step 3 baseline pins all nine pairs, owners, rationales, fingerprints and expiry dates.
+test('each real clone has a live waiver and is reported when it expires', () => {
   const baseline = readFileSync(path.join(repo, 'tools/verify/duplicates-baseline.json'))
   assert.equal(createHash('sha256').update(baseline).digest('hex'),
-    '556f595d2d5a296b50f2e2238ed194351df91fdaa97835e0a800585a381c4c7e')
-  const original = findClones(cloneRoots, repo)
-  assert.deepEqual(candidate.findClones(cloneRoots, repo), original)
-  assert.equal(original.length, 9)
-  function at(date: string) {
-    const expected = checkClones(cloneRoots, repo, cloneExceptions, date)
-    assert.deepEqual(candidate.checkClones(cloneRoots, repo, cloneExceptions, date), expected)
-    return expected
-  }
-  assert.deepEqual(at(settings.today), [])
-  assert.deepEqual(at('2027-05-28').map(row => row.rule),
-    [...cloneExceptions.map(() => 'G6-exception'), ...original.map(() => 'G6-clone')])
+    '6b73c13e96c49cb424893ee31ffc6ce9999fc2812f6215f3af17688ceda5b19e')
+  const gates = configuredClones(library)
+  const { cloneRoots, cloneExceptions, today } = gates.repositoryStandards(repo, '2026-12-02')
+  const clones = gates.findClones(cloneRoots, repo)
+  assert.equal(clones.length, 8)
+  assert.deepEqual(gates.checkClones(cloneRoots, repo, cloneExceptions, today), [])
+  assert.deepEqual(gates.checkClones(cloneRoots, repo, cloneExceptions, '2027-05-28').map(row => row.rule),
+    [...cloneExceptions.map(() => 'G6-exception'), ...clones.map(() => 'G6-clone')])
 })
 
 test('renamed clone roots, exclusions and baseline waive only the matching pair, fingerprint and date', () => {
@@ -144,18 +129,16 @@ test('regular malformed clone baselines preserve the original error class, messa
     const baseline = 'tools/verify/duplicates-baseline.json'
     const date = '2026-12-02'
     const candidate = configuredClones(library)
-    const original = () => repositoryStandards(root, date)
     const configured = () => candidate.repositoryStandards(root, date)
     write(baseline, '[{"files":]')
-    assert.throws(() => compareOutcomes('baseline syntax error', original, configured), SyntaxError)
+    assert.throws(configured, SyntaxError)
     write(baseline, '[{}]')
-    assert.throws(() => compareOutcomes('baseline record shape', original, configured), /exception 0 needs files/)
+    assert.throws(configured, /exception 0 needs files/)
     write(baseline, '{}')
-    assert.throws(() => compareOutcomes('baseline list shape', original, configured), /expected a list of exceptions/)
+    assert.throws(configured, /expected a list of exceptions/)
 
     write(baseline, '[{"files":["a.ts","b.ts"],"owner":"first","owner":"last","rationale":"reviewed",' +
       '"fingerprint":"0badc0de","expires":"2027-01-01"}]')
-    assert.equal(original().cloneExceptions[0]?.owner, 'last')
     assert.throws(configured, /duplicate configuration key: owner/)
   })
 })

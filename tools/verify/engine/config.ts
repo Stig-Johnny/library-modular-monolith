@@ -160,8 +160,8 @@ function validateModules(config: LibraryConfig): void {
   }
 }
 
-export function validateLibraryConfig(input: unknown): LibraryConfig {
-  const config = schema(input, 'library')
+export function validateLibraryConfig(input: unknown, document = 'config'): LibraryConfig {
+  const config = schema(input, document)
   validateRoots(config)
   validateModules(config)
   nonempty(config.layers, 'layers')

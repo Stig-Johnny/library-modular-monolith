@@ -10,7 +10,7 @@ import type { ImportRef } from './scanned.ts'
 
 const root = import.meta.dirname
 const parser = '../../node_modules/typescript/lib/typescript.js'
-const excludedDirectories = new Set(['fixtures', 'migration', 'test-support', 'test', 'tests', '__tests__', 'types', 'node_modules'])
+const excludedDirectories = new Set(['fixtures', 'test-support', 'test', 'tests', '__tests__', 'types', 'node_modules'])
 const safeFacades = ['contracts.ts', 'flows.ts']
 
 function closure(entries: string[], children: (file: string) => string[]): Set<string> {
@@ -19,8 +19,7 @@ function closure(entries: string[], children: (file: string) => string[]): Set<s
   return reached
 }
 
-// Node erases a whole import type or export type statement. The archive restriction below also
-// checks those edges: a production type cannot depend on the migration harness. The scanner
+// Node erases a whole import type or export type statement. Production types also have to resolve inside the verifier. The scanner
 // conservatively reports import() type queries among its dynamic references.
 function runtime(refs: ImportRef[]): ImportRef[] { return refs.filter(ref => !ref.typeOnly) }
 
@@ -75,7 +74,7 @@ function checkSafeModule(file: string, text: string): void {
   assert.equal(named, builtins.filter(ref => permissions.has(ref.specifier)).length, file + ': unaccounted capability')
 }
 
-test('production verifier modules exclude the oracle, standalone commands exclude the parser, and app test facades only read', () => {
+test('production verifier modules exclude test code, standalone commands exclude the parser, and app test facades only read', () => {
   const files = new Set(readdirSync(root, { recursive: true }).filter(file => file.endsWith('.ts') &&
     !/\.(?:test|spec|d)\.ts$/.test(file) && !file.split(path.sep).some(part => excludedDirectories.has(part))))
   const edges = new Map<string, string[]>()

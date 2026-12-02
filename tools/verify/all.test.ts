@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import { policyCases as gateCases } from './test-support/policy-cases.ts'
+import test from 'node:test'
 
-import * as legacyAll from './fixtures/v7-legacy/all.ts'
-import * as candidate from './all.ts'
+import { droppedLine, parseWithout, repositoryStandards, runAll, type StandardsOptions } from './all.ts'
 import { elementAt } from './checked.ts'
-
-const cases = gateCases(import.meta.filename)
-const test = cases.test
-const droppedLine = cases.entry(legacyAll.droppedLine, candidate.droppedLine)
-const parseWithout = cases.entry(legacyAll.parseWithout, candidate.parseWithout)
-const repositoryStandards = cases.entry(legacyAll.repositoryStandards, candidate.repositoryStandards)
-const runAll = cases.entry(legacyAll.runAll, candidate.runAll)
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const contractsDir = path.join(repo, 'docs/architecture')
@@ -99,7 +91,7 @@ test('E: the real repository parses its contracts and passes', () => {
 })
 
 /** G6 and G8 on a fixture project: no clone roots, so only G8 reads it. */
-function fixtureStandards(project: string): candidate.StandardsOptions {
+function fixtureStandards(project: string): StandardsOptions {
   return { repo: project, cloneRoots: [], cloneExceptions: [], today: '2026-11-30' }
 }
 
@@ -138,5 +130,3 @@ test('D52: the switch takes --without worker or nothing; it cannot turn the desi
   assert.throws(() => parseWithout(['--without', 'design']), /usage: node tools\/verify\/all\.ts \[--without worker\]/)
   assert.throws(() => parseWithout(['--without']), /usage/)
 })
-
-cases.verifyInventory()

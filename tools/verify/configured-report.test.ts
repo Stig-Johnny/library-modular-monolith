@@ -6,11 +6,10 @@ import path from 'node:path'
 import test from 'node:test'
 import { readConfigFile } from './engine/config-data.ts'
 import { validateLibraryConfig } from './engine/config.ts'
-import { runAll, runDotnet, droppedLine, repositoryStandards } from './fixtures/v7-legacy/all.ts'
-import { runDotnet as shippedDotnet } from './all.ts'
+import { runAll, runDotnet, droppedLine, repositoryStandards } from './all.ts'
 import { configuredVerification } from './configured-verification.ts'
 import { loadRepositoryConfig } from './repository-config.ts'
-import { RULES } from './fixtures/v7-legacy/rules.ts'
+import { RULES } from './rules.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const policy = loadRepositoryConfig(repo)
@@ -35,13 +34,13 @@ test('both CLI modes reproduce production stdout and exit status on the full che
 
 test('the configured command preserves missing source and reports its own command path on usage errors', () => {
   const changed = structuredClone(policy)
-  changed.library = validateLibraryConfig(readConfigFile(import.meta.dirname, 'migration/newsroom-policy.json'))
+  changed.library = validateLibraryConfig(readConfigFile(import.meta.dirname, 'fixtures/newsroom/policy.json'))
   const { command } = configuredVerification(changed)
   const root = mkdtempSync(path.join(tmpdir(), 'partial-command-'))
   try {
     const contracts = changed.library.roots.contracts
     mkdirSync(path.join(root, contracts), { recursive: true })
-    cpSync(path.join(import.meta.dirname, 'migration/newsroom-contracts.md'), path.join(root, contracts, 'catalog.md'), { recursive: false })
+    cpSync(path.join(import.meta.dirname, 'fixtures/newsroom/contracts.md'), path.join(root, contracts, 'catalog.md'), { recursive: false })
     const lines: string[] = []
     const print = (line: string) => lines.push(line)
     assert.equal(command(root, ['--without', 'worker'], '2026-12-02', print), 0)
@@ -76,7 +75,7 @@ test('malformed contracts with no managed tree preserve the original diagnostic,
     for (const without of [null, 'worker'] as const) {
       const node = runAll(path.join(root, policy.library.roots.nodeSource), contracts, repositoryStandards(root, day), without)
       const managed = runDotnet(root, contracts, without)
-      assert.deepEqual(shippedDotnet(root, contracts, without), managed)
+      assert.deepEqual(managed, { lines: [], exitCode: 0, dropped: 0 })
       const original = [...node.lines, ...managed.lines]
       if (without) original.push(droppedLine(without, node.dropped + managed.dropped))
       const lines: string[] = []
