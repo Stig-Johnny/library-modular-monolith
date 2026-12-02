@@ -6,7 +6,7 @@ import { lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 import { elementAt } from './checked.ts'
-import { ImportError, type ImportRef, type Scanned, type Token } from './scanned.ts'
+import { ImportError, type ImportRef, type LegacyCallName, type Scanned, type Token } from './scanned.ts'
 import { parse, scanTree, tokensOf } from './source.ts'
 
 // Second review addition: relative specifiers use only these characters (URL and path agree).
@@ -116,26 +116,34 @@ export type ImportSqlTemplate = { file: string; line: number; text: string }
 
 export type ImportSqlMisuse = { file: string; line: number; otherTag: boolean }
 
-export type ImportCall = {
+export type ImportCall<Name extends string = LegacyCallName> = {
   file: string
   line: number
-  name: 'exec' | 'prepare'
+  name: Name
   arg: string | null
   checked: boolean
 }
 
-export type ImportGraph = {
+export type ImportGraph<Name extends string = LegacyCallName> = {
   files: string[]
   edges: ImportEdge[]
   others: string[]
   hazards: ImportHazard[]
   sqlTemplates: ImportSqlTemplate[]
   sqlMisuses: ImportSqlMisuse[]
-  calls: ImportCall[]
+  calls: ImportCall<Name>[]
 }
 
 /** Build the import graph for every .ts file under srcDir, plus everything else. */
 export function buildImportGraph(srcDir: string): ImportGraph {
+  return readImportGraph(srcDir, scanSource)
+}
+
+/** Resolution and graph ordering are common to readers with different source bindings. */
+export function readImportGraph<Name extends string>(
+  srcDir: string,
+  read: (source: string, file: string) => Scanned<Name>,
+): ImportGraph<Name> {
   const root = path.resolve(srcDir)
   const dirents = readdirSync(root, { withFileTypes: true, recursive: true })
   const files: string[] = []
@@ -161,10 +169,10 @@ export function buildImportGraph(srcDir: string): ImportGraph {
   const hazards: ImportHazard[] = []
   const sqlTemplates: ImportSqlTemplate[] = []
   const sqlMisuses: ImportSqlMisuse[] = []
-  const calls: ImportCall[] = []
+  const calls: ImportCall<Name>[] = []
   for (const file of files) {
     const source = readFileSync(file, 'utf8')
-    const scanned = scanSource(source, file)
+    const scanned = read(source, file)
     for (const hazard of scanned.hazards) {
       hazards.push({ file, line: hazard.line, name: hazard.name })
     }
@@ -199,7 +207,7 @@ export function buildImportGraph(srcDir: string): ImportGraph {
 }
 
 /** Return one entry per value-import cycle in the graph. */
-export function findCycles(graph: ImportGraph): string[][] {
+export function findCycles(graph: Pick<ImportGraph, 'files' | 'edges'>): string[][] {
   const nodes = [...graph.files].sort()
   const adjacency = new Map<string, string[]>()
   for (const node of nodes) adjacency.set(node, [])

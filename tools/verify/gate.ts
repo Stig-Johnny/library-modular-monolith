@@ -38,13 +38,18 @@ export function scanFailure(
 }
 
 /** Build the import graph, or return the scanner's error as the gate's only violation, under `rule`. */
+export function graphOrViolation(srcDir: string, gate: Violation['gate'], rule: string): ImportGraph | Violation[]
+export function graphOrViolation<Name extends string>(
+  srcDir: string, gate: Violation['gate'], rule: string, readGraph: (srcDir: string) => ImportGraph<Name>,
+): ImportGraph<Name> | Violation[]
 export function graphOrViolation(
   srcDir: string,
   gate: Violation['gate'],
   rule: string,
-): ImportGraph | Violation[] {
+  readGraph: (srcDir: string) => ImportGraph<string> = buildImportGraph,
+): ImportGraph<string> | Violation[] {
   try {
-    return buildImportGraph(srcDir)
+    return readGraph(srcDir)
   } catch (error) {
     return [{ gate, rule, ...scanFailure(error, srcDir) }]
   }

@@ -1,0 +1,59 @@
+{
+  "baseline": "45741ad66d1cbd93b91deffc1701b5cfbaeb740d",
+  "verifier": [
+    "checked.ts",
+    "config.test.ts",
+    "contracts.test.ts",
+    "contracts.ts",
+    "dotnet-build-files.test.ts",
+    "dotnet-build-files.ts",
+    "dotnet-extract.test.ts",
+    "dotnet-extract.ts",
+    "dotnet-tests.test.ts",
+    "dotnet-tests.ts",
+    "engine/config-data.ts",
+    "engine/policy-data.ts",
+    "flows.test.ts",
+    "flows.ts",
+    "g1-modules.ts",
+    "g2-layers.ts",
+    "g6-clones.test.ts",
+    "g6-clones.ts",
+    "g8-standards.test.ts",
+    "g8-standards.ts",
+    "gate-cases.test.ts",
+    "generated.ts",
+    "layout.ts",
+    "lockfile.test.ts",
+    "lockfile.ts",
+    "policy-data.test.ts",
+    "repository-config.ts",
+    "rules.test.ts",
+    "rules.ts",
+    "runtime.test.ts",
+    "test-parity.test.ts",
+    "test-parity.ts",
+    "test-support/case-inputs.ts",
+    "test-support/gate-cases.ts"
+  ],
+  "expected": {
+    "real": {
+      "files": 79,
+      "scanned": 79,
+      "inputs": "b3964a8c6f4fc1f889c97e92b9fe7bccf6d6ede5747de6d17188e0f3eed67c27",
+      "results": "e4518f4c3f385b86ff9fc2713c414819f4520a6e84efbcfcbf99ea1c164eb38c"
+    },
+    "fixtures": {
+      "files": 199,
+      "scanned": 176,
+      "inputs": "947d9ebc5ff5f33d630446b5e84e6fb2e740aa39a7092ac3be2b999ee9694926",
+      "results": "3e38476a4e58362a55f314138bfb1a1812e93e1e9205576ff4847389bfdbe1da"
+    },
+    "verifier": {
+      "files": 34,
+      "scanned": 34,
+      "inputs": "301e0864063af2db675a5cc4c303ec85db7196b4dcd594b7672982b98a9184e4",
+      "results": "785e381d300c1b6b5656aae4645deaa9183272d7a2158d9612cf3746cedf2b67"
+    }
+  }
+}

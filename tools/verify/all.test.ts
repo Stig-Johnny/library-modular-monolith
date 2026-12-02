@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
+import { candidate } from './test-support/node-candidate.ts'
 
 import * as legacyAll from './all.ts'
 import { type StandardsOptions } from './all.ts'
@@ -11,7 +12,7 @@ const test = cases.test
 const droppedLine = cases.entry(legacyAll.droppedLine)
 const parseWithout = cases.entry(legacyAll.parseWithout)
 const repositoryStandards = cases.entry(legacyAll.repositoryStandards)
-const runAll = cases.entry(legacyAll.runAll)
+const runAll = cases.entry(legacyAll.runAll, candidate.runAll)
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const contractsDir = path.join(repo, 'docs/architecture')

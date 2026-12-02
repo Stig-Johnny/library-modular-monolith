@@ -18,8 +18,10 @@ import {
   isAfterDot,
   type Call,
   type ImportRef,
+  type LegacyCallName,
   type Scanned,
   type SqlMisuse,
+  type SqlNames,
   type Token,
 } from './scanned.ts'
 import type * as TS from '../../node_modules/typescript/lib/typescript.js'
@@ -259,6 +261,14 @@ function isNamed(node: SyntaxNode, name: string): boolean {
   return ts.isIdentifier(node) && node.escapedText === name
 }
 
+/** TypeScript escapes a leading pair of underscores with one extra underscore in escapedText. */
+function identifierText(node: SyntaxNode): string | undefined {
+  if (!ts.isIdentifier(node)) return undefined
+  const word = node.escapedText
+  if (typeof word !== 'string') throw new Error('cannot analyse identifier spelling')
+  return word.startsWith('___') ? word.slice(1) : word
+}
+
 /** The one argument of a plain call (or `new`) of `callee`: no "?.", no type arguments, no trailing comma. */
 function soleArgument(callee: Access): SyntaxNode | undefined {
   const call = callee.parent
@@ -279,18 +289,18 @@ function soleArgument(callee: Access): SyntaxNode | undefined {
  * parameter is checkedSql typed string (nothing else on it, no return type) and whose whole body is the call, on a
  * receiver of one name. Stricter than the hand scanner's token window only after the call (design J9).
  */
-function isCheckedPrepare(access: Access): boolean {
+function isCheckedPrepare(access: Access, checkedParameter: (node: SyntaxNode) => boolean): boolean {
   const call = access.parent
   const arrow = call.parent
   const argument = soleArgument(access)
   const receiver = access.expression.kind
   if (!ts.isCallExpression(call) || !ts.isArrowFunction(arrow) || arrow.body !== call || arrow.type !== undefined) return false
-  if (argument === undefined || !isNamed(argument, 'checkedSql') || access.questionDotToken !== undefined) return false
+  if (argument === undefined || !checkedParameter(argument) || access.questionDotToken !== undefined) return false
   if (receiver !== ts.SyntaxKind.Identifier && (receiver < ts.SyntaxKind.FirstKeyword || receiver > ts.SyntaxKind.LastKeyword)) return false
   const parameters = arrow.parameters
   const [parameter] = parameters
   return parameter !== undefined && parameters.length === 1 && !parameters.hasTrailingComma &&
-    isNamed(parameter.name, 'checkedSql') && parameter.type?.kind === ts.SyntaxKind.StringKeyword &&
+    checkedParameter(parameter.name) && parameter.type?.kind === ts.SyntaxKind.StringKeyword &&
     parameter.modifiers === undefined && parameter.dotDotDotToken === undefined &&
     parameter.questionToken === undefined && parameter.initializer === undefined
 }
@@ -385,6 +395,47 @@ function byStart(left: { start: number }, right: { start: number }): number {
  *   only for a plain call with one string literal; `checked` only for J06's exact shape (isCheckedPrepare).
  */
 export function scanTree(sourceFile: TS.SourceFile): Scanned {
+  return readTree(sourceFile, legacyNames)
+}
+
+type TreeNames<Name extends string> = {
+  tag(node: SyntaxNode): boolean
+  property(node: SyntaxNode): string | undefined
+  checkedParameter(node: SyntaxNode): boolean
+  member: SqlNames<Name>['member']
+}
+
+// Keep the original AST predicates on the legacy path for the full Step 2 comparison.
+const legacyNames: TreeNames<LegacyCallName> = {
+  tag: (node) => isNamed(node, 'sql') || (ts.isPropertyAccessExpression(node) && isNamed(node.name, 'sql')),
+  property: (node) => (['sql', 'exec', 'prepare'] as const).find((candidate) => isNamed(node, candidate)),
+  checkedParameter: (node) => isNamed(node, 'checkedSql'),
+  member(word) {
+    if (word === 'sql') return { kind: 'tag' }
+    if (word === 'prepare') return { kind: 'prepare', name: word }
+    if (word === 'exec') return { kind: 'execute', name: word }
+    return undefined
+  },
+}
+
+/** This adapter alone translates parser identifiers for the configured SQL bindings. */
+export function readBoundTree<Name extends string>(sourceFile: TS.SourceFile, names: SqlNames<Name>): Scanned<Name> {
+  return readTree(sourceFile, {
+    property: identifierText,
+    tag(node) {
+      const word = identifierText(ts.isPropertyAccessExpression(node) ? node.name : node)
+      return word !== undefined && names.member(word)?.kind === 'tag'
+    },
+    checkedParameter(node) {
+      const word = identifierText(node)
+      return word !== undefined && names.checkedParameter(word)
+    },
+    member: names.member,
+  })
+}
+
+/** Source ordering, call shape and parsing are independent of the chosen bindings. */
+function readTree<Name extends string>(sourceFile: TS.SourceFile, names: TreeNames<Name>): Scanned<Name> {
   const located = readTokens(sourceFile)
   const { tokens, starts } = located
   const lineOf = (position: number): number => lineAt(sourceFile, position)
@@ -394,7 +445,7 @@ export function scanTree(sourceFile: TS.SourceFile): Scanned {
   const templates: Array<{ start: number; end: number; text: string }> = []
   // value: true for a template with another tag (otherTag), false for a misused sql property.
   const misuses: Placed<boolean>[] = []
-  const calls: Placed<Omit<Call, 'line'>>[] = []
+  const calls: Placed<Omit<Call<Name>, 'line'>>[] = []
 
   /**
    * The start of the first `import` or `export` token inside the node, from `from` on: its keyword. A declaration
@@ -462,7 +513,7 @@ export function scanTree(sourceFile: TS.SourceFile): Scanned {
   }
   const readTaggedTemplate = (node: Proven<typeof ts.isTaggedTemplateExpression>): void => {
     const { tag, template } = node
-    const sql = node.typeArguments === undefined && (isNamed(tag, 'sql') || (ts.isPropertyAccessExpression(tag) && isNamed(tag.name, 'sql')))
+    const sql = node.typeArguments === undefined && names.tag(tag)
     if (ts.isNoSubstitutionTemplateLiteral(template)) {
       const start = pieceStart(template, refuse)
       if (sql) templates.push({ start, end: template.end, text: rawOf(template, refuse) })
@@ -475,11 +526,13 @@ export function scanTree(sourceFile: TS.SourceFile): Scanned {
     else misuses.push({ start, value: true })
   }
   const readMember = (node: Access | Proven<typeof ts.isQualifiedName>, name: SyntaxNode): void => {
-    const word = (['sql', 'exec', 'prepare'] as const).find((candidate) => isNamed(name, candidate))
+    const word = names.property(name)
     if (word === undefined) return
+    const member = names.member(word)
+    if (member === undefined) return
     const start = name.end - word.length
     const access = ts.isPropertyAccessExpression(node) ? node : undefined
-    if (word === 'sql') {
+    if (member.kind === 'tag') {
       const parent = node.parent
       const isTag = access !== undefined && ts.isTaggedTemplateExpression(parent) && parent.tag === access && parent.typeArguments === undefined
       if (!isTag) misuses.push({ start, value: false })
@@ -487,8 +540,8 @@ export function scanTree(sourceFile: TS.SourceFile): Scanned {
     }
     const argument = access === undefined ? undefined : soleArgument(access)
     const arg = argument !== undefined && ts.isStringLiteral(argument) ? argument.text : null
-    const checked = word === 'prepare' && access !== undefined && isCheckedPrepare(access)
-    calls.push({ start, value: { name: word, arg, checked } })
+    const checked = member.kind === 'prepare' && access !== undefined && isCheckedPrepare(access, names.checkedParameter)
+    calls.push({ start, value: { name: member.name, arg, checked } })
   }
 
   const visit = (node: SyntaxNode): void => {
@@ -512,8 +565,10 @@ export function scanTree(sourceFile: TS.SourceFile): Scanned {
   const hazards = findHazards(tokens, regexStarts.sort((left, right) => left - right).map(lineOf))
 
   for (const [index, token] of tokens.entries()) {
-    if (token.type === 'string' && (token.value === 'exec' || token.value === 'prepare')) {
-      calls.push({ start: elementAt(starts, index), value: { name: token.value, arg: null, checked: false } })
+    if (token.type !== 'string') continue
+    const member = names.member(token.value)
+    if (member && member.kind !== 'tag') {
+      calls.push({ start: elementAt(starts, index), value: { name: member.name, arg: null, checked: false } })
     }
   }
   const sqlMisuses: SqlMisuse[] = []
@@ -523,7 +578,7 @@ export function scanTree(sourceFile: TS.SourceFile): Scanned {
     else if (!sqlMisuses.some((misuse) => misuse.line === line)) sqlMisuses.push({ line, otherTag: true })
   }
   for (const token of tokens) {
-    if (token.type === 'string' && token.value === 'sql') sqlMisuses.push({ line: token.line })
+    if (token.type === 'string' && names.member(token.value)?.kind === 'tag') sqlMisuses.push({ line: token.line })
   }
   sqlMisuses.sort((left, right) => left.line - right.line)
 

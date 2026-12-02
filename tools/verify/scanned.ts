@@ -29,21 +29,34 @@ export type SqlTemplate = { line: number; text: string }
 
 export type SqlMisuse = { line: number; otherTag?: boolean }
 
-export type Call = {
+/** Source spellings promised by the existing Library scanner's public interface. */
+export type LegacyCallName = 'exec' | 'prepare'
+
+export type Call<Name extends string = LegacyCallName> = {
   line: number
-  name: 'exec' | 'prepare'
+  name: Name
   arg: string | null
   /** J06: the one exact shape `(checkedSql: string) => <db>.prepare(checkedSql)`. */
   checked: boolean
 }
 
 /** What the reader reads from one file (source.ts scanTree, from its syntax tree). */
-export type Scanned = {
+export type Scanned<Name extends string = LegacyCallName> = {
   refs: ImportRef[]
   hazards: Hazard[]
   sqlTemplates: SqlTemplate[]
   sqlMisuses: SqlMisuse[]
-  calls: Call[]
+  calls: Call<Name>[]
+}
+
+/** Match a source spelling to its role while retaining the spelling for findings. */
+export type SqlMember<Name extends string> =
+  | { kind: 'tag' }
+  | { kind: 'execute' | 'prepare'; name: Name }
+
+export type SqlNames<Name extends string> = {
+  member(word: string): SqlMember<Name> | undefined
+  checkedParameter(word: string): boolean
 }
 
 export type Token =

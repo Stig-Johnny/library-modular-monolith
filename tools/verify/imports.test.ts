@@ -8,6 +8,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
+import { candidate } from './test-support/node-candidate.ts'
 
 import * as legacyImports from './imports.ts'
 import { ImportError } from './scanned.ts'
@@ -15,11 +16,11 @@ import { ImportError } from './scanned.ts'
 const cases = gateCases(import.meta.filename)
 const test = cases.test
 const temporary = cases.temporary
-const buildImportGraph = cases.entry(legacyImports.buildImportGraph)
+const buildImportGraph = cases.entry(legacyImports.buildImportGraph, candidate.buildImportGraph)
 const findCycles = cases.entry(legacyImports.findCycles)
 const resolveImport = cases.entry(legacyImports.resolveImport)
-const scanImports = cases.entry(legacyImports.scanImports)
-const scanSource = cases.entry(legacyImports.scanSource)
+const scanImports = cases.entry(legacyImports.scanImports, candidate.scanImports)
+const scanSource = cases.entry(legacyImports.scanSource, candidate.scanSource)
 
 const fixtureDir = path.join(import.meta.dirname, 'fixtures/imports')
 

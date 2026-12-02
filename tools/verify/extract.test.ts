@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
+import { candidate } from './test-support/node-candidate.ts'
 
 import * as legacyContracts from './contracts.ts'
 import * as legacyExtract from './extract.ts'
@@ -13,9 +14,9 @@ const temporary = cases.temporary
 const extractContracts = cases.entry(legacyContracts.extractContracts)
 const loadContracts = cases.entry(legacyContracts.loadContracts)
 const requireContract = cases.entry(legacyContracts.requireContract)
-const extractActual = cases.entry(legacyExtract.extractActual)
-const renderActual = cases.entry(legacyExtract.renderActual)
-const summaryLines = cases.entry(legacyExtract.summaryLines)
+const extractActual = cases.entry(legacyExtract.extractActual, candidate.extractActual)
+const renderActual = cases.entry(legacyExtract.renderActual, candidate.renderActual)
+const summaryLines = cases.entry(legacyExtract.summaryLines, candidate.summaryLines)
 
 const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const fixturesDir = path.join(import.meta.dirname, 'fixtures')

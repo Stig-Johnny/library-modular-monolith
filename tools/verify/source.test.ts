@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
+import { candidate } from './test-support/node-candidate.ts'
 
 import { ImportError } from './scanned.ts'
 import * as legacySource from './source.ts'
@@ -16,7 +17,7 @@ const test = cases.test
 const diagnosticsOf = cases.entry(legacySource.diagnosticsOf)
 const parse = cases.entry(legacySource.parse)
 const refsOf = cases.entry(legacySource.refsOf)
-const scanTree = cases.entry(legacySource.scanTree)
+const scanTree = cases.entry(legacySource.scanTree, candidate.scanTree)
 
 /** The ts.<name> uses review addendum 6.11 allows, as source.ts names them. */
 const ALLOWED = new Set([

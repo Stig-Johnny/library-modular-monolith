@@ -1,10 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 import { loadContracts, requireContract } from './contracts.ts'
 import { sortViolations, type Violation } from './gate.ts'
 import { ImportError, type Token } from './scanned.ts'
-import { tokenize } from './imports.ts'
+import {
+  current, failure, isPunctuation, ManifestShapeError, manifestTokens, parseSection,
+  takeIdentifier, takePunctuation, type Cursor, type Manifest, type SectionEntry,
+} from './engine/manifest-grammar.ts'
+export type { Manifest } from './engine/manifest-grammar.ts'
 import { relativeName } from './layout.ts'
 
 type ManifestModule = 'catalogue' | 'lending'
@@ -17,115 +21,9 @@ const MODULE_COMPONENTS: Record<ManifestModule, string[]> = {
 
 export const MODULES: ManifestModule[] = ['catalogue', 'lending']
 
-// Keys are identifier tokens; event names are string tokens whose value is an identifier.
-const EVENT_NAME = /^[A-Za-z][A-Za-z0-9_]*$/
-
-type EventEntry = { name: string; line: number }
-type SectionEntry = { component: string; line: number; events: EventEntry[] }
-export type Manifest = { publishes: SectionEntry[]; handles: SectionEntry[] }
-
-class ManifestShapeError extends Error {
-  line: number
-
-  constructor(line: number) {
-    super('manifest not in the accepted shape')
-    this.name = 'ManifestShapeError'
-    this.line = line
-  }
-}
-
-type Cursor = { tokens: Token[]; index: number }
-
-function current(cursor: Cursor): Token | undefined {
-  return cursor.tokens[cursor.index]
-}
-
-function failure(cursor: Cursor): never {
-  const token = cursor.tokens[cursor.index] ?? cursor.tokens[cursor.tokens.length - 1]
-  throw new ManifestShapeError(token === undefined ? 1 : token.line)
-}
-
-function isPunctuation(token: Token | undefined, value: string): boolean {
-  return token !== undefined && token.type === 'punctuation' && token.value === value
-}
-
-function isString(token: Token | undefined): token is Extract<Token, { type: 'string' }> {
-  return token !== undefined && token.type === 'string'
-}
-
-function takePunctuation(cursor: Cursor, value: string): void {
-  const token = current(cursor)
-  if (!isPunctuation(token, value)) failure(cursor)
-  cursor.index += 1
-}
-
-function takeIdentifier(cursor: Cursor, value?: string): Token {
-  const token = current(cursor)
-  if (
-    token === undefined ||
-    token.type !== 'identifier' ||
-    (value !== undefined && token.value !== value)
-  ) {
-    failure(cursor)
-  }
-  cursor.index += 1
-  return token
-}
-
-function takeString(cursor: Cursor): Token & { type: 'string' } {
-  const token = current(cursor)
-  if (!isString(token)) failure(cursor)
-  cursor.index += 1
-  return token
-}
-
-/** Parse one publishes/handles object: { id: ['Event', ...], ... } with optional trailing commas. */
-function parseSection(cursor: Cursor): SectionEntry[] {
-  takePunctuation(cursor, '{')
-  const entries: SectionEntry[] = []
-
-  if (isPunctuation(current(cursor), '}')) {
-    cursor.index += 1
-    return entries
-  }
-
-  while (true) {
-    const key = takeIdentifier(cursor)
-    takePunctuation(cursor, ':')
-    takePunctuation(cursor, '[')
-
-    const events: EventEntry[] = []
-    if (!isPunctuation(current(cursor), ']')) {
-      while (true) {
-        const event = takeString(cursor)
-        if (!EVENT_NAME.test(event.value)) throw new ManifestShapeError(event.line)
-        events.push({ name: event.value, line: event.line })
-        if (isPunctuation(current(cursor), ',')) {
-          cursor.index += 1
-          if (isPunctuation(current(cursor), ']')) break
-          continue
-        }
-        break
-      }
-    }
-    takePunctuation(cursor, ']')
-    entries.push({ component: key.value, line: key.line, events })
-
-    if (isPunctuation(current(cursor), ',')) {
-      cursor.index += 1
-      if (isPunctuation(current(cursor), '}')) break
-      continue
-    }
-    break
-  }
-
-  takePunctuation(cursor, '}')
-  return entries
-}
-
 /** Parse the one accepted manifest literal and nothing else. */
 function parseManifest(tokens: Token[]): Manifest {
-  const cursor: Cursor = { tokens, index: 0 }
+  const cursor: Cursor = { tokens, index: 0, declaration: 'manifest' }
 
   takeIdentifier(cursor, 'export')
   takeIdentifier(cursor, 'const')
@@ -154,12 +52,7 @@ function parseManifest(tokens: Token[]): Manifest {
 
 /** Read and parse one module's manifest, rejecting the same shapes G3 rejects. */
 export function readManifest(file: string): Manifest {
-  const source = readFileSync(file, 'utf8')
-  const backtick = source.indexOf('`')
-  if (backtick !== -1) {
-    throw new ManifestShapeError(source.slice(0, backtick).split('\n').length)
-  }
-  return parseManifest(tokenize(source, file))
+  return parseManifest(manifestTokens(file, 'manifest'))
 }
 
 function compareSection(

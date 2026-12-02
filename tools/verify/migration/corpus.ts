@@ -14,7 +14,8 @@ import { checkEvents } from '../g3-events.ts'
 import { checkData } from '../g4-data.ts'
 import { findClones } from '../g6-clones.ts'
 import { checkStandards } from '../g8-standards.ts'
-import { buildImportGraph, scanSource } from '../imports.ts'
+import { buildImportGraph, scanSource, type ImportGraph } from '../imports.ts'
+import type { Scanned } from '../scanned.ts'
 import { locate } from '../layout.ts'
 import { checkParity } from '../test-parity.ts'
 
@@ -22,8 +23,11 @@ export const legacy = { runAll, runDotnet, extractContracts, loadContracts, extr
   extractActual, renderActual, checkModules, checkLayers, checkEvents, checkData, findClones, checkStandards,
   buildImportGraph, scanSource, locate, checkParity }
 
-type Surface = typeof legacy
-export type CorpusCase = { id: string; run: (gates: Surface) => unknown }
+type Surface = Omit<typeof legacy, 'buildImportGraph' | 'scanSource'> & {
+  buildImportGraph(srcDir: string): ImportGraph<string>
+  scanSource(text: string, file: string): Scanned<string>
+}
+export type CorpusCase = { id: string; run: (gates: Surface) => unknown; configured: boolean }
 
 export function filesBelow(root: string): string[] {
   return readdirSync(root, { withFileTypes: true, recursive: true })
@@ -35,20 +39,20 @@ export function corpus(repo: string, commit: string): CorpusCase[] {
   const contracts = path.join(repo, 'docs/architecture')
   const fixtures = path.join(repo, 'tools/verify/fixtures')
   const cases: CorpusCase[] = []
-  function add(id: string, run: CorpusCase['run']): void {
-    cases.push({ id, run })
+  function add(id: string, run: CorpusCase['run'], configured = false): void {
+    cases.push({ id, run, configured })
   }
   function node(id: string, src: string): void {
     for (const op of ['checkModules', 'checkLayers', 'checkEvents', 'checkData', 'extractActual'] as const) {
-      add(id + '/' + op, (g) => g[op](src, contracts))
+      add(id + '/' + op, (g) => g[op](src, contracts), true)
     }
-    add(id + '/report', (g) => g.runAll(src, contracts))
-    add(id + '/model', (g) => g.renderActual(g.extractActual(src, contracts), commit))
+    add(id + '/report', (g) => g.runAll(src, contracts), true)
+    add(id + '/model', (g) => g.renderActual(g.extractActual(src, contracts), commit), true)
   }
   function scan(id: string, root: string, file: string): void {
     const full = path.join(root, file)
-    add(id + '/scan/' + file, (g) => g.scanSource(readFileSync(full, 'utf8'), file))
-    add(id + '/locate/' + file, (g) => g.locate(full, root))
+    add(id + '/scan/' + file, (g) => g.scanSource(readFileSync(full, 'utf8'), file), true)
+    add(id + '/locate/' + file, (g) => g.locate(full, root), true)
   }
 
   const src = path.join(repo, 'apps/node/src')
@@ -84,7 +88,7 @@ export function corpus(repo: string, commit: string): CorpusCase[] {
     const root = path.join(fixtures, project)
     const source = path.join(root, 'src')
     if (project.startsWith('g6/')) add(project + '/clones', (g) => g.findClones([root], root))
-    else if (project.startsWith('imports/')) add(project + '/graph', (g) => g.buildImportGraph(source))
+    else if (project.startsWith('imports/')) add(project + '/graph', (g) => g.buildImportGraph(source), true)
     else if (project.startsWith('g8/')) add(project + '/standards', (g) => g.checkStandards(source, path.join(root, 'checks'), root))
     else node(project, source)
   }
