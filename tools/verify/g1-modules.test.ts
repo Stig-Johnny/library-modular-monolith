@@ -8,6 +8,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
+import { candidate } from './test-support/node-candidate.ts'
 
 import * as legacyG1Modules from './g1-modules.ts'
 import { type Violation } from './g1-modules.ts'
@@ -17,8 +18,8 @@ import { type Location } from './layout.ts'
 const cases = gateCases(import.meta.filename)
 const test = cases.test
 const temporary = cases.temporary
-const checkModules = cases.entry(legacyG1Modules.checkModules)
-const locate = cases.entry(legacyLayout.locate)
+const checkModules = cases.entry(legacyG1Modules.checkModules, candidate.checkModules)
+const locate = cases.entry(legacyLayout.locate, candidate.locate)
 const relativeName = cases.entry(legacyLayout.relativeName)
 
 const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')

@@ -32,7 +32,7 @@
   {
     "files": [
       "apps/node/src/commons/owner-sql.ts",
-      "tools/verify/g4-data.ts"
+      "tools/verify/engine/sql-statement.ts"
     ],
     "fingerprint": "491295e4",
     "owner": "Claude (lead)",
@@ -42,7 +42,7 @@
   {
     "files": [
       "apps/node/src/commons/owner-sql.ts",
-      "tools/verify/g4-data.ts"
+      "tools/verify/engine/sql-statement.ts"
     ],
     "fingerprint": "0e3da318",
     "owner": "Claude (lead)",
@@ -52,7 +52,7 @@
   {
     "files": [
       "apps/node/src/commons/owner-sql.ts",
-      "tools/verify/g4-data.ts"
+      "tools/verify/engine/sql-statement.ts"
     ],
     "fingerprint": "3fcb6972",
     "owner": "Claude (lead)",
@@ -71,8 +71,8 @@
   },
   {
     "files": [
-      "tools/verify/g4-data.ts",
-      "tools/verify/g4-data.ts"
+      "tools/verify/engine/sql-statement.ts",
+      "tools/verify/engine/sql-statement.ts"
     ],
     "fingerprint": "c8bd1ebe",
     "owner": "Claude (lead)",

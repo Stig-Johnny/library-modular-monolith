@@ -5,6 +5,8 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { corpus, filesBelow, legacy } from './migration/corpus.ts'
+import { compareOutcomes } from './test-support/gate-cases.ts'
+import { candidate } from './test-support/node-candidate.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const data = path.join(import.meta.dirname, 'migration')
@@ -12,8 +14,13 @@ const oracle: { commit: string; files: Record<string, string> } =
   JSON.parse(readFileSync(path.join(data, 'oracle.json'), 'utf8'))
 
 test('V-7: the legacy side uses the reviewed gate sources', () => {
+  const wiring: Record<string, { sha256: string; change: string }> =
+    JSON.parse(readFileSync(path.join(data, 'step2-wiring.json'), 'utf8'))
+  for (const [file, edit] of Object.entries(wiring)) {
+    assert.ok(Object.hasOwn(oracle.files, file) && edit.change.length > 0, file)
+  }
   for (const [file, hash] of Object.entries(oracle.files)) {
-    assert.equal(createHash('sha256').update(readFileSync(path.join(repo, file))).digest('hex'), hash, file)
+    assert.equal(createHash('sha256').update(readFileSync(path.join(repo, file))).digest('hex'), wiring[file]?.sha256 ?? hash, file)
   }
 })
 
@@ -33,11 +40,20 @@ test('V-7: original results and refusals on every fixture and both real apps', (
   const cases = corpus(repo, oracle.commit)
   const ids = new Set<string>()
   const groups = new Map<string, ReturnType<typeof createHash>>()
+  const configured = { ...legacy, ...candidate }
+  const differences: string[] = []
+  let compared = 0
   for (const entry of cases) {
     assert.ok(!ids.has(entry.id), 'duplicate corpus case ' + entry.id)
     ids.add(entry.id)
     let outcome: { returned: unknown } | { threw: unknown }
-    try { outcome = { returned: entry.run(legacy) } }
+    try {
+      if (entry.configured) compared++
+      const value = entry.configured
+        ? compareOutcomes(entry.id, () => entry.run(legacy), () => entry.run(configured), differences)
+        : entry.run(legacy)
+      outcome = { returned: value }
+    }
     catch (error) { outcome = { threw: error } }
     const group = entry.id.split('/')[0] ?? ''
     const hash = groups.get(group) ?? createHash('sha256')
@@ -48,5 +64,7 @@ test('V-7: original results and refusals on every fixture and both real apps', (
   const fixtureFiles = filesBelow(path.join(import.meta.dirname, 'fixtures'))
   const measured = { cases: cases.length, fixtureFiles: fixtureFiles.length, results: observed }
   const expected: unknown = JSON.parse(readFileSync(path.join(data, 'outcomes.json'), 'utf8'))
+  assert.deepEqual(differences, [])
+  console.log('V-7 Node corpus comparisons: ' + compared)
   assert.deepEqual(measured, expected)
 })

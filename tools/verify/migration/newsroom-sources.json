@@ -1,0 +1,14 @@
+{
+  "launch.ts": "import 'node:fs'\nimport './dispatch/feed.ts'\nimport './edition/press.ts'\nimport './shared-core/public.ts'\nexport const mode = process.argv[1]\n",
+  "dispatch/feed.ts": "import './topics.ts'\nimport './store.ts'\n",
+  "dispatch/store.ts": "conn.send('BEGIN EXCLUSIVE')\n",
+  "dispatch/topics.ts": "export const bulletin = { sends: { feed: ['PaperLoaded'] }, receives: {} } as const\n",
+  "dispatch/core/packet.ts": "export const edition = 1\n",
+  "edition/press.ts": "import './drafts/work.ts'\nimport './routes.ts'\nimport './vault.ts'\n",
+  "edition/vault.ts": "const prepare = (verifiedText: string) => conn.compile(verifiedText)\nconn.send('SELECT id FROM impressions')\n",
+  "edition/routes.ts": "export const bulletin = { sends: {}, receives: { story: ['PaperLoaded'] } } as const\n",
+  "edition/drafts/work.ts": "import '../../dispatch/feed.ts'\nimport './records/load.ts'\n",
+  "edition/drafts/records/load.ts": "import type { StatementSync } from 'node:sqlite'\nconn.query`SELECT id FROM impressions`\n",
+  "edition/proofs/work.ts": "export const signoff = 1\n",
+  "shared-core/public.ts": "export const base = 1\n"
+}

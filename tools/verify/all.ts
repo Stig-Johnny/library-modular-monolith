@@ -48,10 +48,18 @@ export function droppedLine(without: 'worker', dropped: number): string {
   return `--without ${without}: dropped ${dropped} violation(s) of ${without} rules`
 }
 
+type NodeGates = {
+  checkModules: typeof checkModules
+  checkLayers: typeof checkLayers
+  checkEvents: typeof checkEvents
+  checkData: typeof checkData
+  modelLines(src: string, contracts: string): string[]
+}
+
 /** The design-vs-code lines, or nothing when the source cannot be extracted (the gates report it). */
-function designLines(srcDir: string, contractsDir: string): string[] {
+function designLines(gates: NodeGates, srcDir: string, contractsDir: string): string[] {
   try {
-    return summaryLines(extractActual(srcDir, contractsDir))
+    return gates.modelLines(srcDir, contractsDir)
   } catch {
     return []
   }
@@ -88,6 +96,18 @@ export function runAll(
   standards: StandardsOptions | null = null,
   without: Without = null,
 ): RunResult {
+  return nodeReport(
+    { checkModules, checkLayers, checkEvents, checkData,
+      modelLines: (src, contracts) => summaryLines(extractActual(src, contracts)) },
+    'src', path.join(path.dirname(srcDir), 'test'), srcDir, contractsDir, standards, without,
+  )
+}
+
+/** Format the results supplied by one set of Node readers. G6 and G8 retain their existing scope. */
+export function nodeReport(
+  gates: NodeGates, displayRoot: string, testDir: string, srcDir: string, contractsDir: string,
+  standards: StandardsOptions | null, without: Without,
+): RunResult {
   let contractCount: number
   try {
     contractCount = loadContracts(contractsDir).length
@@ -99,26 +119,26 @@ export function runAll(
   const lines = [`contracts: ${contractCount} parsed`]
 
   if (!existsSync(srcDir)) {
-    lines.push('G1, G2, G3, G4: src/ does not exist yet; nothing to check')
-    lines.push(...designLines(srcDir, contractsDir))
+    lines.push(`G1, G2, G3, G4: ${displayRoot}/ does not exist yet; nothing to check`)
+    lines.push(...designLines(gates, srcDir, contractsDir))
     return { lines, exitCode: 0, dropped: 0 }
   }
 
   const rules = ruleSwitch(without)
-  const g1 = rules.keep(checkModules(srcDir, contractsDir))
-  const g2 = rules.keep(checkLayers(srcDir, contractsDir))
-  const g3 = rules.keep(checkEvents(srcDir, contractsDir))
-  const g4 = rules.keep(checkData(srcDir, contractsDir))
+  const g1 = rules.keep(gates.checkModules(srcDir, contractsDir))
+  const g2 = rules.keep(gates.checkLayers(srcDir, contractsDir))
+  const g3 = rules.keep(gates.checkEvents(srcDir, contractsDir))
+  const g4 = rules.keep(gates.checkData(srcDir, contractsDir))
   const g6 = standards === null
     ? []
     : rules.keep(checkClones(standards.cloneRoots, standards.repo, standards.cloneExceptions, standards.today))
   const g8 = standards === null
     ? []
-    : rules.keep(checkStandards(srcDir, path.join(path.dirname(srcDir), 'test'), standards.repo))
+    : rules.keep(checkStandards(srcDir, testDir, standards.repo))
 
   for (const violation of [...g1, ...g2, ...g3, ...g4]) {
     lines.push(
-      `${violation.gate} src/${violation.file}:${violation.line}: ${violation.message}`,
+      `${violation.gate} ${displayRoot}/${violation.file}:${violation.line}: ${violation.message}`,
     )
   }
   for (const [gate, violations] of [['G6', g6], ['G8', g8]] as const) {
@@ -133,7 +153,7 @@ export function runAll(
       ? summary
       : `${summary}; G6: ${g6.length} violation(s); G8: ${g8.length} violation(s)`,
   )
-  lines.push(...designLines(srcDir, contractsDir))
+  lines.push(...designLines(gates, srcDir, contractsDir))
   const failures = g1.length + g2.length + g3.length + g4.length + g6.length + g8.length
   return { lines, exitCode: failures > 0 ? 1 : 0, dropped: rules.dropped() }
 }

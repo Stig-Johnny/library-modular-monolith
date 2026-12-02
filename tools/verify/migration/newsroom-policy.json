@@ -1,0 +1,207 @@
+{
+  "schemaVersion": 1,
+  "roots": {
+    "nodeSource": "product/code",
+    "nodeTests": "quality/checks",
+    "contracts": "specifications",
+    "dotnet": "managed",
+    "dotnetSource": "ports",
+    "dotnetTests": "specs",
+    "verifier": "audit"
+  },
+  "contracts": {
+    "modules": "desks",
+    "layers": "tiers",
+    "events": "bulletins",
+    "data": "records"
+  },
+  "modules": {
+    "composition": {
+      "id": "boot",
+      "nodeEntry": "launch.ts",
+      "dotnetProject": "News",
+      "dotnetEntry": "Launch.cs"
+    },
+    "kernel": {
+      "id": "platform",
+      "nodeDirectory": "shared-core",
+      "nodeFace": "public.ts",
+      "dotnetProject": "News.Core",
+      "dotnetTableFile": "Relations.cs"
+    },
+    "domains": [
+      {
+        "id": "feed",
+        "displayName": "Wire",
+        "nodeDirectory": "dispatch",
+        "nodeFace": "feed.ts",
+        "nodeFactory": "store.ts",
+        "nodeManifest": "topics.ts",
+        "dotnetProject": "News.Wire",
+        "dotnetManifest": "Topics.cs",
+        "dotnetFactory": "WireStore.cs",
+        "dotnetExtraTopFiles": [],
+        "layout": {
+          "kind": "flat",
+          "component": "feed"
+        }
+      },
+      {
+        "id": "press",
+        "displayName": "Press",
+        "nodeDirectory": "edition",
+        "nodeFace": "press.ts",
+        "nodeFactory": "vault.ts",
+        "nodeManifest": "routes.ts",
+        "dotnetProject": "News.Press",
+        "dotnetManifest": "Routes.cs",
+        "dotnetFactory": "PressVault.cs",
+        "dotnetExtraTopFiles": [],
+        "layout": {
+          "kind": "nested",
+          "root": "desk",
+          "contract": "workgroups",
+          "nodeComponentFace": "work.ts",
+          "components": [
+            {
+              "id": "story",
+              "nodeDirectory": "drafts",
+              "dotnetFolder": "Copy"
+            },
+            {
+              "id": "proof",
+              "nodeDirectory": "proofs",
+              "dotnetFolder": "Proofs"
+            }
+          ],
+          "dotnetComponentOrder": [
+            "proof",
+            "story"
+          ]
+        }
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "rules",
+      "nodeDirectory": "core",
+      "dotnetFolder": "Rules"
+    },
+    {
+      "id": "storage",
+      "nodeDirectory": "records",
+      "dotnetFolder": "Records"
+    },
+    {
+      "id": "screen",
+      "nodeDirectory": "front",
+      "dotnetFolder": "Front"
+    }
+  ],
+  "node": {
+    "bindings": {
+      "manifest": "bulletin",
+      "publishes": "sends",
+      "handles": "receives",
+      "sqlTag": "query",
+      "execute": "send",
+      "prepare": "compile",
+      "checkedCallback": "verifiedText",
+      "flowWriter": "recordTrace"
+    },
+    "factoryTypeImporterLayer": "storage",
+    "builtins": {
+      "composition": [
+        "node:fs"
+      ],
+      "factory": [
+        "node:sqlite"
+      ],
+      "layers": [
+        {
+          "layer": "storage",
+          "imports": [],
+          "typeOnly": [
+            "node:sqlite"
+          ]
+        },
+        {
+          "layer": "screen",
+          "imports": [
+            "node:http"
+          ],
+          "typeOnly": []
+        }
+      ]
+    },
+    "mainHazards": [
+      "process.argv"
+    ],
+    "factoryTransactions": [
+      "BEGIN EXCLUSIVE"
+    ],
+    "tests": {
+      "support": "helpers/news.ts",
+      "tools": [
+        "audit/trace.ts"
+      ],
+      "builtins": [
+        "node:test"
+      ],
+      "readers": [],
+      "supportExtra": []
+    }
+  },
+  "dotnet": {
+    "bindings": {
+      "manifest": "Bulletin",
+      "publishes": "Sends",
+      "handles": "Receives",
+      "tableList": "Relations",
+      "createOwner": "CreateOwner",
+      "execute": "Send",
+      "prepare": "Compile"
+    },
+    "testAssembly": "News.Specs",
+    "namespaces": [
+      "System"
+    ],
+    "mainFileTypes": [
+      "File"
+    ],
+    "rootAllowances": [],
+    "tests": {
+      "support": "News.Specs/Setup/Desk.cs",
+      "namespaces": [],
+      "readers": [],
+      "supportCreate": "Directory.CreateTempSubdirectory",
+      "requiredResultMember": "FullName",
+      "supportDelete": "Directory.Delete"
+    }
+  },
+  "flows": {
+    "webParticipants": [
+      "proof"
+    ]
+  },
+  "clones": {
+    "roots": [
+      "product/code",
+      "audit"
+    ],
+    "excludedDirectories": [
+      "examples"
+    ],
+    "baseline": "audit/clones.json"
+  },
+  "generator": "audit/snapshot.ts",
+  "diagnostics": {
+    "sqlReceiver": "conn",
+    "clock": "Timer",
+    "idGenerator": "Sequence",
+    "tableType": "Relations",
+    "sqlCapability": "store",
+    "sqlMethod": "Query"
+  }
+}

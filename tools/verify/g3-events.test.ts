@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { gateCases } from './test-support/gate-cases.ts'
+import { candidate } from './test-support/node-candidate.ts'
 
 import * as legacyG3Events from './g3-events.ts'
 import type { Violation } from './g1-modules.ts'
@@ -9,7 +10,7 @@ import type { Violation } from './g1-modules.ts'
 const cases = gateCases(import.meta.filename)
 const test = cases.test
 const temporary = cases.temporary
-const checkEvents = cases.entry(legacyG3Events.checkEvents)
+const checkEvents = cases.entry(legacyG3Events.checkEvents, candidate.checkEvents)
 
 const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')
 const fixturesDir = path.join(import.meta.dirname, 'fixtures')
