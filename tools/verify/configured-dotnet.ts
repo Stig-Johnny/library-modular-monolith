@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 import { dotnetReport, type Without } from './all.ts'
 import { loadContracts } from './contracts.ts'
 import { configuredDotnetExtractor } from './dotnet-extract.ts'
@@ -11,8 +13,10 @@ export function configuredDotnet(library: LibraryConfig, build: ReturnType<typeo
   const checkTests = configuredDotnetTests(library, build, extractor.outsideNamespaces)
   const { dotnet, dotnetSource, dotnetTests } = library.roots
   function runDotnet(repo: string, contracts: string, without: Without = null) {
+    if (existsSync(contracts) || existsSync(path.join(repo, dotnet, dotnetSource))) {
+      validateConfigContracts(library, loadContracts(contracts))
+    }
     return dotnetReport(repo, contracts, without, dotnet + '/' + dotnetSource, dotnet + '/' + dotnetTests, (src, docs) => {
-      validateConfigContracts(library, loadContracts(docs))
       const result = extractor.extractDiagrams(src, docs)
       return { violations: result.violations, summary: extractor.summaryDiagrams(result) }
     }, checkTests)

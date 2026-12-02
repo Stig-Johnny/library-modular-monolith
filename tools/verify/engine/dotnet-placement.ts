@@ -89,4 +89,3 @@ export function inspectPlacement(policy: Placement, file: string, text: string):
   })
   return byLine(text, findings)
 }
-

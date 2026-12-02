@@ -110,7 +110,9 @@ function validateModules(config: LibraryConfig): void {
   const modules = [composition, kernel, ...domains]
   const ids = modules.map(module => module.id)
   unique(ids, 'module ids')
-  unique([...modules.map(module => module.dotnetProject), config.dotnet.testAssembly], '.NET projects')
+  const projectNames = [...modules.map(module => module.dotnetProject), config.dotnet.testAssembly]
+  unique(projectNames, '.NET projects')
+  const namespaces = new Set(projectNames)
   unique([composition.nodeEntry, kernel.nodeDirectory, ...domains.map(module => module.nodeDirectory)], 'Node module locations')
   const diagrams = Object.values(config.contracts)
   const owners: string[] = []
@@ -138,6 +140,11 @@ function validateModules(config: LibraryConfig): void {
       module.id + ' Node component locations')
     unique([...binding.components.map(part => part.dotnetFolder), module.dotnetFactory, module.dotnetManifest, ...module.dotnetExtraTopFiles],
       module.id + ' C# component locations')
+    for (const part of binding.components) {
+      const name = module.dotnetProject + '.' + part.dotnetFolder
+      if (namespaces.has(name)) throw new Error('duplicate .NET project or component namespace: ' + name)
+      namespaces.add(name)
+    }
     references(components, binding.dotnetComponentOrder, '.NET component order')
     references(binding.dotnetComponentOrder, components, '.NET component order')
     owners.push(...components)
@@ -172,7 +179,8 @@ export function validateLibraryConfig(input: unknown): LibraryConfig {
   for (const api of [config.node.bindings, config.dotnet.bindings]) {
     unique([api.publishes, api.handles], 'manifest members')
   }
-  unique([config.dotnet.bindings.execute, config.dotnet.bindings.prepare], 'C# database operations')
+  const { execute: csExecute, prepare: csPrepare, createOwner } = config.dotnet.bindings
+  unique([csExecute, csPrepare, createOwner], 'C# database operations')
   // The reader and the support exception may select only the D50 operations that were reviewed.
   const tests = config.dotnet.tests
   references(tests.readers, ['File.ReadAllText', 'File.Exists', 'Path.Combine', 'Path.GetTempPath'], 'C# test readers')

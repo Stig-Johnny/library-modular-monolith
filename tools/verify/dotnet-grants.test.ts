@@ -23,3 +23,12 @@ test('a repository may narrow the reviewed System namespaces', () => {
   assert.deepEqual(withNamespaces(['System.Text']), ['System.Text'])
   assert.throws(() => withNamespaces(['System.IO']), /C# System namespaces: unknown reference/)
 })
+
+test('a factory owner-list method must differ from both SQL statement methods', () => {
+  const config = validateLibraryConfig(readConfigFile(import.meta.dirname, 'config/library.json'))
+  for (const method of [config.dotnet.bindings.execute, config.dotnet.bindings.prepare]) {
+    const changed = structuredClone(config)
+    changed.dotnet.bindings.createOwner = method
+    assert.throws(() => validateLibraryConfig(changed), /C# database operations: duplicate entry/)
+  }
+})

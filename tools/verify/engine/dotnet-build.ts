@@ -10,9 +10,10 @@ type BuildPolicy = ReturnType<typeof validateBuildPolicy>
  * A known module uses its configured factory. The shared kernel never receives a module grant. */
 function placementFor(config: LibraryConfig, rules: BuildPolicy['placement']): Placement {
   const { composition, kernel, domains } = config.modules
-  const { execute, prepare } = config.dotnet.bindings
+  const { execute, prepare, createOwner } = config.dotnet.bindings
   unique([execute, prepare, rules.open, rules.driverType, rules.sqlTextType, rules.appendLiteral, rules.appendFormatted],
     'C# SQL placement bindings')
+  unique([createOwner, rules.open], 'C# factory owner and open methods')
   const { factorySuffix, internalsFile } = rules
   const source = config.roots.dotnetSource
   const kernelDir = source + '/' + kernel.dotnetProject + '/'

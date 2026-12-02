@@ -99,6 +99,12 @@ test('the pre-build binding rejects a renamed open method that collides with sta
   assert.throws(() => configuredBuild(config, policy), /duplicate entry/)
 })
 
+test('an open method must differ from the owner-list method in the other policy document', () => {
+  const policy = newsroomBuild()
+  policy.placement.open = config.dotnet.bindings.createOwner
+  assert.throws(() => configuredBuild(config, policy), /C# factory owner and open methods: duplicate entry/)
+})
+
 test('the configured build checks each ancestor of a nested root in repository order', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'newsroom-ancestors-'))
   try {

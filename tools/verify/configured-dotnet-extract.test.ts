@@ -186,3 +186,35 @@ test('C# extraction recognizes a conventional shared-project factory and require
   assert.equal(layout.factoryModule('Library.Unknown/UnknownDatabase.cs'), undefined)
   assert.equal(layout.factoryModule('Library.Commons/OtherDatabase.cs'), undefined)
 })
+
+test('a C# component namespace has one owner across production projects and the test assembly', () => {
+  const config = validateLibraryConfig(readConfigFile(spec, 'newsroom-policy.json'))
+  const collision = 'News.Press.Copy'
+  const feedModule = (changed: LibraryConfig) => {
+    const feed = changed.modules.domains.find(domain => domain.id === 'feed')
+    assert.ok(feed)
+    return feed
+  }
+  const changes: ((changed: LibraryConfig) => void)[] = [
+    changed => { feedModule(changed).dotnetProject = collision },
+    changed => { changed.modules.composition.dotnetProject = collision },
+    changed => { changed.modules.kernel.dotnetProject = collision },
+    changed => {
+      changed.dotnet.testAssembly = collision
+      changed.dotnet.tests.support = collision + '/Setup/Desk.cs'
+    },
+  ]
+  for (const change of changes) {
+    const changed = structuredClone(config)
+    change(changed)
+    assert.throws(() => validateLibraryConfig(changed), /duplicate \.NET project or component namespace: News\.Press\.Copy$/)
+  }
+  // Sharing namespace prefixes is legal. The full project owns its descendants, while its
+  // parent component keeps references whose next segment does not name that project.
+  feedModule(config).dotnetProject = collision + '.Wire'
+  const layout = configuredDotnetLayout(validateLibraryConfig(config), placement.factorySuffix)
+  assert.deepEqual(layout.namespacePlace(collision + '.Wire'), { module: 'feed', component: null })
+  assert.deepEqual(layout.namespacePlace(collision + '.Wire.Internal'), { module: 'feed', component: null })
+  assert.deepEqual(layout.namespacePlace(collision + '.Wireframe'), { module: 'press', component: 'story' })
+  assert.deepEqual(layout.namespacePlace(collision), { module: 'press', component: 'story' })
+})

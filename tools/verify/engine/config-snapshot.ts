@@ -1,13 +1,32 @@
 import { createHash } from 'node:crypto'
-import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs'
+import { closeSync, constants, existsSync, fstatSync, openSync, readSync } from 'node:fs'
 import { TextDecoder } from 'node:util'
-import { configPath, parseConfigJson } from './config-data.ts'
+import { parseConfigJson, relativePath } from './config-data.ts'
+
+// Node exposes directory descriptors through procfs on the Linux workers.
+const descriptors = existsSync('/proc/self/fd') ? '/proc/self/fd' : '/dev/fd'
+const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+
+/** Hold the directory containing both policies. Each component is opened beneath the
+ * previous descriptor, so replacing a directory entry cannot redirect the next open. */
+export function withConfigDirectory<T>(repo: string, directory: string, read: (fd: number) => T): T {
+  const parts = relativePath(directory, 'configuration directory').split('/')
+  let parent = openSync(repo, flags | constants.O_DIRECTORY)
+  const handles = [parent]
+  try {
+    for (const part of parts) {
+      parent = openSync(descriptors + '/' + parent + '/' + part, flags | constants.O_DIRECTORY)
+      handles.push(parent)
+    }
+    return read(parent)
+  } finally { for (const fd of handles.reverse()) closeSync(fd) }
+}
 
 /** Before a build, only parse bytes that match the pair of hashes reviewed with the adapter.
- * The regular-file descriptor and bounded read also handle replacement during a directory walk.
  * The same buffer supplies the digest and the parser, including on a writable checkout. */
-export function reviewedConfig(repo: string, file: string, expected: string): unknown {
-  const fd = openSync(configPath(repo, file), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+export function reviewedConfig(directory: number, file: string, expected: string): unknown {
+  if (relativePath(file, 'configuration name').includes('/')) throw new Error('expected a configuration basename')
+  const fd = openSync(descriptors + '/' + directory + '/' + file, flags)
   try {
     const stat = fstatSync(fd)
     if (!stat.isFile() || stat.size > 64 * 1024) throw new Error('invalid build configuration file: ' + file)

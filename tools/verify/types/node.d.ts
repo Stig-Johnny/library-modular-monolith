@@ -69,7 +69,8 @@ declare module 'node:crypto' {
 }
 
 declare module 'node:fs' {
-  export const constants: { O_RDONLY: number; O_NOFOLLOW: number; O_NONBLOCK: number }
+  export const constants: { O_RDONLY: number; O_NOFOLLOW: number; O_NONBLOCK: number; O_DIRECTORY: number }
+  export function renameSync(oldPath: string, newPath: string): void
   export function openSync(path: string, flags: number): number
   export function closeSync(fd: number): void
   export function fstatSync(fd: number): Stats & { size: number }

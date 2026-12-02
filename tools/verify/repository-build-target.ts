@@ -1,6 +1,6 @@
 import { validateLibraryConfig } from './engine/config.ts'
 import { validateBuildPolicy } from './engine/policy-data.ts'
-import { reviewedConfig } from './engine/config-snapshot.ts'
+import { reviewedConfig, withConfigDirectory } from './engine/config-snapshot.ts'
 
 // CI selects the root and project independently of the policy it asks the gate to check.
 export const BUILD_TARGET = { root: 'apps/dotnet', project: 'tests/Library.Tests/Library.Tests.csproj' } as const
@@ -24,6 +24,7 @@ export function bindBuildTarget(libraryInput: unknown, readBuild: () => unknown)
 }
 
 export function checkReviewedBuildTarget(repo: string): void {
-  bindBuildTarget(reviewedConfig(repo, 'tools/verify/config/library.json', libraryHash),
-    () => reviewedConfig(repo, 'tools/verify/config/dotnet-build.json', buildHash))
+  withConfigDirectory(repo, 'tools/verify/config', directory =>
+    bindBuildTarget(reviewedConfig(directory, 'library.json', libraryHash),
+      () => reviewedConfig(directory, 'dotnet-build.json', buildHash)))
 }

@@ -1,16 +1,40 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { validateLibraryConfig } from './engine/config.ts'
 import { validateBuildPolicy } from './engine/policy-data.ts'
+import { reviewedConfig, withConfigDirectory } from './engine/config-snapshot.ts'
 import { BUILD_TARGET } from './repository-build-target.ts'
 
 const repo = path.resolve(import.meta.dirname, '../..')
 const digest = (text: string) => createHash('sha256').update(text).digest('hex')
+
+test('a pinned policy pair is read from the same directory through a checkout rename', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'policy-directory-'))
+  const dir = path.join(root, 'policy')
+  try {
+    mkdirSync(dir)
+    writeFileSync(path.join(dir, 'first.json'), 'true')
+    writeFileSync(path.join(dir, 'second.json'), 'false')
+    withConfigDirectory(root, 'policy', handle => {
+      assert.equal(reviewedConfig(handle, 'first.json', digest('true')), true)
+      renameSync(dir, path.join(root, 'previous'))
+      mkdirSync(dir)
+      writeFileSync(path.join(dir, 'second.json'), 'true')
+      assert.equal(reviewedConfig(handle, 'second.json', digest('false')), false)
+    })
+    symlinkSync(dir, path.join(root, 'linked'), 'dir')
+    assert.throws(() => withConfigDirectory(root, 'linked', () => true))
+    symlinkSync(path.join(dir, 'second.json'), path.join(dir, 'link.json'))
+    withConfigDirectory(root, 'policy', handle => {
+      assert.throws(() => reviewedConfig(handle, 'link.json', digest('true')))
+    })
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
 
 test('the standalone pre-build CLI checks the CI target before selecting a tree', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'build-target-'))
