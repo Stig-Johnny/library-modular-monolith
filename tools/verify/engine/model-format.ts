@@ -55,11 +55,11 @@ function renderEventEdge(edge: string): string {
   return `  ${edge}`
 }
 
-export function renderDiagrams(generator: string, commit: string | undefined, sections: ModelDiagram[]): string {
+export function renderDiagrams(generator: string, commit: string | undefined, sections: ModelDiagram[], verifier?: string): string {
   const lines = [
     '# Actual architecture',
     '',
-    `${generatedLine(generator, commit)} Compare it with the approved contracts.`,
+    `${generatedLine(generator, commit, verifier)} Compare it with the approved contracts.`,
   ]
 
   for (const section of sections) {

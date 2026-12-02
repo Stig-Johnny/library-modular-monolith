@@ -5,9 +5,10 @@ status: updated by hand 2026-11-30 (V-6, steps 1 to 5: the gates read through Ty
 
 # Verification
 
-V-7 runs the configured Node and C# gates alongside the original readers in tests. The .NET
-pre-build command also verifies that the configuration selects CI’s actual build target. The
-[migration baseline](v7-baseline.md) describes the comparisons and the standalone build checks.
+V-7 compares the configured Node and C# reports with the original gates, including the output
+of `--without worker`. The standalone G5 command compares both readers on the recordings from each
+real test run. The .NET pre-build command also checks that configuration selects CI’s build target.
+The [migration baseline](v7-baseline.md) records the inputs and expected results.
 
 `node tools/verify/all.ts` runs the gates; G7 is the type check and test run. All of it runs in
 the worker VM (`repo-tool check all`: tests, gates, then types) and, once a workflow exists, in

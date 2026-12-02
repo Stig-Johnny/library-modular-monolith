@@ -19,6 +19,14 @@
     "sha256": "21ed8df8d7fc67af9378453fb7f338fedff040b4509f332221e08f5b7caa2d40",
     "change": "Original test imports, writer, face and support decisions feed shared TypeScript traversal. The configured reader binds these independently."
   },
+  "tools/verify/generated.ts": {
+    "sha256": "63d3cf8df03d8547299c1d249718c62f4236a3a1fda5e4a8915ab4f74783b995",
+    "change": "The original stamp keeps its original verifier label. The configured renderer obtains the display path from the policy."
+  },
+  "tools/verify/imports.ts": {
+    "sha256": "764bcd4d75799794a11763d1267d3a503db172a7e1b63c8b8cb49b1648ebd552",
+    "change": "Original scanner callers retain their source label. The configured reader supplies the source root used in out-of-tree import diagnostics."
+  },
   "tools/verify/test-parity.ts": {
     "sha256": "b6c01146de140ef7f5e3ee5680924b4a2308d64c8067362d2471bd57186e022f",
     "change": "Original paths and exception list feed shared title matching. The configured reader supplies its own roots and exception rows."

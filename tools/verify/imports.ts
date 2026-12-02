@@ -40,6 +40,7 @@ export function resolveImport(
   fromFile: string,
   specifier: string,
   srcDir: string,
+  sourceLabel = 'src',
 ): Resolved {
   // Review additions: Node resolves a specifier as a URL and this gate as a path. Node drops a
   // query or fragment, decodes %XX, reads "\\" as "/" and deletes tabs and newlines, so anything
@@ -60,7 +61,7 @@ export function resolveImport(
     }
     const relative = path.relative(root, resolved)
     if (relative.startsWith('..') || path.isAbsolute(relative)) {
-      throw new Error(`import leaves src: ${specifier}`)
+      throw new Error(`import leaves ${sourceLabel}: ${specifier}`)
     }
     let target
     try {
@@ -143,6 +144,7 @@ export function buildImportGraph(srcDir: string): ImportGraph {
 export function readImportGraph<Name extends string>(
   srcDir: string,
   read: (source: string, file: string) => Scanned<Name>,
+  sourceLabel?: string,
 ): ImportGraph<Name> {
   const root = path.resolve(srcDir)
   const dirents = readdirSync(root, { withFileTypes: true, recursive: true })
@@ -188,7 +190,7 @@ export function readImportGraph<Name extends string>(
     for (const ref of scanned.refs) {
       let resolved: Resolved
       try {
-        resolved = resolveImport(file, ref.specifier, root)
+        resolved = resolveImport(file, ref.specifier, root, sourceLabel)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         throw new ImportError(file, ref.line, message)

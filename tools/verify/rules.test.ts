@@ -12,10 +12,10 @@ import { RULES } from './rules.ts'
 
 const cases = gateCases(import.meta.filename)
 const test = cases.test
-const kindOf = cases.entry(legacyRules.kindOf, configuredKind(loadRepositoryConfig(path.resolve(import.meta.dirname, '../..')).library.roots.verifier))
 
 const verifyDir = import.meta.dirname
 const repo = path.resolve(verifyDir, '../..')
+const kindOf = cases.entry(legacyRules.kindOf, configuredKind(loadRepositoryConfig(repo).library.roots.verifier))
 
 /** A rule id as a gate writes it: a quoted literal such as 'G8-cast-reason'. */
 const RULE_LITERAL = /'((?:G[1-8]|CS|NET|PARITY)-[a-z][a-z0-9-]*)'/g
