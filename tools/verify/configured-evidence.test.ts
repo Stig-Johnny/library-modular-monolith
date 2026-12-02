@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -61,6 +62,9 @@ test('removing a single reviewed parity exception reports exactly its original N
 })
 
 test('each real clone has a live waiver and is reported when it expires', () => {
+  const baseline = readFileSync(path.join(repo, 'tools/verify/duplicates-baseline.json'))
+  assert.equal(createHash('sha256').update(baseline).digest('hex'),
+    '6b73c13e96c49cb424893ee31ffc6ce9999fc2812f6215f3af17688ceda5b19e')
   const gates = configuredClones(library)
   const { cloneRoots, cloneExceptions, today } = gates.repositoryStandards(repo, '2026-12-02')
   const clones = gates.findClones(cloneRoots, repo)

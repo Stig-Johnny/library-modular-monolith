@@ -385,31 +385,11 @@ export function scanTree(sourceFile: TS.SourceFile): Scanned<string> {
   return readBoundTree(sourceFile, namesForRepository)
 }
 
-type TreeNames<Name extends string> = {
-  tag(node: SyntaxNode): boolean
-  property(node: SyntaxNode): string | undefined
-  checkedParameter(node: SyntaxNode): boolean
-  member: SqlNames<Name>['member']
-}
-
-/** This adapter alone translates parser identifiers for the configured SQL bindings. */
 export function readBoundTree<Name extends string>(sourceFile: TS.SourceFile, names: SqlNames<Name>): Scanned<Name> {
-  return readTree(sourceFile, {
-    property: identifierText,
-    tag(node) {
-      const word = identifierText(ts.isPropertyAccessExpression(node) ? node.name : node)
-      return word !== undefined && names.member(word)?.kind === 'tag'
-    },
-    checkedParameter(node) {
-      const word = identifierText(node)
-      return word !== undefined && names.checkedParameter(word)
-    },
-    member: names.member,
-  })
-}
-
-/** Source ordering, call shape and parsing are independent of the chosen bindings. */
-function readTree<Name extends string>(sourceFile: TS.SourceFile, names: TreeNames<Name>): Scanned<Name> {
+  function checkedParameter(node: SyntaxNode): boolean {
+    const word = identifierText(node)
+    return word !== undefined && names.checkedParameter(word)
+  }
   const located = readTokens(sourceFile)
   const { tokens, starts } = located
   const lineOf = (position: number): number => lineAt(sourceFile, position)
@@ -487,7 +467,8 @@ function readTree<Name extends string>(sourceFile: TS.SourceFile, names: TreeNam
   }
   const readTaggedTemplate = (node: Proven<typeof ts.isTaggedTemplateExpression>): void => {
     const { tag, template } = node
-    const sql = node.typeArguments === undefined && names.tag(tag)
+    const word = identifierText(ts.isPropertyAccessExpression(tag) ? tag.name : tag)
+    const sql = node.typeArguments === undefined && word !== undefined && names.member(word)?.kind === 'tag'
     if (ts.isNoSubstitutionTemplateLiteral(template)) {
       const start = pieceStart(template, refuse)
       if (sql) templates.push({ start, end: template.end, text: rawOf(template, refuse) })
@@ -500,7 +481,7 @@ function readTree<Name extends string>(sourceFile: TS.SourceFile, names: TreeNam
     else misuses.push({ start, value: true })
   }
   const readMember = (node: Access | Proven<typeof ts.isQualifiedName>, name: SyntaxNode): void => {
-    const word = names.property(name)
+    const word = identifierText(name)
     if (word === undefined) return
     const member = names.member(word)
     if (member === undefined) return
@@ -514,7 +495,7 @@ function readTree<Name extends string>(sourceFile: TS.SourceFile, names: TreeNam
     }
     const argument = access === undefined ? undefined : soleArgument(access)
     const arg = argument !== undefined && ts.isStringLiteral(argument) ? argument.text : null
-    const checked = member.kind === 'prepare' && access !== undefined && isCheckedPrepare(access, names.checkedParameter)
+    const checked = member.kind === 'prepare' && access !== undefined && isCheckedPrepare(access, checkedParameter)
     calls.push({ start, value: { name: member.name, arg, checked } })
   }
 

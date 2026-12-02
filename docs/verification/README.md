@@ -1,25 +1,13 @@
 ---
 title: Verification
-status: updated by hand 2026-11-30 (V-6, steps 1 to 5: the gates read through TypeScript's parser, the hand lexer retired; V-1: rule kinds and the --without worker switch; J07-4, the lead's half) — G1, G2, G3, G4 (static and runtime halves), G6, G8, G7's type check, the C# extractor with test-name parity, G5's comparer, Node's recorder and the compare step built; G5's C# recorder and the .NET compare step (J07-4); the rest of G7 designed
+status: updated 2026-12-02 after V-7
 ---
 
 # Verification
 
-The Node and C# gates use the repository configuration in `tools/verify/config/`. Their public
-commands and import paths are stable. During V-7 Step 5 the test suite compares the shipped gates
-with the original readers, including the output of `--without worker`. G5 compares both projections
-on the same Node and .NET recordings. The .NET pre-build command uses the authenticated policy that
-selected CI’s build target. The [migration baseline](v7-baseline.md) records the inputs and results.
+The Node and C# gates check both apps against the architecture diagrams. Repository names, paths and grants live in the [reviewed configuration](../../tools/verify/config). The .NET pre-build gate authenticates the policy that selects the build target.
 
-`node tools/verify/all.ts` runs the gates; G7 is the type check and test run. All of it runs in
-the worker VM (`repo-tool check all`: tests, gates, then types) and, once a workflow exists, in
-CI. **Built so far:** the contract parser, G1 and G2 (each broken fixture fails with its expected
-message; `node --test` checks that), the static parts of G3 and G4, G3's start-up half (the bus's
-`seal()`, J05), G4's runtime half (the per-owner SQL capability, J06), and G7's type check
-(`tsc --noEmit --strict` with TypeScript 6.0.3 in the worker VM; a deliberate type error fails it).
-G6 (clones) and G8 (code standards) run on the real repository (D19). G5's comparer (J07-1) and
-Node's recorder (J07-2), the compare step (J07-5) and the C# recorder (J07-4) are built, and G7's coverage
-and mutation parts are designed below and not built. A gate counts as working only once its broken fixture fails for the right reason.
+The worker VM and CI run the gates, strict type checks, tests and recorded-flow comparisons. G7 coverage thresholds and mutation testing are planned. Each implemented gate has a fixture that fails for a specific reason. See [migration evidence](v7-baseline.md) for the V-7 switch.
 
 **Rule kinds (D52):** 60 design and 3 worker rules, exposed by `tools/verify/rules.ts` with classifications from `engine/rule-register.ts`; every
 violation a gate reports carries its rule's id, and [code standards](../code-standards.md) shows each rule's kind.

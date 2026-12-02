@@ -14,14 +14,9 @@ from a raw GitHub URL, so you need no clone, terminal or API to follow it.
 
 Updated by hand 2026-12-02 by the lead (Claude), at the handover to Codex (D55).
 
-- **Built:** the pilot slice in both apps, gates G1 to G8 on both (G7 in part, as
-  [Verification](docs/verification/README.md) says), the G5 flow recorder and compare in both
-  (J07-1 to J07-5), and V-1 to V-6 (the gates read TypeScript through its own parser).
-- **Next, in order** ([plan](docs/00-plan.md), decisions D52 and D54): V-7 (split `tools/verify`
-  into an engine and a per-repo config; start with a design pass that counts what moves, then prove
-  old and new give the same results, as V-6 did), V-10 to V-12, V-8 (a sizing note only), A-2,
-  J07-6, the demo D-0 to D-4 with V-9, then M1, P7 and P3's runtime layer, then P10 (the Java
-  extractor over the original only).
+- Both apps run the pilot slice. The [verification guide](docs/verification/README.md) lists the implemented gates and the remaining parts of G7.
+- The [plan](docs/00-plan.md#lighter-reusable-verification-d52) orders the remaining work, starting with V-10 to V-12.
+
 - **Open:** issues #9, #19, #27, #45, #99, and the low-severity findings in
   [review follow-ups](docs/reviews/follow-ups.md).
 

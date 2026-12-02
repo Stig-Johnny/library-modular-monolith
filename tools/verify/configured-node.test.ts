@@ -136,7 +136,7 @@ test('changing only policy moves scanner, layer, manifest, and layout decisions'
 })
 
 type Gate = 'checkModules' | 'checkLayers' | 'checkEvents' | 'checkData'
-const original = { checkModules, checkLayers, checkEvents, checkData }
+const shipped = { checkModules, checkLayers, checkEvents, checkData }
 const policyChanges: {
   gate: Gate; fixture: string; rule: string; before: number; after: number
   change: (config: LibraryConfig) => void
@@ -158,7 +158,7 @@ for (const { gate, fixture, rule, before, after, change } of policyChanges) {
     const contracts = path.join(repo, library.roots.contracts)
     change(library)
     const configured = configuredNode(validateLibraryConfig(library))
-    const left = original[gate](src, contracts)
+    const left = shipped[gate](src, contracts)
     const right = configured[gate](src, contracts)
     assert.equal(left.filter(finding => finding.rule === rule).length, before)
     assert.equal(right.filter(finding => finding.rule === rule).length, after)

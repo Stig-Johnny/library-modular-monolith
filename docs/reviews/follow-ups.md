@@ -104,3 +104,9 @@ was about was removed). Fix one, then mark it done with the pull request that fi
 | # | Finding | State |
 |---|---|---|
 | 166-1 | The production dependency check allows `readFileSync` by name. Calls reachable from the app test facades use read-only forms, and the verifier’s ambient declarations accept only a path and an optional `'utf8'` encoding. If those declarations gain an options object, consider checking its `flag` argument for write access. | open |
+
+## V-7 Step 6 (#167)
+
+| # | Finding | State |
+|---|---|---|
+| 167-1 | The existing model renderer infers event-node shape from an uppercase initial. A diagram can declare a lowercase event explicitly. Preserve that shape in generated Markdown and cover both initial cases when revising model output. | open |
