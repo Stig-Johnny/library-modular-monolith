@@ -11,4 +11,10 @@ In the worker VM, the current import reader saw two ordinary ESM files (`a.js` i
 | Repository conventions | The configured structure reader takes module faces, layers and diagrams from reviewed repository data. The production runner also expects .NET build, event, SQL and parity settings. [Configuration](../../tools/verify/engine/config.ts) · [Reader](../../tools/verify/engine/node-structure.ts) | Run only the design check the consumer needs. Keep its file layout, imports and ownership in its own fixture. |
 | Evidence | The renamed newsroom fixture exercises the engine inside this repository. [Baseline](../verification/v7-baseline.md) | Record the second repository and exact revision, passing graph and a deliberate forbidden import with its diagnostic. |
 
-**Size:** a bounded change for static ESM G1, involving source discovery, parser selection, resolution and a small invocation path. Full parity with this library’s verifier would also involve its event, data, build and test policies. Select the real consumer and inspect its syntax before estimating those. A pilot in another repository needs that repository’s owner and an approved scope. Issue #181 names no target. Keep the engine in this repository until a real consumer demonstrates what needs to be shared.
+Supporting static ESM in the repository command would require changes to source discovery, parser selection and resolution, plus a fixture that proves the check can fail. The other gates have separate event, data, build and test requirements.
+
+## What a second repository used
+
+A private TypeScript application exercised one dependency diagram in its own CI. It pinned this repository at `c4c6261e87b05cac78521b2a11f2233cab3f75fb` and reused the Mermaid contract reader and edge comparison. Its own adapter used its installed TypeScript compiler to resolve imports. The two designed edges matched the source. A fixture introduced a third edge and the same comparison reported it as undesigned.
+
+The consumer owns module discovery, aliases and source locations. The shared code reads the arrows in the diagram and reports differences between the two sets of edges. The plain JavaScript experiment above still requires a source reader for JavaScript.
