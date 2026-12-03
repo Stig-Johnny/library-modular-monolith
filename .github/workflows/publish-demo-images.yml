@@ -78,4 +78,4 @@ jobs:
             remote="sha256:$(skopeo inspect --authfile "$private/pull.json" --raw "docker://$ref:$revision" | sha256sum | cut -d' ' -f1)"
             test "$remote" = "$expected"
           done
-          jq -n --arg sha "$revision" --arg node "$(cat node.digest)" --arg dotnet "$(cat dotnet.digest)" '{($sha): {node:$node, dotnet:$dotnet}}' >> "$GITHUB_STEP_SUMMARY"
+          jq -n --arg sha "$revision" --arg node "$(cat node.digest)" --arg dotnet "$(cat dotnet.digest)" '{($sha): {node:$node, dotnet:$dotnet, publicAdmission:false}}' >> "$GITHUB_STEP_SUMMARY"

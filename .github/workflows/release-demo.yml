@@ -59,8 +59,16 @@ jobs:
           approved=$(jq -cer --arg sha "$RELEASE" '.[$sha] | select(type == "object")' <<< "$MANIFEST")
           node_digest=$(jq -er .node <<< "$approved")
           clr_digest=$(jq -er .dotnet <<< "$approved")
+          public_admission=$(jq -r '.publicAdmission == true' <<< "$approved")
           git -c core.hooksPath=/dev/null checkout --detach "$RELEASE"
-          node --disallow-code-generation-from-strings demo/cloudflare/release.mjs "$RUNNER_TEMP/worker" "$ACCOUNT" "$ORIGIN" "$RELEASE" "$node_digest" "$clr_digest" "$ADMISSION"
+          node --disallow-code-generation-from-strings demo/cloudflare/release.mjs "$RUNNER_TEMP/worker" "$ACCOUNT" "$ORIGIN" "$RELEASE" "$node_digest" "$clr_digest" "$ADMISSION" "$public_admission"
+      - name: Validate the staged Worker and assets with Wrangler before granting the credential
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/worker"
+          node "$RUNNER_TEMP/tool/node_modules/wrangler/bin/wrangler.js" deploy --dry-run --config wrangler.json --outdir "$RUNNER_TEMP/worker-dry-run"
       - name: Deploy through the existing Worker with the two approved managed-registry digests
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
