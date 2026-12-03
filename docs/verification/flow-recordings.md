@@ -31,14 +31,10 @@ A line that is not exactly that shape, including a `seq` that is not its line, f
 - **What the log cannot show:** it has no patron identity, so in `duplicate-hold` B's whole
   publication before A's records the same as A's before B's. The comparer refuses B's starting
   before A's is complete; the final state (the book on hold by A) catches the swap.
-- **Modes** (D41): `full` compares from the HTTP request on (Node). `from-use-case` (C# until D-2)
-  drops the diagram's messages from an actor to a web participant and reads a call from a web
-  participant as a call from `actor`. The web participants are the components with a `web` layer in
-  [layers.md](../architecture/layers.md)'s table, today `patronprofile`. The `flows.webParticipants` setting supplies
-  `WEB_PARTICIPANTS`, which `flows.test.ts` checks against that table row.
+- **Modes** (D41). Both backends now use `full` to compare from the HTTP request onward. `from-use-case` remains available for earlier recordings that begin at the use case.
 
 ```sh
-node tools/verify/flows.ts --logs <dir> --app node=full --app dotnet=from-use-case
+node tools/verify/flows.ts --logs <dir> --app node=full --app dotnet=full
 ```
 
 For each app named, every log is compared with its diagram. A log whose flow no diagram names fails;

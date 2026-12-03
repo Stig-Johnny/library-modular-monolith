@@ -63,22 +63,13 @@ function tokenizeSql(text: string): { tokens: SqlToken[] } | { reason: string } 
       index += 1
       continue
     }
-    if (SQL_WORD_START.test(c)) {
-      let value = ''
-      while (index < text.length && SQL_WORD_PART.test(text.charAt(index))) {
-        value += text.charAt(index)
-        index += 1
-      }
-      tokens.push({ kind: 'word', value })
-      continue
-    }
-    if (SQL_DIGIT.test(c)) {
-      let value = ''
-      while (index < text.length && SQL_NUMBER_PART.test(text.charAt(index))) {
-        value += text.charAt(index)
-        index += 1
-      }
-      tokens.push({ kind: 'number', value })
+    const word = SQL_WORD_START.test(c)
+    if (word || SQL_DIGIT.test(c)) {
+      const part = word ? SQL_WORD_PART : SQL_NUMBER_PART
+      const start = index
+      index += 1
+      while (index < text.length && part.test(text.charAt(index))) index += 1
+      tokens.push({ kind: word ? 'word' : 'number', value: text.slice(start, index) })
       continue
     }
     tokens.push({ kind: 'punct', value: c })

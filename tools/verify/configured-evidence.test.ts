@@ -64,11 +64,11 @@ test('removing a single reviewed parity exception reports exactly its original N
 test('each real clone has a live waiver and is reported when it expires', () => {
   const baseline = readFileSync(path.join(repo, 'tools/verify/duplicates-baseline.json'))
   assert.equal(createHash('sha256').update(baseline).digest('hex'),
-    '9b5f86d5221db9c4cb9326a6d2e3872f1f580a2b0532f106948a08cc35750747')
+    '4cc7f068af6f9cb334daf1688e7ef8fff129ccd6df96323188c2f3952d100611')
   const gates = configuredClones(library)
   const { cloneRoots, cloneExceptions, today } = gates.repositoryStandards(repo, '2026-12-02')
   const clones = gates.findClones(cloneRoots, repo)
-  assert.equal(clones.length, 7)
+  assert.equal(clones.length, 6)
   assert.deepEqual(gates.checkClones(cloneRoots, repo, cloneExceptions, today), [])
   assert.deepEqual(gates.checkClones(cloneRoots, repo, cloneExceptions, '2027-05-28').map(row => row.rule),
     [...cloneExceptions.map(() => 'G6-exception'), ...clones.map(() => 'G6-clone')])
