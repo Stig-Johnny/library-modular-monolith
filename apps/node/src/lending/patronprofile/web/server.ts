@@ -4,11 +4,12 @@ import {
   type ServerResponse,
 } from 'node:http'
 import type {
-  HttpHandler,
   HttpListener,
   HttpRequest,
   HttpResponse,
 } from '../../../commons/index.ts'
+
+type RequestHandler = (request: HttpRequest) => HttpResponse | Promise<HttpResponse>
 
 const MAXIMUM_REQUEST_BODY = 65_536
 const BODY_TOO_LARGE = JSON.stringify({ reason: 'request body too large' })
@@ -35,7 +36,7 @@ function pathOf(url: string): string {
 }
 
 function handleRequest(
-  handle: HttpHandler,
+  handle: RequestHandler,
   request: IncomingMessage,
   response: ServerResponse,
 ): void {
@@ -54,17 +55,20 @@ function handleRequest(
 
   request.setEncoding('utf8')
   let body = ''
+  let bytes = 0
   let tooLarge = false
   request.on('data', (chunk) => {
     if (tooLarge) return
-    body += chunk
-    if (body.length > MAXIMUM_REQUEST_BODY) {
+    bytes += Buffer.byteLength(chunk, 'utf8')
+    if (bytes > MAXIMUM_REQUEST_BODY) {
       tooLarge = true
       body = ''
+      return
     }
+    body += chunk
   })
   request.on('error', () => finish(500, INTERNAL_ERROR))
-  request.on('end', () => {
+  request.on('end', async () => {
     if (tooLarge) {
       finish(413, BODY_TOO_LARGE)
       return
@@ -78,7 +82,7 @@ function handleRequest(
     }
     let result: HttpResponse
     try {
-      result = handle(httpRequest)
+      result = await handle(httpRequest)
     } catch {
       result = { status: 500, body: INTERNAL_ERROR }
     }
@@ -87,7 +91,7 @@ function handleRequest(
 }
 
 export function serveHttp(
-  handle: HttpHandler,
+  handle: RequestHandler,
   options: { host: string; port: number },
 ): Promise<HttpListener> {
   const server = createServer((request, response) => {

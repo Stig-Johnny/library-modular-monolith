@@ -11,7 +11,8 @@ public sealed record LibraryDependencies(
     string LendingDatabase,
     Clock Clock,
     IdGenerator Ids,
-    string? FlowLogDirectory = null);
+    string? FlowLogDirectory = null,
+    FlowRecorder? LiveRecorder = null);
 
 // Node's type Library: the name Library already means the namespace here.
 public interface LibraryApp : IDisposable
@@ -75,7 +76,7 @@ public static class LibraryMain
     {
         // G5: the app's one recorder, made before the modules so catalogue, lending and the
         // dispatcher all write into whichever flow RecordFlow has opened.
-        SwitchingFlowRecorder recorder = new SwitchingFlowRecorder(dependencies.FlowLogDirectory);
+        SwitchingFlowRecorder recorder = new SwitchingFlowRecorder(dependencies.FlowLogDirectory, dependencies.LiveRecorder);
 
         CatalogueDatabase catalogueDatabase =
             CatalogueModule.OpenCatalogue(dependencies.CatalogueDatabase);
@@ -196,11 +197,12 @@ public static class LibraryMain
     private sealed class SwitchingFlowRecorder : FlowRecorder
     {
         private readonly string? _directory;
-        private FlowRecorder _current = FlowRecorders.None;
+        private FlowRecorder _current;
 
-        public SwitchingFlowRecorder(string? directory)
+        public SwitchingFlowRecorder(string? directory, FlowRecorder? liveRecorder)
         {
             _directory = directory;
+            _current = liveRecorder ?? FlowRecorders.None;
         }
 
         public void Record(FlowMessage message)

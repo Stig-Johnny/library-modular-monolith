@@ -135,6 +135,12 @@
           "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.14, )"
         }
       },
+      "library.demo": {
+        "type": "Project",
+        "dependencies": {
+          "Library": "[1.0.0, )"
+        }
+      },
       "library.lending": {
         "type": "Project",
         "dependencies": {

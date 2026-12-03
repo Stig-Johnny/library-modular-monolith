@@ -13,6 +13,8 @@ export type BuildRules = {
   placement: Placement
   pins: Pins
   framework: string
+  hostFrameworks: ReadonlyMap<string, string>
+  testProject: string
   dotfileAdvice: string
   packages: ReadonlySet<string>
   content: ReadonlyMap<string, string>
@@ -86,6 +88,7 @@ export function buildReaders(policy: BuildRules) {
     parent: string | undefined,
     attributes: Map<string, string>,
     referenceOk: (include: string) => boolean,
+    hostFramework: string | undefined,
   ): string | null {
     if (name === 'Project') {
       return parent === undefined && sameKeys(attributes, ['Sdk']) && attributes.get('Sdk') === 'Microsoft.NET.Sdk'
@@ -102,6 +105,10 @@ export function buildReaders(policy: BuildRules) {
       return sameKeys(attributes, ['Include', 'Version']) && policy.packages.has(id)
         ? null : `package ${id} is not a reviewed package at its reviewed version`
     }
+    if (parent === 'ItemGroup' && name === 'FrameworkReference') {
+      return hostFramework !== undefined && sameKeys(attributes, ['Include']) && attributes.get('Include') === hostFramework
+        ? null : 'a FrameworkReference must name the reviewed shared framework in its pinned hosting project'
+    }
     if (parent === 'ItemGroup' && name === 'ProjectReference') {
       return sameKeys(attributes, ['Include']) && referenceOk(attributes.get('Include') ?? '')
         ? null : `a ProjectReference names a pinned .csproj inside ${policy.placement.root}`
@@ -110,7 +117,9 @@ export function buildReaders(policy: BuildRules) {
   }
 
   /** C8's allow-list on one project file. `referenceOk` says whether a ProjectReference path is acceptable. */
-  function checkProject(text: string, referenceOk: (include: string) => boolean): Array<{ line: number; message: string }> {
+  function checkProject(text: string, referenceOk: (include: string) => boolean, file = ''): Array<{ line: number; message: string }> {
+    const hostFramework = policy.hostFrameworks.get(file)
+    let frameworkCount = 0
     const findings: Array<{ line: number; message: string }> = []
     const source = text.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, ' '))
     const expansion = /\$\(|@\(|%\(/.exec(source)
@@ -141,11 +150,15 @@ export function buildReaders(policy: BuildRules) {
           return findings
         }
       } else {
-        const problem = elementProblem(name, stack[stack.length - 1], attributesOf(tag[3] ?? ''), referenceOk)
+        if (name === 'FrameworkReference') frameworkCount++
+        const problem = elementProblem(name, stack[stack.length - 1], attributesOf(tag[3] ?? ''), referenceOk, hostFramework)
         if (problem !== null) findings.push({ line: lineAt(source, index), message: problem })
         if (tag[4] !== '/') stack.push(name)
       }
       index += tag[0].length
+    }
+    if (hostFramework !== undefined && frameworkCount !== 1) {
+      findings.push({ line: 1, message: 'the hosting project must declare exactly one FrameworkReference' })
     }
     if (stack.length > 0) findings.push({ line: lineAt(source, source.length), message: `<${stack[stack.length - 1]}> is never closed` })
     return findings
@@ -235,6 +248,7 @@ export function buildReaders(policy: BuildRules) {
     const referenceOk = (from: string) => (include: string): boolean => {
       const target = insideTree(from, include)
       return target !== null && target.endsWith('.csproj') && isPinned(pins, target)
+        && (!policy.hostFrameworks.has(target) || from === policy.testProject)
     }
     for (const file of files) {
       const full = path.join(root, file)
@@ -248,7 +262,7 @@ export function buildReaders(policy: BuildRules) {
           })
         }
         if (file.endsWith('.csproj')) {
-          for (const finding of checkProject(readFileSync(full, 'utf8'), referenceOk(file))) violations.push({ rule: 'NET-project', file, ...finding })
+          for (const finding of checkProject(readFileSync(full, 'utf8'), referenceOk(file), file)) violations.push({ rule: 'NET-project', file, ...finding })
         }
         if (file.endsWith('packages.lock.json')) {
           for (const message of checkLockFile(readFileSync(full, 'utf8'))) violations.push({ rule: 'NET-lock', file, line: 1, message })

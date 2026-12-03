@@ -8,7 +8,8 @@ type BuildPolicy = ReturnType<typeof validateBuildPolicy>
 
 /** The original pre-build check also recognizes a letters-only module outside the project catalog.
  * A known module uses its configured factory. The shared kernel never receives a module grant. */
-function placementFor(config: LibraryConfig, rules: BuildPolicy['placement']): Placement {
+function placementFor(config: LibraryConfig, policy: BuildPolicy): Placement {
+  const rules = policy.placement
   const { composition, kernel, domains } = config.modules
   const { execute, prepare, createOwner } = config.dotnet.bindings
   unique([execute, prepare, rules.open, rules.driverType, rules.sqlTextType, rules.appendLiteral, rules.appendFormatted],
@@ -22,6 +23,10 @@ function placementFor(config: LibraryConfig, rules: BuildPolicy['placement']): P
   const factories = new Set(domains.map(domain => source + '/' + domain.dotnetProject + '/' + domain.dotnetFactory))
   const deferredFile = kernelDir + rules.deferredWorkFile
   const deferredTypes = new Set(rules.deferredWorkTypes)
+  const hostFile = (name: 'transport' | 'ownerThread') => new Set(policy.hosts.map(host => host.project.slice(0, host.project.lastIndexOf('/') + 1) + host[name]))
+  const transports = hostFile('transport')
+  const ownerThreads = hostFile('ownerThread')
+  const asynchronous = new Set(['async', 'await', 'Task'])
   const sqlFiles = new Set(rules.sqlTextFiles.map(name => kernelDir + name))
   const driver = kernel.dotnetProject + '/' + rules.driverFile
   const target = config.dotnet.testAssembly
@@ -51,7 +56,8 @@ function placementFor(config: LibraryConfig, rules: BuildPolicy['placement']): P
       return part !== null && !projects.has(prefix + part.module) && part.name === part.module + factorySuffix
     },
     internals: file => moduleFile(file)?.name === internalsFile,
-    deferred: (file, word) => file === deferredFile && deferredTypes.has(word),
+    deferred: (file, word) => (file === deferredFile && deferredTypes.has(word)) || (transports.has(file) && asynchronous.has(word))
+      || (ownerThreads.has(file) && (word === 'Thread' || word === 'Task')),
     sqlText: new Set([rules.sqlTextType, rules.appendLiteral, rules.appendFormatted]), sqlFiles,
     driverType: rules.driverType, driverFile: source + '/' + driver,
     methods: new Set([execute, prepare, rules.open]), open: rules.open,
@@ -87,7 +93,9 @@ export function configuredBuild(config: LibraryConfig, policy: BuildPolicy) {
   const pins: Readonly<Record<string, string>> = Object.freeze(Object.fromEntries(policy.pins.map(pin => [pin.path, pin.sha256])))
   const checks = buildReaders({
     dotfileAdvice,
-    placement: placementFor(config, policy.placement), pins,
+    placement: placementFor(config, policy), pins,
+    hostFrameworks: new Map(policy.hosts.map(host => [host.project, host.framework])),
+    testProject: config.roots.dotnetTests + '/' + config.dotnet.testAssembly + '/' + config.dotnet.testAssembly + '.csproj',
     packages, content, framework: policy.framework, ancestors, verifier: config.roots.verifier,
   })
   return { ...checks, PINNED_BUILD_FILES: pins }
