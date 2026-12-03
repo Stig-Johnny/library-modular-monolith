@@ -48,14 +48,7 @@ function isNumberPart(character: string): boolean {
 }
 
 function isSpace(character: string): boolean {
-  return (
-    character === ' ' ||
-    character === '\t' ||
-    character === '\n' ||
-    character === '\r' ||
-    character === '\f' ||
-    character === '\v'
-  )
+  return character === ' ' || character === '\t' || character === '\n' || character === '\r'
 }
 
 function tokenize(text: string): SqlToken[] {
@@ -63,6 +56,10 @@ function tokenize(text: string): SqlToken[] {
     throw new SqlCapabilityError('cannot analyse: backslash')
   }
 
+  for (const character of text) {
+    const code = character.charCodeAt(0)
+    if ((code < 32 && !isSpace(character)) || code === 127) throw new SqlCapabilityError('cannot analyse: control character')
+  }
   const tokens: SqlToken[] = []
   let index = 0
 
@@ -365,8 +362,12 @@ function checkSql(
 ): string {
   const tokens = tokenize(text)
 
-  for (const token of tokens) {
+  for (const [index, token] of tokens.entries()) {
     if (token.kind === 'word') {
+      const word = token.value.toLowerCase()
+      if (isPunctuation(tokens[index + 1], '(') && ['changes', 'total_changes', 'last_insert_rowid'].includes(word)) {
+        throw new SqlCapabilityError('statement may not read connection counter: ' + word)
+      }
       checkBannedWord(token.value)
     } else if (token.kind === 'string') {
       for (const word of wordsIn(token.value)) checkBannedWord(word)
