@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { elementAt, group } from '../checked.ts'
 import { loadContracts, type Contract } from '../contracts.ts'
-import { codeView, csTokens, lineAt, standaloneValueArguments, type CsToken } from './dotnet-code.ts'
+import { codeView, csTokens, lineAt, type CsToken } from './dotnet-code.ts'
 import { filesUnder } from './source-files.ts'
 import { publisherProblem } from './publisher-owner.ts'
 export { filesUnder } from './source-files.ts'
@@ -384,24 +384,13 @@ function eachName(source: Source, visit: (segments: string[], token: CsToken, co
       if (source.tokens[index - 2]?.value !== 'global') return
       context = ''
     }
-    visit(dottedName(source.tokens, index), token, context, depth === 0 && isUsingTarget(source.tokens, index), index)
+    const start = previous === '::' ? index - 2 : index
+    visit(dottedName(source.tokens, index), token, context, depth === 0 && isUsingTarget(source.tokens, start), index)
   })
 }
 
 /** One reference: what it resolves to, where, and whether it uses the type as a value. */
-type Reference = Resolved & { offset: number; value: boolean }
-
-function importedTypeUse(tokens: readonly CsToken[], index: number, type: string, valueArguments: Set<number>): boolean {
-  const previous = tokens[index - 1]
-  const next = tokens[index + 1]?.value ?? ''
-  if (['new', 'as', 'is', 'case', 'not', 'or', 'and', 'operator'].includes(previous?.value ?? '')) return true
-  // An ordinary method and an imported delegate may have the same name.
-  if (next === '(') return type.endsWith('Attribute')
-  // A property/parameter names a value after its type.
-  if (isIdentifier(previous) && ['{', ';', ')', ',', '=', '=>'].includes(next)) return false
-  if (previous?.value === '=>' && next === ';') return false
-  return !valueArguments.has(index)
-}
+type Reference = Resolved & { offset: number; value: boolean; staticImport: boolean }
 
 /**
  * Every name of ours one file references, with its offset: using directives, qualified names, ancestor types
@@ -409,28 +398,8 @@ function importedTypeUse(tokens: readonly CsToken[], index: number, type: string
  */
 function references(layout: DotnetLayout, source: Source, names: Names, violations: DotnetViolation[]): Reference[] {
   const found: Reference[] = []
-  const imports = new Set<string>()
-  const aliases = new Map<string, string>()
-  const valueArguments = standaloneValueArguments(source.tokens)
   eachName(source, (segments, token, context, directive, index) => {
-    const global = source.tokens[index - 1]?.value === '::' && source.tokens[index - 2]?.value === 'global'
-    const start = global ? index - 2 : index
-    const using = directive || (global && isUsingTarget(source.tokens, start))
-    const first = elementAt(segments, 0)
-    const alias = !using && !global ? aliases.get(first) : undefined
-    let resolved = resolve(segments, context, segments.length > 1 || using, names)
-    if (alias !== undefined) {
-      const rest = source.tokens[index + 1]?.value === '::' ? dottedName(source.tokens, index + 2) : segments.slice(1)
-      resolved = resolve([...alias.split('.'), ...rest], '', true, names)
-    } else if (resolved === null && !using && !global) {
-      for (const space of imports) {
-        const type = typeNamed(names, space, first)
-        if (type !== undefined && importedTypeUse(source.tokens, index, type, valueArguments)) {
-          found.push({ namespace: space, type, member: segments.length > 1, offset: token.offset,
-            value: segments.length > 1 || source.tokens[index - 1]?.value === 'new' })
-        }
-      }
-    }
+    const resolved = resolve(segments, context, segments.length > 1 || directive, names)
     if (resolved === null) return
     if ('unknown' in resolved) {
       // An unresolved name outside the configured projects belongs to the misplaced file's layout finding.
@@ -439,13 +408,16 @@ function references(layout: DotnetLayout, source: Source, names: Names, violatio
       }
       return
     }
-    if (using && resolved.type === null) {
-      const keyword = source.tokens[start - 1]?.value
-      if (keyword === 'using') imports.add(resolved.namespace)
-      if (keyword === '=') aliases.set(elementAt(source.tokens, start - 2).value, resolved.namespace)
+    const previous = source.tokens[index - 1]?.value
+    const keyword = previous === '::' ? source.tokens[index - 3]?.value : previous
+    if (directive && keyword === '=' && resolved.type === null) {
+      violations.push(violationAt(source, token.offset, 'CS-refused-form',
+        `alias a project type instead of a namespace: ${resolved.namespace}`))
+      return
     }
     // `new T(...)` and `T.Member` use the type as a value; anything else names it as a type.
-    found.push({ ...resolved, offset: token.offset, value: resolved.member || source.tokens[index - 1]?.value === 'new' })
+    found.push({ ...resolved, offset: token.offset, value: resolved.member || previous === 'new',
+      staticImport: directive && keyword === 'static' })
   })
   return found
 }
@@ -841,18 +813,21 @@ function extractDiagrams(policy: DotnetExtractionPolicy, srcDir: string, contrac
       for (const reference of found.filter((each) => each.namespace !== source.namespace)) {
         const to = layout.namespacePlace(reference.namespace)
         if (from === null || to === null) continue
-        if (reference.type !== null) {
-          const key = `${reference.namespace}.${reference.type}`
-          const owner = factories.get(key)
-          const foreignFactory = owner !== undefined && owner !== from.module && source.file !== layout.mainFile
-          const peer = from.module === to.module && from.component !== to.component && layerTypes.has(key) &&
-            !layout.manifestFiles.includes(source.file)
-          if (!reported.has(key) && (foreignFactory || (peer && internalTypes.has(key)))) {
-            reported.add(key)
-            const rule = foreignFactory ? 'CS-module-edge' : 'CS-component-edge'
-            const boundary = foreignFactory ? 'database factory of another module' : 'internal type of another component'
-            violations.push(violationAt(source, reference.offset, rule, `reference to ${boundary}: ${key}`))
-          }
+        const peer = from.module === to.module && from.component !== to.component && to.component !== null &&
+          !layout.manifestFiles.includes(source.file)
+        const foreignDomain = from.module !== to.module && layout.domainModules.has(to.module) && source.file !== layout.mainFile
+        const key = reference.type === null ? reference.namespace : `${reference.namespace}.${reference.type}`
+        let problem: string | null = null
+        if ((peer || foreignDomain) && (reference.type === null || reference.staticImport)) {
+          problem = 'name a peer type with a type alias or a qualified name: ' + key
+        } else if (foreignDomain && factories.has(key)) {
+          problem = 'reference to database factory of another module: ' + key
+        } else if (peer && internalTypes.has(key)) {
+          problem = 'reference to internal type of another component: ' + key
+        }
+        if (problem && !reported.has(problem)) {
+          reported.add(problem)
+          violations.push(violationAt(source, reference.offset, peer ? 'CS-component-edge' : 'CS-module-edge', problem))
         }
         const edges = layout.placeEdges(from, to)
         if (edges.module !== null) record(modules, edges.module, source, reference.offset)

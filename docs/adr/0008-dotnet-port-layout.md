@@ -37,8 +37,11 @@ apps/dotnet/
 - **Lending's components are namespaces** (`Library.Lending.Patron`, `.Book`, `.DailySheet`,
   `.PatronProfile`). One project cannot keep them apart with `internal`, so the C# extractor checks the
   references between them against the lending-components diagram. Each component exposes its public types
-  to its peers. The Lending composition root wires its own components' internal adapters. The application
-  entry opens both module databases. Each database keeps its SQL capabilities internal to its own assembly.
+  to its peers. For example, Book imports `using PatronId = Library.Lending.Patron.PatronId;`.
+  One alias names one dependency. A qualified reference such as `Patron.PatronId` works too. Use these
+  forms across component and domain boundaries. A file can import its own namespace, Commons or an allowed
+  System namespace normally. The Lending composition root wires its own components' internal adapters.
+  The application entry opens both module databases. Each database keeps its SQL capabilities internal to its own assembly.
 - **Packages:** `Microsoft.Data.Sqlite` and the SQLitePCLRaw pin are referenced by Commons only, which
   holds the SQL capability (ADR 0003, ADR 0006). The test project references MSTest. Every project is a
   pinned build file with its own lock file (ADR 0005).

@@ -1,5 +1,5 @@
-using Library.Catalogue;
-using Library.Lending.Patron;
+using BookId = Library.Catalogue.BookId;
+using PatronId = Library.Lending.Patron.PatronId;
 
 namespace Library.Lending.DailySheet;
 

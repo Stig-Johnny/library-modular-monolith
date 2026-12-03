@@ -1,4 +1,4 @@
-using Library.Catalogue;
+using BookId = Library.Catalogue.BookId;
 using Library.Commons;
 using Library.Lending.Book;
 using Library.Lending.DailySheet;
