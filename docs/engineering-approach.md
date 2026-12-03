@@ -64,7 +64,6 @@ decision D8). Failure events the original never publishes are a finding to fix, 
 
 | Topic | State |
 |---|---|
-| G7 coverage and mutation checks | G7 already runs strict type checks. The remaining work is in [#9](https://github.com/Stig-Johnny/library-modular-monolith/issues/9) |
 | Metrics, health checks, feature flags | Designed in [ADR 0006](adr/0006-runtime-safety.md), planned for P3 and later |
 | HTTP API, PostgreSQL | [Plan](00-plan.md#phases) phases P6 and P7 |
 | Deployment | Out of scope: this repo shows the code, not how it is operated |

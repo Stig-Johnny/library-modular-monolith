@@ -23,7 +23,7 @@ Open the file at line 1. `G2` means a layer broke an import rule. The domain lay
 | G4 · Data | SQL uses a table owned by another component, or the gate cannot read the statement. Check the [table owners](../architecture/data.md). |
 | G5 · Flows | A pilot recording is missing or its first differing message identifies where execution diverged. Open the corresponding [sequence diagram](../architecture/flows/). |
 | G6 · Clones | Two source locations repeat 60 or more normalized tokens. The finding points to the pair. Check the [existing waivers](../../tools/verify/duplicates-baseline.json) for scope and expiry. |
-| G7 · Types and tests | Read the strict TypeScript error, C# build diagnostic or failing test assertion. Coverage thresholds and mutation testing are planned. |
+| G7 · Types and tests | Read the strict TypeScript error, C# build diagnostic or failing test assertion. Each Node domain file needs 90% line coverage. Four patron policy checks must reject their corresponding mutants. |
 | G8 · Code standards | The report gives the file, line and message. Match the message to a G8 row in the [standards table](../code-standards.md#what-the-gates-check) to find the rule ID and its classification. |
 
 **Rule kinds (D52):** 63 design and 3 worker rules. Both kinds run in CI and the worker VM. When investigating a failure, `node tools/verify/all.ts --without worker` shows the design findings and reports how many worker findings it dropped. Run repository commands in the worker VM or CI.
@@ -31,6 +31,12 @@ Open the file at line 1. `G2` means a layer broke an import rule. The domain lay
 ## Intended vs actual (D13)
 
 A line such as `design vs code: modules 6/6 edges built` counts connections in the diagram that the code implements. A designed connection can wait for a later feature. An implemented connection absent from the contract fails its gate. To see the individual connections, the worker can run the [model extractor](../../tools/verify/extract.ts) and compare its generated diagrams with the originals.
+
+## G7 domain policy checks
+
+Run `npm test` with the reviewed Node toolchain to check every TypeScript file under a domain folder. A file missing from Node’s coverage report counts as zero. The [coverage reporter](../../scripts/ci/domain-coverage.mjs) names each file below 90%.
+
+Run `npm run test:policies` for the [mutation smoke test](../../scripts/ci/policy-mutations.mjs). It changes one condition at a time in a temporary copy. The restricted-book, five-hold, overdue-at-branch and open-ended-hold scenarios must each pass on the original and fail an assertion on their own mutant. A surviving mutant identifies the scenario whose assertions need attention. CI runs both checks.
 
 ## G5: how a flow is compared
 
