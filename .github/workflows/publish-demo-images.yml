@@ -38,7 +38,7 @@ jobs:
           jq -e '(.expired == false) and (.size_in_bytes > 0) and (.size_in_bytes <= 805306368)' artifact.json >/dev/null
           digest=$(jq -er '.digest | select(test("^sha256:[a-f0-9]{64}$"))' artifact.json)
           run=$(jq -er '.workflow_run.id | numbers' artifact.json)
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg sha "$revision" '.path == ".github/workflows/package-demo-images.yml" and (.event == "push" or .event == "workflow_dispatch") and .head_branch == "main" and .head_sha == $sha and .conclusion == "success"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg sha "$revision" '.path == ".github/workflows/package-demo-images.yml" and .event == "workflow_dispatch" and .head_branch == "main" and .head_sha == $sha and .conclusion == "success"' >/dev/null
           gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" -f event=push -f branch=main -f head_sha="$revision" -f status=success | jq -e --arg sha "$revision" 'any(.workflow_runs[]; .head_sha == $sha and .conclusion == "success")' >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > "$name"
           echo "${digest#sha256:}  $name" | sha256sum --strict -c -

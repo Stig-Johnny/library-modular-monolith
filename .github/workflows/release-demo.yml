@@ -36,6 +36,8 @@ jobs:
           node-version: 24.22.3
           package-manager-cache: false
       - name: Assemble the reviewed Linux deployment CLI from its fixed lock
+        env:
+          WRANGLER_SEND_METRICS: 'false'
         run: |
           set -euo pipefail
           bash demo/cloudflare/tool/pack.sh "$RUNNER_TEMP/wrangler-linux-amd64.tar.gz"

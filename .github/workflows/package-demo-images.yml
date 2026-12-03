@@ -1,15 +1,14 @@
 name: Package tested demo images
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions: {}
 
 jobs:
   package:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.LIBRARY_PILOT_RELEASE == 'approved'
+    environment: library-demo
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
