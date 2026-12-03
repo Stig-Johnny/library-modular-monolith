@@ -507,7 +507,7 @@ test('P9-6 review R5: each factory statement passes G4\'s factory check, ?1-styl
   assert.deepEqual(sql(`database?.Exec("ATTACH DATABASE 'catalogue.sqlite' AS c");`), at('factory SQL: SQL G4 cannot analyse (ATTACH)'))
   assert.deepEqual(
     sql('database.Prepare("SELECT * FROM c.catalogue_book");'),
-    at('factory SQL: table not in data: c', 'factory SQL: table of another owner: catalogue_book (owned by catalogue)'),
+    at('factory SQL: SQL G4 cannot analyse (schema-qualified table)'),
   )
   assert.deepEqual(
     sql('database.Prepare("SELECT * FROM catalogue_book");'),

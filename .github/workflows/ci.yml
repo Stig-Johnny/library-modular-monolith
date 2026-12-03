@@ -144,11 +144,18 @@ jobs:
 
       # Last: the tests run repository code, which must not be able to change the gates or the
       # compiler that judged it (the .NET toolchain review, docs/security/dotnet-sdk-review.md).
+      - name: Patron policy mutation smoke (G7)
+        run: node --disallow-code-generation-from-strings scripts/ci/policy-mutations.mjs
+
       - name: Tests
         env:
           # J07-5: the flow tests' logs land in <TMPDIR>/library-flow-logs for the next step.
           TMPDIR: ${{ runner.temp }}
-        run: node --disallow-code-generation-from-strings --test --test-reporter=spec
+        run: |
+          node --disallow-code-generation-from-strings --test --experimental-test-coverage \
+            --test-coverage-include='apps/node/src/**/domain/**/*.ts' \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./scripts/ci/domain-coverage.mjs --test-reporter-destination=stderr
 
       # J07-5 (D45, G5): after all tests, every Node flow log against its diagram. The tests ran
       # repository code, so first prove they changed nothing in the checkout the comparer runs from:

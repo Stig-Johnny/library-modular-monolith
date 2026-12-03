@@ -4,56 +4,105 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Place a hold · Library</title>
+<title>Library · Lending desk</title>
 <style>
-:root { color-scheme:light; font:100%/1.5 "Source Sans 3",system-ui,sans-serif; color:#20382c; background:#f7f5ee }
+:root { color-scheme:light; font:100%/1.45 "Source Sans 3",system-ui,sans-serif; color:#20382c; background:#f7f5ee }
 * { box-sizing:border-box }
-body { margin:0 auto; padding:0 1rem 2rem; max-width:64rem }
-header { padding:1rem 0; border-bottom:1px solid #c8cfc0; font:1.4rem Georgia,serif }
-h1,h2 { font-family:Baskervville,Georgia,serif; font-weight:normal; line-height:1.1 }
-h1 { font-size:clamp(2.4rem,7vw,4.4rem); margin:1.5rem 0 .4rem }
-h2 { font-size:1.6rem; margin:.2rem 0 1rem }
-p { margin:.4rem 0 1rem }
-button { font:inherit; font-weight:600; padding:.6rem 1rem; border:1px solid #315c45; border-radius:4px; background:#195439; color:white; cursor:pointer }
-button:focus-visible { outline:3px solid #a95019; outline-offset:3px }
+body { margin:auto; padding:0 clamp(1rem,4vw,3rem) 2.5rem; max-width:76rem }
+header,.actions,.section-title { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem }
+header { min-height:4rem; justify-content:space-between; border-bottom:2px solid #315c45 }
+header strong { font:1.55rem Baskervville,Georgia,serif }
+h1,h2,h3 { font-family:Baskervville,Georgia,serif; font-weight:normal; line-height:1.12; margin:0 }
+h1 { font-size:clamp(2.6rem,6vw,4.6rem) }
+h2 { font-size:1.55rem }
+h3 { font-size:1.2rem }
+p { margin:.45rem 0 .8rem }
+.hero { padding:1.7rem 0 1.15rem }
+.hero p { max-width:48rem }
+button { font:inherit; font-weight:650; padding:.55rem .95rem; border:1px solid #315c45; border-radius:4px; background:#195439; color:white; cursor:pointer }
 button:disabled { opacity:.58; cursor:default }
-select { font:inherit; padding:.45rem; color:inherit; background:#fffef9; border:1px solid #315c45; border-radius:4px }
-.actions { align-items:center; display:flex; flex-wrap:wrap; gap:.6rem }
-#reset { background:#fffef9; color:#195439 }
-#status { min-height:1.5rem; margin:.75rem 0 }
-.grid { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(13rem,1fr); align-items:start; gap:1rem }
-section { padding:clamp(.85rem,2vw,1.35rem); background:#fffef9; border:1px solid #c8cfc0; border-radius:5px }
-ol { margin:0; padding-left:1.65rem }
-li,dl div { padding:.45rem 0; border-top:1px solid #dde1d6 }
+button.secondary { background:#fffef9; color:#195439 }
+input,select { width:100%; min-width:0; font:inherit; padding:.48rem .6rem; color:inherit; background:#fff; border:1px solid #849387; border-radius:3px }
+header select { width:auto }
+:focus-visible { outline:3px solid #a95019; outline-offset:3px }
+label { font-size:.9rem; font-weight:600 }
+label input,label select { display:block; margin-top:.25rem }
+header label select { display:inline; margin:0 }
+section, .panel { min-width:0; padding:clamp(.85rem,2vw,1.3rem); background:#fffef9; border:1px solid #c8cfc0; border-radius:5px }
+section h2 { margin-bottom:.65rem }
+.hero { background:transparent; border:0; border-radius:0 }
+#status { min-height:1.5rem; margin:.6rem 0 0 }
+.grid,.work { display:grid; gap:1rem }
+.grid { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); margin:1rem 0 }
+.work { grid-template-columns:repeat(3,minmax(0,1fr)) }
+form { display:grid; align-content:start; gap:.55rem }
+form button { justify-self:start; margin-top:.2rem }
+ol { margin:.5rem 0 .85rem; padding-left:1.6rem }
+li,dl div { padding:.36rem 0; border-top:1px solid #dde1d6 }
 li strong, li code { display:block }
-li code { font-size:.8rem; overflow-wrap:anywhere }
+code { font:.83rem/1.4 "IBM Plex Mono",monospace; overflow-wrap:anywhere }
 dl { margin:0 }
-dd { margin:0; font-weight:650 }
-@media(max-width:640px) { .grid { grid-template-columns:1fr } }
+dl div { display:flex; justify-content:space-between; gap:.8rem }
+dd { margin:0; font-weight:600; text-align:right }
+.subsection { border-top:1px solid #c8cfc0; margin-top:1rem; padding-top:.85rem }
+.section-title { justify-content:space-between }
+.section-title h2 { margin:0 }
+details { margin-top:.6rem }
+summary { cursor:pointer; font-weight:600 }
+.table-scroll { overflow-x:auto }
+table { width:100%; border-collapse:collapse; text-align:left; font-size:.9rem }
+th,td { padding:.4rem; border-top:1px solid #dde1d6; vertical-align:top; overflow-wrap:anywhere }
+td:first-child,td:nth-child(2) { width:32%; font-family:monospace }
+a { color:#195439 }
+@media(max-width:720px) { .work,.grid { grid-template-columns:1fr } .work { gap:.7rem } }
 </style>
 </head>
 <body>
-<header>Library</header>
+<header><strong>Library</strong><label id="backend-choice" hidden>Backend <select id="backend"><option value="node">Node</option><option value="dotnet">C# / .NET</option></select></label></header>
 <main>
 <p id="session-deadline" hidden></p>
-<h1>Place a hold</h1>
-<p>Reserve <cite>Domain-Driven Design</cite> for three days. Follow the request from the patron’s profile to the daily sheet.</p>
-<div class="actions"><label id="backend-choice" hidden>Backend <select id="backend"><option value="node">Node</option><option value="dotnet">C# / .NET</option></select></label><button id="hold" disabled>Place hold</button><button id="reset" disabled>New sample</button></div>
-<p id="status" role="status">Loading the sample…</p>
-<div class="grid">
-<section><h2 id="heading">Expected messages</h2><ol id="messages"></ol><a href="https://github.com/Stig-Johnny/library-modular-monolith/blob/main/docs/architecture/flows/place-on-hold.md" rel="noreferrer">View the shared sequence diagram ↗</a></section>
-<section><h2>Library records</h2><dl><div><dt>Copy</dt><dd id="book">—</dd></div><div><dt>Patron’s holds</dt><dd id="patron">—</dd></div><div><dt>Daily sheet</dt><dd id="sheet">—</dd></div></dl></section>
+<section class="hero"><h1>Place a hold</h1>
+<p>Reserve <cite id="selected-title">the selected copy</cite> for three days, then follow the request to the daily sheet.</p>
+<div class="actions"><button id="hold" disabled>Place hold</button><button class="secondary" id="reset" disabled>New sample</button><button class="secondary" id="retry" hidden>Retry connection</button></div>
+<p id="status" role="status">Loading the sample…</p></section>
+
+<div class="work">
+<form class="panel" id="book-form"><h2>Catalogue a title</h2>
+<label>Title<input id="title" required></label><label>Author<input id="author" required></label>
+<label>ISBN<input id="isbn" required maxlength="10" pattern="[0-9]{9}[0-9X]" placeholder="0201633612" title="Nine digits followed by a digit or X"></label>
+<button class="secondary" id="add-book" disabled>Add title</button></form>
+<form class="panel" id="copy-form"><h2>Add a circulating copy</h2>
+<label>ISBN<input id="copy-isbn" required maxlength="10" pattern="[0-9]{9}[0-9X]" value="0321125215" title="Nine digits followed by a digit or X"></label>
+<label>Library branch<input id="branch" required value="central"></label>
+<button class="secondary" id="add-copy" disabled>Add and select copy</button></form>
+<form class="panel" id="patron-form"><h2>Register a patron</h2>
+<label>Patron type<select id="patron-type"><option>Regular</option><option>Researcher</option></select></label>
+<button class="secondary" id="register" disabled>Register and select patron</button></form>
 </div>
-<noscript>Enable JavaScript to send the hold and see its recorded messages.</noscript>
+
+<div class="grid">
+<section><h2>Flow comparisons</h2>
+<h3 id="heading">Expected messages</h3><p id="hold-comparison"></p><ol id="messages"></ol>
+<a href="https://github.com/Stig-Johnny/library-modular-monolith/blob/main/docs/architecture/flows/place-on-hold.md" rel="noreferrer">Place-a-hold diagram ↗</a>
+<div class="subsection"><h3>Last copy added</h3><p id="copy-comparison">Add a copy to record this flow.</p><ol id="copy-messages"></ol>
+<a href="https://github.com/Stig-Johnny/library-modular-monolith/blob/main/docs/architecture/flows/add-book-instance.md" rel="noreferrer">Add-a-copy diagram ↗</a></div></section>
+<section><h2>Library records</h2><dl><div><dt>Copy</dt><dd id="book">—</dd></div><div><dt>Branch</dt><dd id="selected-branch">—</dd></div><div><dt>Selected patron</dt><dd><code id="selected-patron">—</code></dd></div><div><dt>Patron’s holds</dt><dd id="patron">—</dd></div><div><dt>Daily sheet</dt><dd id="sheet">—</dd></div></dl>
+<div class="subsection"><h3>Live messages</h3><p id="stream-state">Connecting…</p><ol id="live-events"></ol></div></section>
+</div>
+<section><div class="section-title"><h2>Daily sheet</h2><button class="secondary" id="refresh" disabled>Refresh sheet</button></div>
+<p id="sheet-state"></p><div class="table-scroll"><table><thead><tr><th scope="col">Copy ID</th><th scope="col">Patron ID</th><th scope="col">Branch</th><th scope="col">Status</th></tr></thead><tbody id="sheet-rows"></tbody></table></div></section>
+<noscript>Enable JavaScript to send commands and see the library records.</noscript>
 </main>
 <script>
 const el = id => document.getElementById(id)
-const labels = { Member:'Member', actor:'Member', patronprofile:'Patron profile', patron:'Patron', book:'Book', dailysheet:'Daily sheet' }
-let sample
+const labels = { Member:'Member', actor:'Reader', catalogue:'Catalogue', patronprofile:'Patron profile', patron:'Patron', book:'Book', dailysheet:'Daily sheet' }
+const buttons = ['hold', 'reset', 'add-book', 'add-copy', 'register', 'refresh']
+let sample, source, busy = false
+let recent = []
+const prefix = () => el('backend').value === 'dotnet' ? '/api/dotnet' : '/api/node'
 
 async function request(path, options) {
-  const prefix = el('backend').value === 'dotnet' ? '/api/dotnet' : '/api/node'
-  const response = await fetch(prefix + path, options)
+  const response = await fetch(prefix() + path, options)
   if (response.status === 401 && typeof location !== 'undefined' && location.pathname === '/library') {
     location.replace('/')
     throw new Error('Session expired')
@@ -64,71 +113,167 @@ async function request(path, options) {
     deadline.hidden = false
     deadline.textContent = 'Private session expires at ' + new Date(until).toLocaleTimeString()
   }
-  if (!response.ok) {
-    const error = await response.json()
-    throw new Error(error.reason || 'HTTP ' + response.status)
+  if (response.ok) return response
+  let reason
+  try { reason = (await response.json()).reason } catch {}
+  throw new Error(reason || 'The library returned HTTP ' + response.status)
+}
+
+const post = (path, body) => request(path, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) })
+
+function comparison(receipt, success, empty) {
+  if (!receipt) return empty
+  if (receipt.status !== success) return 'Request returned HTTP ' + receipt.status
+  if (!Array.isArray(receipt.differences)) return 'No comparison available'
+  const first = receipt.differences[0]
+  return first ? 'Message ' + first.position + ' differs. Expected ' + first.expected + ', recorded ' + first.recorded + '.'
+    : !receipt.messages.length ? 'No comparison available' : receipt.messages.length === 1 ? '1 message matches the diagram' : receipt.messages.length + ' messages match the diagram'
+}
+
+function drawMessages(target, rows) {
+  target.replaceChildren()
+  for (const row of rows) {
+    const item = document.createElement('li')
+    const direction = document.createElement('strong')
+    const from = row.sender ?? row.from, to = row.receiver ?? row.to
+    direction.textContent = (labels[from] || from) + ' → ' + (labels[to] || to)
+    const message = document.createElement('code')
+    message.textContent = (row.kind === 'event' ? 'Event · ' : 'Call · ') + (row.name ?? row.text)
+    item.append(direction, message)
+    target.append(item)
   }
-  return response
 }
 
 function draw() {
-  const { receipt, diagram, state } = sample
+  const { receipt, copyReceipt, diagram, state } = sample
   el('backend-choice').hidden = !sample.hasDotnet
+  el('selected-title').textContent = sample.title
+  el('selected-branch').textContent = sample.libraryBranchId
+  el('selected-patron').textContent = sample.patronId
   el('book').textContent = state.heldByPatron ? 'Held for this patron' : state.available ? 'Available' : 'Unavailable'
   el('patron').textContent = state.patronHolds
   el('sheet').textContent = state.sheet || 'No hold recorded'
   el('heading').textContent = receipt ? 'Recorded messages' : 'Expected messages'
-  const rows = receipt ? receipt.messages.map(row => ({ from:row.sender, to:row.receiver, text:row.name, kind:row.kind })) : diagram
-  el('messages').replaceChildren()
-  for (const row of rows) {
-    const item = document.createElement('li')
-    const direction = document.createElement('strong')
-    direction.textContent = labels[row.from] + ' → ' + labels[row.to]
-    const message = document.createElement('code')
-    message.textContent = (row.kind === 'event' ? 'Event · ' : 'Call · ') + row.text
-    item.append(direction, message)
-    el('messages').append(item)
+  const holdResult = comparison(receipt, 200, 'Place a hold to compare its recording.')
+  el('hold-comparison').textContent = holdResult
+  drawMessages(el('messages'), receipt ? receipt.messages : diagram)
+  el('copy-comparison').textContent = comparison(copyReceipt, 201, 'Add a copy to record this flow.')
+  drawMessages(el('copy-messages'), copyReceipt?.messages || [])
+  el('status').textContent = sample.backend + ' · ' + (receipt ? holdResult : state.available ? 'One available copy' : 'Selected copy unavailable')
+}
+
+async function loadSheet() {
+  el('sheet-rows').replaceChildren()
+  try {
+    const { rows } = await (await request('/demo/sheet')).json()
+    for (const row of rows) {
+      const tr = document.createElement('tr')
+      for (const key of ['bookId', 'patronId', 'libraryBranchId', 'status']) {
+        const td = document.createElement('td')
+        td.textContent = row[key]
+        tr.append(td)
+      }
+      el('sheet-rows').append(tr)
+    }
+    el('sheet-state').textContent = rows.length ? '' : 'No holds on the daily sheet.'
+  } catch (error) { el('sheet-state').textContent = 'Could not load the daily sheet. ' + error.message }
+}
+
+function disconnect() {
+  source?.close()
+  source = undefined
+  recent = []
+  el('live-events').replaceChildren()
+  el('stream-state').textContent = 'Connecting…'
+}
+
+function connect() {
+  if (source) return
+  if (typeof EventSource === 'undefined') { el('stream-state').textContent = 'Live updates are unavailable in this browser.'; return }
+  let stream
+  try { stream = new EventSource(prefix() + '/demo/events') }
+  catch { el('stream-state').textContent = 'Could not open the live stream.'; return }
+  source = stream
+  stream.onopen = () => { if (source === stream) el('stream-state').textContent = 'Listening for library messages.' }
+  stream.onerror = () => { if (source === stream) el('stream-state').textContent = 'Stream interrupted. Reconnecting…' }
+  stream.onmessage = event => {
+    if (source !== stream) return
+    try {
+      const message = JSON.parse(event.data)
+      recent.push(message)
+      if (recent.length > 12) recent.shift()
+      drawMessages(el('live-events'), recent)
+      el('stream-state').textContent = recent.length === 1 ? '1 live message.' : 'Latest ' + recent.length + ' live messages.'
+    } catch { el('stream-state').textContent = 'Could not read the recorded message.' }
   }
-  let status = 'One available copy'
-  if (receipt) {
-    status = receipt.status !== 200 ? 'Hold request returned HTTP ' + receipt.status :
-      receipt.differences.length ? 'Recording differs from the diagram' : rows.length + ' messages match the diagram'
-  }
-  el('status').textContent = sample.backend + ' · ' + status
+}
+
+function clearSample() {
+  sample = undefined
+  disconnect()
+  el('selected-title').textContent = 'the selected copy'
+  for (const id of ['book', 'patron', 'sheet', 'selected-branch', 'selected-patron']) el(id).textContent = '—'
+  for (const id of ['messages','copy-messages','sheet-rows']) el(id).replaceChildren()
+  for (const id of ['hold-comparison','copy-comparison','sheet-state']) el(id).textContent = ''
+  el('heading').textContent = 'Expected messages'
+  el('status').textContent = 'Loading the sample…'
 }
 
 async function update(action) {
-  el('backend').disabled = el('hold').disabled = el('reset').disabled = true
-  if (action === 'switch') {
-    sample = undefined
-    el('status').textContent = 'Loading the sample…'
-    el('heading').textContent = 'Expected messages'
-    el('messages').replaceChildren()
-    for (const id of ['book', 'patron', 'sheet']) el(id).textContent = '—'
-  }
+  if (busy) return
+  busy = true
+  el('backend').disabled = true
+  for (const id of buttons) el(id).disabled = true
+  if (action === 'switch' || action === 'reset') clearSample()
   try {
-    let rejection
+    if (action === 'sheet') { await loadSheet(); return }
+    let notice
     if (action === 'hold') {
-      try {
-        await request('/profiles/' + encodeURIComponent(sample.patronId) + '/holds', {
-          method:'POST', headers:{ 'Content-Type':'application/json' },
-          body:JSON.stringify({ bookId:sample.bookId, libraryBranchId:sample.libraryBranchId, numberOfDays:3 }),
-        })
-      } catch (error) { rejection = error.message }
+      try { await post('/profiles/' + encodeURIComponent(sample.patronId) + '/holds', { bookId:sample.bookId, libraryBranchId:sample.libraryBranchId, numberOfDays:3 }) }
+      catch (error) { notice = error.message }
+    } else if (action === 'book') {
+      const book = await (await post('/demo/books', { title:el('title').value, author:el('author').value, isbn:el('isbn').value })).json()
+      el('copy-isbn').value = book.isbn
+      notice = 'Added “' + book.title + '” to the catalogue.'
+    } else if (action === 'copy') {
+      await post('/demo/copies', { isbn:el('copy-isbn').value, libraryBranchId:el('branch').value })
+      notice = 'New copy selected.'
+    } else if (action === 'patron') {
+      await post('/demo/patrons', { patronType:el('patron-type').value })
+      notice = 'New patron selected.'
     }
-    const response = await request('/demo/sample', { method:action === 'reset' ? 'POST' : 'GET' })
-    sample = await response.json()
+    try {
+      sample = await (await request('/demo/sample', { method:action === 'reset' ? 'POST' : 'GET' })).json()
+    } catch (error) {
+      clearSample()
+      throw error
+    }
     draw()
-    if (rejection) el('status').textContent = rejection
-  } catch (error) { el('status').textContent = error.message }
-  finally {
+    if (notice) el('status').textContent = notice
+    await loadSheet()
+    connect()
+  } catch (error) {
+    el('status').textContent = error.message
+    if (!sample) el('stream-state').textContent = 'Library unavailable.'
+  } finally {
+    busy = false
+    for (const id of buttons) el(id).disabled = !sample
     el('hold').disabled = !sample || sample.state.heldByPatron
+    el('retry').hidden = !!sample
     el('backend').disabled = el('reset').disabled = false
   }
+}
+
+for (const [form, action] of [['book-form','book'],['copy-form','copy'],['patron-form','patron']]) {
+  el(form).addEventListener('submit', event => { event.preventDefault(); return update(action) })
 }
 el('backend').addEventListener('change', () => update('switch'))
 el('hold').addEventListener('click', () => update('hold'))
 el('reset').addEventListener('click', () => update('reset'))
+el('retry').addEventListener('click', () => update('load'))
+el('refresh').addEventListener('click', () => update('sheet'))
+globalThis.addEventListener?.('pagehide', disconnect)
+globalThis.addEventListener?.('pageshow', event => { if (event.persisted && sample) connect() })
 update('load')
 </script>
 </body>

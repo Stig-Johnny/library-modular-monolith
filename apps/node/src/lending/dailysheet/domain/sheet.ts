@@ -6,6 +6,14 @@ export type HoldStatus = 'Active' | 'Canceled' | 'Expired' | 'CheckedOut'
 
 export type CheckoutStatus = 'CheckedOut' | 'Returned' | 'Overdue'
 
+export function isHoldStatus(value: string): value is HoldStatus {
+  return value === 'Active' || value === 'Canceled' || value === 'Expired' || value === 'CheckedOut'
+}
+
+export function isCheckoutStatus(value: string): value is CheckoutStatus {
+  return value === 'CheckedOut' || value === 'Returned' || value === 'Overdue'
+}
+
 export type SheetHold = {
   readonly bookId: BookId
   readonly patronId: PatronId

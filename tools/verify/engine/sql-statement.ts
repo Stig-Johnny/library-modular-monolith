@@ -16,19 +16,22 @@ const SQL_DIGIT = /[0-9]/
 const SQL_NUMBER_PART = /[0-9A-Za-z_.]/
 
 const FROM_TERMINATORS = new Set([
-  'where', 'join', 'inner', 'left', 'right', 'full', 'cross', 'natural', 'group', 'order',
-  'limit', 'on', 'using', 'union', 'intersect', 'except', 'having', 'offset', 'returning',
-  'values', 'set',
+  'where', 'group', 'order', 'limit', 'union', 'intersect', 'except', 'having', 'returning', 'values', 'set', 'select',
 ])
+
+const METADATA_WORDS = new Set(['dbstat', 'bytecode', 'tables_used'])
+const CONNECTION_COUNTERS = new Set(['changes', 'total_changes', 'last_insert_rowid'])
+const CONTROL = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/
 
 /** Tokenise one SQL template. Fails closed on comments and quoted identifiers. */
 function tokenizeSql(text: string): { tokens: SqlToken[] } | { reason: string } {
+  if (CONTROL.test(text)) return { reason: 'control character' }
   const tokens: SqlToken[] = []
   let index = 0
 
   while (index < text.length) {
     const c = text.charAt(index)
-    if (c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f' || c === '\v') {
+    if (c === ' ' || c === '\t' || c === '\n' || c === '\r') {
       index += 1
       continue
     }
@@ -63,22 +66,13 @@ function tokenizeSql(text: string): { tokens: SqlToken[] } | { reason: string } 
       index += 1
       continue
     }
-    if (SQL_WORD_START.test(c)) {
-      let value = ''
-      while (index < text.length && SQL_WORD_PART.test(text.charAt(index))) {
-        value += text.charAt(index)
-        index += 1
-      }
-      tokens.push({ kind: 'word', value })
-      continue
-    }
-    if (SQL_DIGIT.test(c)) {
-      let value = ''
-      while (index < text.length && SQL_NUMBER_PART.test(text.charAt(index))) {
-        value += text.charAt(index)
-        index += 1
-      }
-      tokens.push({ kind: 'number', value })
+    const word = SQL_WORD_START.test(c)
+    if (word || SQL_DIGIT.test(c)) {
+      const part = word ? SQL_WORD_PART : SQL_NUMBER_PART
+      const start = index
+      index += 1
+      while (index < text.length && part.test(text.charAt(index))) index += 1
+      tokens.push({ kind: word ? 'word' : 'number', value: text.slice(start, index) })
       continue
     }
     tokens.push({ kind: 'punct', value: c })
@@ -156,9 +150,13 @@ function analyseSql(text: string): Analysis {
   if ('reason' in tokenized) return tokenized
   const tokens = tokenized.tokens
 
-  for (const token of tokens) {
+  for (const [index, token] of tokens.entries()) {
     if (token.kind !== 'word') continue
     const word = token.value.toLowerCase()
+    if (METADATA_WORDS.has(word) || word.startsWith('pragma_')) return { reason: word }
+    if (isPunct(tokens[index + 1], '(') && (CONNECTION_COUNTERS.has(word) || word.startsWith('sqlite_'))) {
+      return { reason: 'SQLite connection function: ' + word }
+    }
     if (word === 'attach' || word === 'detach' || word === 'pragma') {
       return { reason: word.toUpperCase() }
     }
@@ -192,80 +190,59 @@ function analyseSql(text: string): Analysis {
 
   const cteNames = first === 'with' ? readCteNames(tokens) : new Set<string>()
   const tables: string[] = []
-  let dynamic = false
-
-  const takeName = (token: SqlToken | undefined): string | null => {
-    if (token === undefined) return null
-    if (token.kind === 'placeholder') {
-      dynamic = true
-      return null
-    }
-    return token.kind === 'word' ? token.value : null
-  }
-
-  // Read a FROM list, stopping at a subquery so the outer scan still finds its own FROM.
-  const readFromList = (start: number): number => {
-    let index = start
-    while (index < tokens.length) {
-      const token = elementAt(tokens, index)
-      if (isPunct(token, '(')) return index - 1
-      if (token.kind !== 'word' && token.kind !== 'placeholder') return index - 1
-      const name = takeName(token)
-      if (name !== null) tables.push(name)
-      index += 1
-
-      if (index < tokens.length) {
-        const next = elementAt(tokens, index)
-        if (isWord(next, 'as')) {
-          index += 1
-          if (index < tokens.length && elementAt(tokens, index).kind === 'word') index += 1
-        } else if (isWord(next) && !FROM_TERMINATORS.has(next.value.toLowerCase())) {
-          index += 1
+  // Mark the next table position. At a grouping parenthesis the first item is a table;
+  // at a subquery parenthesis the inner SELECT/WITH/VALUES supplies its own positions.
+  const tableLists = new Set<number>()
+  let depth = 0
+  let nextTable = -1
+  for (const [index, token] of tokens.entries()) {
+    if (isPunct(token, '(')) {
+      depth += 1
+      if (index === nextTable) {
+        const first = tokens[index + 1]
+        if (!isWord(first, 'select') && !isWord(first, 'with') && !isWord(first, 'values')) {
+          tableLists.add(depth)
+          nextTable = index + 1
         }
       }
-
-      if (isPunct(tokens[index], ',')) {
-        index += 1
-        continue
-      }
-      return index - 1
+      continue
     }
-    return index - 1
-  }
-
-  for (let index = 0; index < tokens.length; index += 1) {
-    const token = elementAt(tokens, index)
+    if (index === nextTable) {
+      if (token.kind === 'placeholder') return { reason: 'dynamic identifier' }
+      if (token.kind !== 'word' && token.kind !== 'string') return { reason: 'table position' }
+      if (isPunct(tokens[index + 1], '.')) return { reason: 'schema-qualified table' }
+      tables.push(token.value)
+      continue
+    }
+    if (isPunct(token, ')')) {
+      tableLists.delete(depth)
+      depth -= 1
+      if (depth < 0) return { reason: 'parentheses' }
+      continue
+    }
+    if (isPunct(token, ',') && tableLists.has(depth)) nextTable = index + 1
     if (token.kind !== 'word') continue
     const word = token.value.toLowerCase()
-
+    if (FROM_TERMINATORS.has(word) || (word === 'window' && isWord(tokens[index + 1]) &&
+        isWord(tokens[index + 2], 'as') && isPunct(tokens[index + 3], '('))) {
+      tableLists.delete(depth)
+    }
     if (word === 'from') {
-      index = readFromList(index + 1)
-    } else if (word === 'join') {
-      const name = takeName(tokens[index + 1])
-      if (name !== null) tables.push(name)
-    } else if (word === 'into') {
-      const name = takeName(tokens[index + 1])
-      if (name !== null) tables.push(name)
-    } else if (word === 'update') {
-      // Review fix: the UPDATE of an upsert ("ON CONFLICT ... DO UPDATE SET") names no table.
-      if (!isWord(tokens[index - 1], 'on') && !isWord(tokens[index - 1], 'do')) {
-        const name = takeName(tokens[index + 1])
-        if (name !== null) tables.push(name)
-      }
+      if (isWord(tokens[index - 1], 'distinct') && (isWord(tokens[index - 2], 'is') || isWord(tokens[index - 2], 'not'))) continue
+      tableLists.add(depth)
+      nextTable = index + 1
+    } else if (word === 'join' || word === 'into' || (word === 'on' && isCreateIndex) ||
+               (word === 'in' && !isPunct(tokens[index + 1], '('))) {
+      nextTable = index + 1
+    } else if (word === 'update' && !isWord(tokens[index - 1], 'on') && !isWord(tokens[index - 1], 'do')) {
+      nextTable = isWord(tokens[index + 1], 'or') ? index + 3 : index + 1
     } else if (word === 'table') {
-      let next = index + 1
-      if (isWord(tokens[next], 'if')) next += 1
-      if (isWord(tokens[next], 'not')) next += 1
-      if (isWord(tokens[next], 'exists')) next += 1
-      const name = takeName(tokens[next])
-      if (name !== null) tables.push(name)
-    } else if (word === 'on' && isCreateIndex) {
-      const name = takeName(tokens[index + 1])
-      if (name !== null) tables.push(name)
+      nextTable = isWord(tokens[index + 1], 'if') && isWord(tokens[index + 2], 'not') &&
+        isWord(tokens[index + 3], 'exists') ? index + 4 : index + 1
     }
   }
-
-  if (dynamic) return { reason: 'dynamic identifier' }
+  if (depth !== 0) return { reason: 'parentheses' }
+  if (nextTable >= tokens.length) return { reason: 'table position' }
   return { tables, cteNames, tokens }
 }
 

@@ -69,7 +69,8 @@ const DISALLOWED_CHARACTER = /[^\t\n\x20-\x7e]/
 // Hazards that matter only when they are not a property name.
 const NOT_AFTER_DOT = new Set(['process', 'globalThis', 'global', 'eval', 'Function'])
 // Hazards that matter wherever they appear, including after a dot.
-const ANYWHERE = new Set(['getBuiltinModule', 'createRequire', 'dlopen'])
+export const SQLITE_EXTENSION_NAMES: ReadonlySet<string> = new Set(['allowExtension', 'enableLoadExtension', 'loadExtension'])
+const ANYWHERE = new Set(['getBuiltinModule', 'createRequire', 'dlopen', ...SQLITE_EXTENSION_NAMES])
 
 /** Throws ImportError at the first character outside printable ASCII, tab and LF (V-6 keeps this text check). */
 export function checkCharacters(source: string, file: string): void {
