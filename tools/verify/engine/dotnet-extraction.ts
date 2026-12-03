@@ -390,6 +390,38 @@ function eachName(source: Source, visit: (segments: string[], token: CsToken, co
 /** One reference: what it resolves to, where, and whether it uses the type as a value. */
 type Reference = Resolved & { offset: number; value: boolean }
 
+// A standalone argument to a method is a value. Type arguments, casts and type operators
+// such as typeof(T) also use commas or parentheses, so identify the enclosing list.
+function valueArgument(tokens: readonly CsToken[], index: number): boolean {
+  if (!['(', ','].includes(tokens[index - 1]?.value ?? '') ||
+      ![',', ')'].includes(tokens[index + 1]?.value ?? '')) return false
+  let depth = 0
+  for (let at = index - 1; at > 0; at--) {
+    const word = elementAt(tokens, at).value
+    if ([')', ']', '}', '>'].includes(word)) depth++
+    if (!['(', '[', '{', '<'].includes(word)) continue
+    if (depth > 0) { depth--; continue }
+    if (word !== '(') return false
+    const caller = tokens[at - 1]
+    if (['is', 'case', 'not', 'and', 'or'].includes(tokens[at - 2]?.value ?? '')) return false
+    return caller?.value === '>' || (isIdentifier(caller) &&
+      !['typeof', 'sizeof', 'nameof', 'default', 'return', 'is', 'case', 'as', 'and', 'or', 'not'].includes(caller.value))
+  }
+  return false
+}
+
+function importedTypeUse(tokens: readonly CsToken[], index: number, type: string): boolean {
+  const previous = tokens[index - 1]
+  const next = tokens[index + 1]?.value ?? ''
+  if (['new', 'as', 'is', 'case', 'not', 'or', 'and', 'operator'].includes(previous?.value ?? '')) return true
+  // An ordinary method and an imported delegate may have the same name.
+  if (next === '(') return type.endsWith('Attribute')
+  // A property/parameter names a value after its type.
+  if (isIdentifier(previous) && ['{', ';', ')', ',', '=', '=>'].includes(next)) return false
+  if (previous?.value === '=>' && next === ';') return false
+  return !valueArgument(tokens, index)
+}
+
 /**
  * Every name of ours one file references, with its offset: using directives, qualified names, ancestor types
  * and, for G2, the types of its own namespace.
@@ -409,18 +441,9 @@ function references(layout: DotnetLayout, source: Source, names: Names, violatio
       const rest = source.tokens[index + 1]?.value === '::' ? dottedName(source.tokens, index + 2) : segments.slice(1)
       resolved = resolve([...alias.split('.'), ...rest], '', true, names)
     } else if (resolved === null && !using && !global) {
-      const previous = source.tokens[index - 1]
-      const next = source.tokens[index + 1]?.value ?? ''
       for (const space of imports) {
         const type = typeNamed(names, space, first)
-        if (type !== undefined) {
-          // A declared parameter or property names a value after its type. A method call can
-          // also share an imported type's name, including in an argument list.
-          if (isIdentifier(previous) && ['{', ';', ')', ',', '=', '=>'].includes(next) &&
-              !['as', 'is', 'not', 'or', 'and'].includes(previous.value)) continue
-          if (previous?.value === '=>' && next === ';') continue
-          if (next === '(' && !['new', 'is', 'case', 'operator'].includes(previous?.value ?? '') &&
-              !type.endsWith('Attribute')) continue
+        if (type !== undefined && importedTypeUse(source.tokens, index, type)) {
           found.push({ namespace: space, type, member: segments.length > 1, offset: token.offset,
             value: segments.length > 1 || source.tokens[index - 1]?.value === 'new' })
         }
