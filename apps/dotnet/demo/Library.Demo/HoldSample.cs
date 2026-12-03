@@ -101,12 +101,14 @@ internal sealed class HoldSample : IDisposable, Clock, IdGenerator, FlowRecorder
             foreach (JsonProperty field in document.RootElement.EnumerateObject())
             {
                 if (!fields.Contains(field.Name)) return Failure(400, "unknown field: " + field.Name);
-                if (field.Value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(field.Value.GetString()))
-                    return Failure(400, field.Name + " must be a nonempty string");
-                if (!values.TryAdd(field.Name, field.Value.GetString()!)) return Failure(400, "duplicate field: " + field.Name);
             }
             foreach (string field in fields)
-                if (!values.ContainsKey(field)) return Failure(400, field + " must be a nonempty string");
+            {
+                if (!document.RootElement.TryGetProperty(field, out JsonElement value)
+                    || value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
+                    return Failure(400, field + " must be a nonempty string");
+                values.Add(field, value.GetString()!);
+            }
         }
         catch (JsonException) { return Failure(400, "body must be a JSON object"); }
         catch (InvalidOperationException) { return Failure(400, "body must be a JSON object"); }
@@ -132,6 +134,7 @@ internal sealed class HoldSample : IDisposable, Clock, IdGenerator, FlowRecorder
             if (!result.IsOk) return result.Error is UnknownIsbn ? Failure(404, "Unknown ISBN")
                 : Failure(400, ((RejectedInput)result.Error).Error.Message);
             _copy = result.Value;
+            _receipt = null;
             _copyReceipt = new Receipt(201, messages);
             return Created(writer =>
             {
@@ -142,6 +145,7 @@ internal sealed class HoldSample : IDisposable, Clock, IdGenerator, FlowRecorder
         var patronType = PatronType.Of(values["patronType"]);
         if (!patronType.IsOk) return Failure(400, patronType.Error.Message);
         _patron = Record("create-patron", () => _library.Lending.CreatePatron(new CreatePatronInput(patronType.Value)), out _).PatronId;
+        _receipt = null;
         return Created(writer => writer.WriteString("patronId", _patron.Value));
     }
 

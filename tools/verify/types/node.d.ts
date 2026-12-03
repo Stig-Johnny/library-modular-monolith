@@ -126,6 +126,7 @@ declare module 'node:http' {
   interface ServerResponse {
     readonly destroyed: boolean
     readonly headersSent: boolean
+    destroy(): void
     once(event: 'close', listener: () => void): void
     write(chunk: string): boolean
     writeHead(status: number, headers: Record<string, string>): void

@@ -10,6 +10,7 @@ import type {
 } from '../../../commons/index.ts'
 
 type EventStream = {
+  cancel?: () => void
   subscribe(write: (frame: string) => boolean, end: () => void): () => void
 }
 type Response = HttpResponse | EventStream
@@ -88,7 +89,7 @@ function handleRequest(
     try {
       const result = await handle(httpRequest)
       if ('subscribe' in result) {
-        if (response.destroyed) return
+        if (response.destroyed) { result.cancel?.(); return }
         response.writeHead(200, {
           'content-type': 'text/event-stream',
           'cache-control': 'no-store',
@@ -97,7 +98,7 @@ function handleRequest(
         const end = (): void => response.end('')
         const unsubscribe = result.subscribe(frame => {
           if (response.write(frame)) return true
-          end()
+          response.destroy()
           return false
         }, end)
         response.once('close', unsubscribe)

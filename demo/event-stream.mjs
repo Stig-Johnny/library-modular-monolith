@@ -33,25 +33,44 @@ export function eventStream() {
 }
 
 // Relay complete UTF-8 chunks from the selected host, retaining its event ids on reconnection.
-export function relayEvents(origin, cursor, connections) {
+export async function relayEvents(origin, cursor, connections) {
   if (connections.size >= 16) return { status: 429, body: JSON.stringify({ reason: 'Too many event streams' }) }
-  return {
-    subscribe(write, end) {
-      const controller = new AbortController()
-      const close = () => { controller.abort(); end() }
-      connections.add(close)
-      async function forward() {
-        const response = await fetch(origin + '/demo/events', {
-          redirect: 'error', signal: controller.signal, headers: { 'last-event-id': String(cursor) },
-        })
-        if (!response.ok || !response.headers.get('content-type')?.startsWith('text/event-stream')) return
-        const decoder = new TextDecoder()
-        for await (const chunk of response.body) {
-          if (!write(decoder.decode(chunk, { stream: true }))) break
-        }
-      }
-      forward().catch(() => {}).finally(() => { connections.delete(close); close() })
-      return () => { connections.delete(close); controller.abort() }
-    },
+  const controller = new AbortController()
+  let endStream
+  const close = () => {
+    if (controller.signal.aborted) return
+    connections.delete(close)
+    controller.abort()
+    endStream?.()
   }
+  connections.add(close)
+  const deadline = setTimeout(close, 5000)
+  try {
+    const response = await fetch(origin + '/demo/events', {
+      redirect: 'error', signal: controller.signal, headers: { 'last-event-id': String(cursor) },
+    })
+    if (!response.ok) {
+      const body = await response.text()
+      close()
+      return { status: response.status, body }
+    }
+    if (!response.headers.get('content-type')?.startsWith('text/event-stream')) throw new Error('Invalid event stream')
+    return {
+      cancel: close,
+      subscribe(write, end) {
+        endStream = end
+        async function forward() {
+          const decoder = new TextDecoder()
+          for await (const chunk of response.body) {
+            if (!write(decoder.decode(chunk, { stream: true }))) break
+          }
+        }
+        forward().catch(() => {}).finally(close)
+        return close
+      },
+    }
+  } catch {
+    close()
+    return { status: 502, body: JSON.stringify({ reason: 'The C# event stream is unavailable' }) }
+  } finally { clearTimeout(deadline) }
 }

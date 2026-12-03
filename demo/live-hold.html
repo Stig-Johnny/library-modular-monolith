@@ -113,10 +113,10 @@ const post = (path, body) => request(path, { method:'POST', headers:{ 'Content-T
 function comparison(receipt, success, empty) {
   if (!receipt) return empty
   if (receipt.status !== success) return 'Request returned HTTP ' + receipt.status
-  if (!Array.isArray(receipt.differences) || !receipt.messages.length) return 'No comparison available'
+  if (!Array.isArray(receipt.differences)) return 'No comparison available'
   const first = receipt.differences[0]
   return first ? 'Message ' + first.position + ' differs. Expected ' + first.expected + ', recorded ' + first.recorded + '.'
-    : receipt.messages.length === 1 ? '1 message matches the diagram' : receipt.messages.length + ' messages match the diagram'
+    : !receipt.messages.length ? 'No comparison available' : receipt.messages.length === 1 ? '1 message matches the diagram' : receipt.messages.length + ' messages match the diagram'
 }
 
 function drawMessages(target, rows) {

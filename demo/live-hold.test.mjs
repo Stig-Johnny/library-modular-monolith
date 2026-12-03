@@ -3,9 +3,23 @@ import { get } from 'node:http'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { startDemo } from './live-hold.mjs'
+import { eventStream } from './event-stream.mjs'
 
 const dotnetOrigin = process.env.LIBRARY_TEST_DOTNET_ORIGIN
 const backends = dotnetOrigin ? ['Node', 'C# / .NET'] : ['Node']
+
+test('a stream stops writing after a client disconnects during replay or publication', () => {
+  const events = eventStream()
+  let live = 0
+  events.response(0).subscribe(() => ++live === 1, () => {})
+  events.publish([{ seq: 1 }, { seq: 2 }])
+  assert.equal(live, 2)
+  let replay = 0
+  events.response(0).subscribe(() => ++replay === 1, () => {})
+  events.publish([{ seq: 3 }])
+  assert.equal(replay, 2)
+  events.close()
+})
 
 for (const backend of backends) {
   test(backend + ' serves the hold contract and records the full diagram', async () => {
@@ -96,7 +110,13 @@ for (const backend of backends) {
       const book = { isbn: '0201633612', title: 'Design Patterns', author: 'Erich Gamma' }
       const copy = { isbn: book.isbn, libraryBranchId: 'west' }
       assert.equal((await post('/demo/books', { ...book, extra: true })).status, 400)
-      assert.equal((await post('/demo/patrons', { patronType: 'Invalid' })).status, 400)
+      const invalid = await post('/demo/patrons', { patronType: 'Invalid' })
+      assert.equal(invalid.status, 400)
+      assert.deepEqual(await invalid.json(), { reason: 'patron type must be Regular or Researcher' })
+      const repeated = await fetch(base + '/demo/patrons', {
+        method: 'POST', headers: { origin }, body: '{"patronType":"Invalid","patronType":"Regular"}',
+      })
+      assert.equal(repeated.status, 201)
       assert.equal((await post('/demo/copies', copy)).status, 404)
       // Start from a fresh stream; the failed lookup was itself a real recorded command.
       await post('/demo/sample')
@@ -124,7 +144,44 @@ for (const backend of backends) {
       assert.deepEqual(await (await fetch(base + '/demo/sheet')).json(), {
         rows: [{ bookId, patronId, libraryBranchId: 'west', status: 'Active' }],
       })
+      await created('/demo/copies', copy)
+      assert.equal((await (await fetch(base + '/demo/sample')).json()).receipt, null)
+      const selected = await (await fetch(base + '/demo/sample')).json()
+      assert.equal((await post('/profiles/' + patronId + '/holds', { bookId: selected.bookId, libraryBranchId: 'west', numberOfDays: 3 })).status, 200)
+      await created('/demo/patrons', { patronType: 'Regular' })
+      assert.equal((await (await fetch(base + '/demo/sample')).json()).receipt, null)
     } finally { await stream?.close(); await demo.close() }
+  })
+
+  test(backend + ' reports a full listener and admits a new stream after disconnection', async () => {
+    const demo = await startDemo(dotnetOrigin)
+    const endpoint = (backend === 'Node' ? demo.origin : dotnetOrigin) + '/demo/events'
+    const gateway = demo.origin + (backend === 'Node' ? '/api/node' : '/api/dotnet') + '/demo/events'
+    const readers = []
+    try {
+      for (let i = 0; i < 16; i++) {
+        const response = await fetch(endpoint, { signal: AbortSignal.timeout(10_000) })
+        assert.equal(response.status, 200)
+        readers.push(response.body.getReader())
+      }
+      const full = await fetch(gateway)
+      assert.equal(full.status, 429)
+      assert.deepEqual(await full.json(), { reason: 'Too many event streams' })
+      await readers.pop().cancel()
+      const deadline = Date.now() + 3000
+      let replacement
+      do {
+        replacement = await fetch(gateway, { signal: AbortSignal.timeout(5000) })
+        if (replacement.status !== 429) break
+        await replacement.body.cancel()
+        await new Promise(resolve => setTimeout(resolve, 20))
+      } while (Date.now() < deadline)
+      assert.equal(replacement.status, 200)
+      await replacement.body.cancel()
+    } finally {
+      await Promise.all(readers.map(reader => reader.cancel()))
+      await demo.close()
+    }
   })
 }
 

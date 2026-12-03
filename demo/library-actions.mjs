@@ -27,11 +27,13 @@ export function libraryAction(sample, path, body, record) {
     sample.bookId = result.value.id
     sample.libraryBranchId = result.value.libraryBranchId
     sample.title = sample.titles.get(result.value.isbn)
+    sample.receipt = null
     sample.copyReceipt = { status: 201, messages }
     return json({ bookId: sample.bookId, libraryBranchId: sample.libraryBranchId }, 201)
   }
-  if (!['Regular', 'Researcher'].includes(input.patronType)) return json({ reason: 'Unknown patron type' }, 400)
+  if (!['Regular', 'Researcher'].includes(input.patronType)) return json({ reason: 'patron type must be Regular or Researcher' }, 400)
   const { result } = record('create-patron', () => lending.createPatron(input))
   sample.patronId = result.patronId
+  sample.receipt = null
   return json({ patronId: sample.patronId }, 201)
 }
