@@ -2,12 +2,16 @@ name: Review the Linux deployment tool
 on:
   push:
     branches: [feat/190-review-release-tool]
-permissions: {}
+permissions:
+  contents: read
 jobs:
   inventory:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
           node-version: 24.22.3
@@ -18,8 +22,9 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/tool"
           cd "$RUNNER_TEMP/tool"
-          echo '{"name":"library-release-tool","version":"1.0.0","private":true,"dependencies":{"wrangler":"4.171.0"}}' > package.json
-          npm install --ignore-scripts --no-audit --no-fund --omit=dev --registry=https://registry.npmjs.org
+          cp "$GITHUB_WORKSPACE/.github/tool-review/"{package.json,package-lock.json} .
+          echo 'b3443790cf6755f525532f10764dac2bad770a2e9a082eb8c2c7007b7cecfc2c  package-lock.json' | sha256sum --strict -c -
+          npm ci --ignore-scripts --no-audit --no-fund --omit=dev --registry=https://registry.npmjs.org
           npm audit --omit=dev --json > audit.json || true
           jq -e '.metadata.vulnerabilities' audit.json
           jq -r '.vulnerabilities | to_entries[] | [.key,.value.severity,.value.range]|@tsv' audit.json
@@ -36,10 +41,9 @@ jobs:
               print('INSTALLED', name, row['version'], meta.get('license'), row['integrity'])
           tool=packages['node_modules/wrangler']
           assert tool['integrity']=='sha512-pXilcA3/5anwhJxMXvkI+FAG6s4zReAMdIVqprK14duLgAoV6/CLBsg1Zl30nUuflUCMiIWJzDvAUiFSNJDi3w=='
-          import base64
-          lock=(root/'package-lock.json').read_bytes()
-          print('LOCK_SHA256',hashlib.sha256(lock).hexdigest())
-          encoded=base64.b64encode(lock).decode()
-          for n in range(0,len(encoded),2500): print('LOCK_CHUNK',n,encoded[n:n+2500])
           PY
+          test "$(jq -r '.metadata.vulnerabilities.total' audit.json)" = 0
+          tar --sort=name --format=gnu --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - node_modules package-lock.json package.json | gzip -n > "$RUNNER_TEMP/wrangler-linux-amd64.tar.gz"
+          sha256sum "$RUNNER_TEMP/wrangler-linux-amd64.tar.gz"
+          du -h "$RUNNER_TEMP/wrangler-linux-amd64.tar.gz"
           du -sh node_modules
