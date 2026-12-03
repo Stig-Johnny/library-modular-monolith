@@ -58,15 +58,5 @@
     "owner": "Claude (lead)",
     "rationale": "Deliberate: the runtime SQL check and the static gate G4 are independent implementations, so one bug cannot blind both (#27).",
     "expires": "2027-05-27"
-  },
-  {
-    "files": [
-      "tools/verify/engine/sql-statement.ts",
-      "tools/verify/engine/sql-statement.ts"
-    ],
-    "fingerprint": "c8bd1ebe",
-    "owner": "Claude (lead)",
-    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
-    "expires": "2026-12-31"
   }
 ]
