@@ -15,12 +15,14 @@ test('the C# index distinguishes declarations from strings and hides members of 
     '    T Read<T>(string text);',
     '}',
     'public record Sample(IReadOnlyDictionary<string, int> Entries, bool Enabled = false);',
+    'public record Page<T>(T Item);',
+    'public record struct Point(int X);',
     'internal class Hidden',
     '{',
     '    public void Detail() {}',
     '}',
   ].join('\n')
-  assert.deepEqual(csharpSurface(example), ['Enabled', 'Entries', 'Example', 'Name', 'Read', 'Reader', 'Sample'])
+  assert.deepEqual(csharpSurface(example), ['Enabled', 'Entries', 'Example', 'Item', 'Name', 'Page', 'Point', 'Read', 'Reader', 'Sample', 'X'])
 })
 
 test('the checked-in map leads from both ports to the same duplicate-hold scenario', () => {

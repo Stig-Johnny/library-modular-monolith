@@ -26,7 +26,7 @@ export function csharpSurface(text: string): string[] {
   let publicInterface = false
   const source = codeView(text)
   // Positional parameters of public records are public properties, including when their types are generic.
-  for (const record of source.matchAll(/^public (?:\w+ )*?record (?:class |struct )?\w+\s*\(([^()]*)\)/gm)) {
+  for (const record of source.matchAll(/^public (?:\w+ )*?record (?:class |struct )?\w+(?:<[^>]+>)?\s*\(([^()]*)\)/gm)) {
     const tokens = csTokens(record[1] ?? '')
     let depth = 0
     let field = ''
@@ -49,7 +49,7 @@ export function csharpSurface(text: string): string[] {
       publicInterface = /^public interface\b/.test(line)
     }
     if (!publicType) continue
-    const type = /^public (?:\w+ )*?(?:class|struct|interface|record|enum)\s+(\w+)/.exec(line)
+    const type = /^public (?:\w+ )*?(?:record(?: class| struct)?|class|struct|interface|enum)\s+(\w+)/.exec(line)
     if (type?.[1]) {
       names.add(type[1])
       continue
