@@ -13,9 +13,10 @@ for (const backend of backends) {
     try {
       const { origin } = demo
       const prefix = backend === 'Node' ? '' : '/api/dotnet'
-      const post = (route, body, source = origin) => fetch(origin + prefix + route, {
-        method: 'POST', headers: { origin: source, 'content-type': 'application/json' }, body: JSON.stringify(body),
+      const postText = (route, body, source = origin) => fetch(origin + prefix + route, {
+        method: 'POST', headers: { origin: source, 'content-type': 'application/json' }, body,
       })
+      const post = (route, body) => postText(route, JSON.stringify(body))
       const snapshot = async () => (await fetch(origin + prefix + '/demo/sample')).json()
       const page = await fetch(origin)
       assert.match(page.headers.get('content-type'), /text\/html/)
@@ -26,15 +27,21 @@ for (const backend of backends) {
       assert.deepEqual(before.state, { patronHolds: 0, available: true, heldByPatron: false, sheet: null })
       const route = '/profiles/' + before.patronId + '/holds'
       const body = { bookId: before.bookId, libraryBranchId: before.libraryBranchId, numberOfDays: 3 }
-      assert.equal((await post(route, body, 'https://other.invalid')).status, 403)
+      const listener = backend === 'Node' ? origin : dotnetOrigin
+      assert.equal((await fetch(listener + route, {
+        method: 'POST', headers: { origin: 'https://other.invalid' }, body: JSON.stringify(body),
+      })).status, 403)
       // Fetch normalizes Host to the URL. Send the actual foreign header over the socket.
       const foreignHostStatus = await new Promise((resolve, reject) => {
-        get(origin, { headers: { host: 'other.invalid' } }, response => {
+        get(listener + '/demo/sample', { headers: { host: 'other.invalid' } }, response => {
           response.resume()
           resolve(response.statusCode)
         }).on('error', reject)
       })
       assert.equal(foreignHostStatus, 403)
+      const badJson = await postText(route, '{')
+      assert.equal(badJson.status, 400)
+      assert.deepEqual(await badJson.json(), { reason: 'body must be a JSON object' })
       const malformed = await post(route, { ...body, surprise: true })
       assert.equal(malformed.status, 400)
       assert.deepEqual(await malformed.json(), { reason: 'unknown field: surprise' })

@@ -943,24 +943,18 @@ test('D50 (F1): Commons and a module factory may not name a file or network type
   )
 })
 
-// The real tree today: the root's references to Commons and Catalogue are D40's allowance, so
-// lending-components reads as Node's 11/16, and every layer reference is a layers edge (#94: the lending
-// root wires the book and dailysheet adapters, as Node's component index.ts does, and HoldRejection is
-// declared in patron's domain, as in Node's domain/patron.ts).
+// The hold route uses catalogue IDs, common types and the patron command. Reading the daily sheet
+// through patronprofile belongs to the later profile route.
 test('P9-6: the real C# tree against the contracts', () => {
   const result = extractDotnet(path.join(repo, 'apps/dotnet/src'), contractsDir)
   assert.deepEqual(dotnetSummaryLines(result), [
     'design vs code: dotnet modules 6/6 edges built',
-    'design vs code: dotnet lending-components 11/16 edges built',
+    'design vs code: dotnet lending-components 15/16 edges built',
     'design vs code: dotnet events 26/26 edges built',
     'design vs code: dotnet data 12/12 edges built',
   ])
   assert.deepEqual(result.components.notBuilt, [
-    'patronprofile --> catalogue',
-    'patronprofile --> commons',
     'patronprofile --> dailysheet',
-    'patronprofile --> patron',
-    'root --> patronprofile',
   ])
   assert.deepEqual(result.violations, [])
 })
