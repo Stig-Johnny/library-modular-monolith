@@ -114,7 +114,7 @@ const GOOD: Readonly<Record<string, string>> = {
     'public sealed record BookId(string Value);',
   ),
   'Library.Lending/Patron/Domain/PatronId.cs': lines(
-    'using Library.Catalogue;',
+    'using BookId = Library.Catalogue.BookId;',
     'using Library.Commons;',
     '',
     'namespace Library.Lending.Patron;',
@@ -122,11 +122,11 @@ const GOOD: Readonly<Record<string, string>> = {
     'public sealed record PatronId(string Value);',
   ),
   'Library.Lending/Book/Domain/LendingBook.cs': lines(
-    'using Library.Lending.Patron;',
+    'using PatronId = Library.Lending.Patron.PatronId;',
     '',
     'namespace Library.Lending.Book;',
     '',
-    'internal sealed record LendingBook(PatronId By);',
+    'public sealed record LendingBook(PatronId By);',
   ),
   'Library.Lending/LendingModule.cs': lendingModule('["book"] = new string[] { "BookDuplicateHoldFound" },'),
   'Library.Lending/LendingDatabase.cs': lendingDatabase('', '"books"'),
@@ -200,7 +200,7 @@ test('P9-6/D39: a module edge the modules diagram lacks fails at its file and li
   const result = extractTree({
     ...GOOD,
     'Library.Catalogue/Application/Lend.cs': lines(
-      'using Library.Lending;',
+      'using Id = Library.Lending.Patron.PatronId;',
       '',
       'namespace Library.Catalogue;',
       '',
@@ -220,7 +220,7 @@ test('P9-6/D39: a component edge through a using directive fails', () => {
   const result = extractTree({
     ...GOOD,
     'Library.Lending/Patron/Application/Hold.cs': lines(
-      'using Library.Lending.Book;',
+      'using B = Library.Lending.Book.LendingBook;',
       '',
       'namespace Library.Lending.Patron;',
       '',
@@ -383,7 +383,7 @@ test('P9-6: plainString reads a plain literal and refuses verbatim, raw and othe
 test('P9-6/D40: the lending root may name Commons and Catalogue types; no other root edge is allowed', () => {
   const allowed = extractTree({
     ...GOOD,
-    'Library.Lending/LendingModule.cs': lines('using Library.Catalogue;', 'using Library.Commons;', lendingModule('["book"] = new string[] { "BookDuplicateHoldFound" },')),
+    'Library.Lending/LendingModule.cs': lines('using BookId = Library.Catalogue.BookId;', 'using Library.Commons;', lendingModule('["book"] = new string[] { "BookDuplicateHoldFound" },')),
   })
   assert.deepEqual(allowed.violations, [])
   assert.equal(allowed.components.notDesigned.length, 0)
@@ -541,7 +541,10 @@ test('P9-6 review R10: using static, a using alias and global:: are references; 
     { file: PATRON_FILE, line, rule: 'CS-component-edge', message: 'component edge not in lending-components: patron --> book' },
   ]
   const usingFile = (directive: string): string => lines(directive, '', 'namespace Library.Lending.Patron;', '', 'internal static class Probe', '{', '}')
-  assert.deepEqual(violationsWith(PATRON_FILE, usingFile('using static Library.Lending.Book.LendingBook;')), patronToBook(1))
+  assert.deepEqual(violationsWith(PATRON_FILE, usingFile('using static Library.Lending.Book.LendingBook;')), [
+    { file: PATRON_FILE, line: 1, rule: 'CS-component-edge', message: 'name a peer type with a type alias or a qualified name: Library.Lending.Book.LendingBook' },
+    ...patronToBook(1),
+  ])
   assert.deepEqual(violationsWith(PATRON_FILE, usingFile('using Found = Library.Lending.Book.LendingBook;')), patronToBook(1))
   assert.deepEqual(
     violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static global::Library.Lending.Book.LendingBook? Find() => null;')),
@@ -551,6 +554,68 @@ test('P9-6 review R10: using static, a using alias and global:: are references; 
   assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static global::Book.LendingBook? Find() => null;')), [])
   // `hold?.Book.LendingBook` is a member of a value; without the ?. skip it would read as patron --> book.
   assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static object? Find(Probe? hold) => hold?.Book.LendingBook;')), [])
+})
+
+test('#99: a component exposes public types through qualified names and type aliases', () => {
+  const file = 'Library.Lending/Book/Application/Probe.cs'
+  const peer = 'Library.Lending.Patron'
+  const run = (directive: string, value: string) => extractTree({ ...GOOD,
+    'Library.Lending/Patron/Domain/Types.cs': lines('namespace ' + peer + ';',
+      'sealed class Store {}', 'public class Box<T> {}', 'public class Detail<T> {}', 'internal class Detail {}'),
+    [file]: lines(directive, 'namespace Library.Lending.Book;', 'internal record Probe(' + value + ' Current);'),
+  }).violations
+  for (const [directive, type] of [
+    ['', 'Patron.PatronId'],
+    ['using Id = global::' + peer + '.PatronId;', 'Id'],
+    ['using Rows = ' + peer + '.Box<global::' + peer + '.PatronId[,]>;', 'Rows'],
+  ] as const) assert.deepEqual(run(directive, type), [])
+
+  for (const [directive, type, line, internal] of [
+    ['', 'Patron.Store', 3, 'Store'],
+    ['using S = ' + peer + '.Store;', 'S', 1, 'Store'],
+    ['using Rows = ' + peer + '.Box<global::' + peer + '.Store[,]>;', 'Rows', 1, 'Store'],
+    ['using Mixed = ' + peer + '.Detail<int>;', 'Mixed', 1, 'Detail'],
+  ] as const) assert.deepEqual(run(directive, type), [{ file, line, rule: 'CS-component-edge',
+    message: 'reference to internal type of another component: ' + peer + '.' + internal }])
+
+  for (const directive of ['using ' + peer + ';', 'using global::' + peer + ';', 'using static ' + peer + '.PatronId;']) {
+    assert.deepEqual(run(directive, 'string'), [{ file, line: 1, rule: 'CS-component-edge',
+      message: 'name a peer type with a type alias or a qualified name: ' + peer + (directive.includes('static') ? '.PatronId' : '') }])
+  }
+  for (const space of ['Library', 'Library.Lending', peer]) {
+    assert.deepEqual(run('using P = global::' + space + ';', 'string'), [
+      { file, line: 1, rule: 'CS-refused-form', message: 'alias a project type instead of a namespace: ' + space },
+    ])
+  }
+})
+
+test('#99: ordinary values can share names with a peer type', () => {
+  const result = extractTree({ ...GOOD,
+    'Library.Lending/Patron/Infrastructure/Store.cs': lines('namespace Library.Lending.Patron;', 'internal class Store {}'),
+    'Library.Lending/Book/Application/Names.cs': lines('using Id = Library.Lending.Patron.PatronId;',
+      'namespace Library.Lending.Book;', 'internal class Probe {',
+      'int Size(string Store) => Store.Length;',
+      'int Count(int Store) { return Store + 1; }',
+      'string Compare(int a, int b, string Store) => string.Concat(a < b, Store, b > a);', '}'),
+  })
+  assert.deepEqual(result.violations, [])
+})
+
+test('#99: a foreign module names a published type and cannot import or call its database factory', () => {
+  const file = 'Library.Lending/Book/Infrastructure/Probe.cs'
+  const run = (directive: string, member: string) => extractTree({ ...GOOD,
+    'Library.Catalogue/CatalogueDatabase.cs': lines('namespace Library.Catalogue;',
+      'public class CatalogueDatabase { public static CatalogueDatabase OpenCatalogue(string path) => new CatalogueDatabase(); }'),
+    [file]: lines(directive, 'namespace Library.Lending.Book;', 'internal class Probe {', member, '}'),
+  }).violations
+  assert.deepEqual(run('using Key = Library.Catalogue.BookId;', 'Key Read(Key id) => id;'), [])
+  assert.deepEqual(run('using Library.Catalogue;', 'void Read() {}'), [{ file, line: 1, rule: 'CS-module-edge',
+    message: 'name a peer type with a type alias or a qualified name: Library.Catalogue' }])
+  for (const [directive, member, line] of [
+    ['using Db = Library.Catalogue.CatalogueDatabase;', 'Db Read(Db db) => db;', 1],
+    ['', 'void Read(string path) { var db = Catalogue.CatalogueDatabase.OpenCatalogue(path); }', 4],
+  ] as const) assert.deepEqual(run(directive, member), [{ file, line, rule: 'CS-module-edge',
+    message: 'reference to database factory of another module: Library.Catalogue.CatalogueDatabase' }])
 })
 
 // G2 for C# (#94): Catalogue's application port and infrastructure adapter, for the layer fixtures.

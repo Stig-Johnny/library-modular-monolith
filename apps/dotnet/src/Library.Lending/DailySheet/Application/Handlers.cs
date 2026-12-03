@@ -1,5 +1,8 @@
 using Library.Commons;
-using Library.Lending.Patron;
+using BookAndPatron = Library.Lending.Patron.BookAndPatron;
+using BookPatronAndBranch = Library.Lending.Patron.BookPatronAndBranch;
+using BookPlacedOnHold = Library.Lending.Patron.BookPlacedOnHold;
+using PatronEventFields = Library.Lending.Patron.PatronEventFields;
 
 namespace Library.Lending.DailySheet;
 
