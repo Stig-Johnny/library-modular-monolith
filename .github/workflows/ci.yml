@@ -250,8 +250,7 @@ jobs:
             && [ "$(n total)" = "$want" ] && [ "$(n succeeded)" = "$want" ] && [ "$(n failed)" = 0 ] && [ "$(n skipped)" = 0 ] \
             || { echo "MTP summary not accepted (expected $want)" >&2; exit 5; }
 
-      # J07-4 (D45, G5): after all .NET tests, every C# flow log against its diagram, from the use case on
-      # (D41; the .NET HTTP API is D-2). As in the check job, the tests ran repository code, so first prove
+      # G5 compares the complete C# flow, including the HTTP request. As in the check job, the tests ran repository code, so first prove
       # they changed nothing in the checkout the comparer runs from: git without any user or system config,
       # HEAD still the commit CI checked out, no change, and no untracked entry but the reviewed package feed
       # this job fetched into the checkout before the build. The Test step's TMPDIR is $RUNNER_TEMP/tmp.
@@ -266,4 +265,4 @@ jobs:
           git_clean diff --exit-code
           status="$(git_clean status --porcelain)"
           test "$status" = "?? .reviewed-nuget-feed/"
-          node --disallow-code-generation-from-strings tools/verify/flows.ts --logs "$RUNNER_TEMP/tmp/library-flow-logs" --app dotnet=from-use-case
+          node --disallow-code-generation-from-strings tools/verify/flows.ts --logs "$RUNNER_TEMP/tmp/library-flow-logs" --app dotnet=full

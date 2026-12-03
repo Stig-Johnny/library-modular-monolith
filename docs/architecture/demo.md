@@ -6,15 +6,21 @@ The sample has one circulating copy and one regular patron. The page places a th
 sequenceDiagram
   actor Reader
   participant Page
-  participant Adapter as Demo adapter
-  participant Library
-  Reader->>Page: Place hold
-  Page->>Adapter: POST /profiles/{patronId}/holds
-  Adapter->>Library: Forward the hold and deliver pending events
-  Library-->>Adapter: Hold result
+  participant Adapter as Local demo server
+  participant Node as Node library
+  participant CSharp as C# HTTP host and library
+  Reader->>Page: Choose a backend and place a hold
+  Page->>Adapter: POST hold for the selected backend
+  alt Node
+    Adapter->>Node: Forward hold and drain the outbox
+    Node-->>Adapter: HTTP result
+  else C#
+    Adapter->>CSharp: POST /profiles/{patronId}/holds
+    CSharp-->>Adapter: HTTP result after outbox delivery
+  end
   Adapter-->>Page: HTTP status and body
-  Page->>Adapter: GET /demo/sample
-  Adapter-->>Page: Recorded messages, diagram comparison and current state
+  Page->>Adapter: Fetch the selected sample
+  Adapter-->>Page: Recorded messages, comparison and library records
 ```
 
-[The shared place-on-hold diagram](flows/place-on-hold.md) defines the messages inside the library. One local process owns one sample. Starting a fresh sample replaces its in-memory databases.
+[The shared place-on-hold diagram](flows/place-on-hold.md) defines the messages inside the library. Each backend owns its own sample. The demo server compares either backend’s real recording with the same diagram. Starting a fresh sample replaces its in-memory databases.

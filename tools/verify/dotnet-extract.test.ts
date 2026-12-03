@@ -964,3 +964,11 @@ test('P9-6: the real C# tree against the contracts', () => {
   ])
   assert.deepEqual(result.violations, [])
 })
+
+test('D44: the HTTP participant can import the JSON namespace in its web adapter', () => {
+  const probe = lines('using System.Text.Json;', 'namespace Library.Lending.PatronProfile;', 'internal class Probe {}')
+  const base = 'Library.Lending/PatronProfile/'
+  assert.deepEqual(violationsWith(base + 'Web/Probe.cs', probe), [])
+  const other = base + 'Domain/Probe.cs'
+  assert.deepEqual(violationsWith(other, probe), [builtinAt(other, 1, 'domain', 'System.Text.Json')])
+})

@@ -27,6 +27,14 @@
       "sha256": "3542105b47cbe4788fca8d28d15641e84e2ba209f8c9624313ac038e96369a51"
     },
     {
+      "path": "demo/Library.Demo/Library.Demo.csproj",
+      "sha256": "2b56e43f0ff6e47fecbaa801d647acadd64918ac2a6fd9e3624b73076f4680be"
+    },
+    {
+      "path": "demo/Library.Demo/packages.lock.json",
+      "sha256": "2a4e2e972961976e7a22fea0861143fa6e562b398cca799ae992ed948ab6cec3"
+    },
+    {
       "path": "src/Library.Catalogue/Library.Catalogue.csproj",
       "sha256": "4ac76b64af27af0ef3f887a161c39067f8c036bf3bd8ca78a2686a00524d533b"
     },
@@ -60,11 +68,11 @@
     },
     {
       "path": "tests/Library.Tests/Library.Tests.csproj",
-      "sha256": "9df1e51ea54ebf1f9f317ec4a96fbb74590dbf338bbf583cead9a34ee34dce4c"
+      "sha256": "6f8c6de45a83b27bf026b1e4ba87127bd046e0189d513781fc9d1713ba0e7316"
     },
     {
       "path": "tests/Library.Tests/packages.lock.json",
-      "sha256": "b3557dd919d07c2611569626b52eb8a0c9e0c0e3365b4dfae03d1c4a62f5289d"
+      "sha256": "a3b4134ddeb5ef209989f0d1103297d69b914831b3694d71448eb85a8236854f"
     },
     {
       "path": "tests/Library.Tests/Program.cs",
@@ -181,5 +189,12 @@
     "driverFile": "SqliteDatabase.cs",
     "driverType": "SqliteDatabase",
     "open": "Open"
-  }
+  },
+  "hosts": [
+    {
+      "project": "demo/Library.Demo/Library.Demo.csproj",
+      "framework": "Microsoft.AspNetCore.App",
+      "transport": "Program.cs"
+    }
+  ]
 }
