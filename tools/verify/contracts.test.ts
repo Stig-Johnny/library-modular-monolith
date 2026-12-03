@@ -156,7 +156,7 @@ test('A: real contracts have the documented shapes', async (t) => {
   })
 })
 
-test('D: docs/architecture has exactly 12 contracts', () => {
+test('D: docs/architecture has exactly 13 contracts', () => {
   assert.equal(loadContracts(architectureDir).length, 13)
 })
 
