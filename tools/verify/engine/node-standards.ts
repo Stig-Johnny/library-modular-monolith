@@ -149,7 +149,7 @@ function assertionsInsideIf(source: Source): StandardsViolation[] {
 }
 
 /** Names a file exports: declarations, `export { a, b as c }` and re-exports by name. */
-function exportedNames(tokens: Token[]): { name: string; line: number }[] {
+export function exportedNames(tokens: Token[]): { name: string; line: number }[] {
   const names: { name: string; line: number }[] = []
   for (const [index, token] of tokens.entries()) {
     if (!isIdentifier(token, 'export')) continue
