@@ -9,7 +9,12 @@ import type {
   HttpResponse,
 } from '../../../commons/index.ts'
 
-type RequestHandler = (request: HttpRequest) => HttpResponse | Promise<HttpResponse>
+type EventStream = {
+  cancel?: () => void
+  subscribe(write: (frame: string) => boolean, end: () => void): () => void
+}
+type Response = HttpResponse | EventStream
+type RequestHandler = (request: HttpRequest) => Response | Promise<Response>
 
 const MAXIMUM_REQUEST_BODY = 65_536
 const BODY_TOO_LARGE = JSON.stringify({ reason: 'request body too large' })
@@ -76,17 +81,34 @@ function handleRequest(
     const httpRequest: HttpRequest = {
       host: request.headers.host,
       origin: request.headers.origin,
+      lastEventId: request.headers['last-event-id'],
       method,
       path: pathOf(url),
       body,
     }
-    let result: HttpResponse
     try {
-      result = await handle(httpRequest)
+      const result = await handle(httpRequest)
+      if ('subscribe' in result) {
+        if (response.destroyed) { result.cancel?.(); return }
+        response.writeHead(200, {
+          'content-type': 'text/event-stream',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+        })
+        const end = (): void => response.end('')
+        const unsubscribe = result.subscribe(frame => {
+          if (response.write(frame)) return true
+          response.destroy()
+          return false
+        }, end)
+        response.once('close', unsubscribe)
+        return
+      }
+      finish(result.status, result.body, result.contentType)
     } catch {
-      result = { status: 500, body: INTERNAL_ERROR }
+      if (response.headersSent) response.end('')
+      else finish(500, INTERNAL_ERROR)
     }
-    finish(result.status, result.body, result.contentType)
   })
 }
 
