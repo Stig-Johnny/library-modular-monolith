@@ -111,9 +111,9 @@ export function repositoryMap(repo: string): string {
     const project = file.endsWith('.csproj')
     const tests = file.startsWith(roots.nodeTests + '/') || file.startsWith(roots.dotnet + '/' + roots.dotnetTests + '/')
     const parts = file.split('/')
-    const group = ts ? (tests ? 'Node tests' : 'Node · ' + (file.endsWith('/' + modules.composition.nodeEntry)
+    const group = ts ? (tests ? 'Node tests' : 'Node / ' + (file.endsWith('/' + modules.composition.nodeEntry)
       ? modules.composition.id : file.slice(roots.nodeSource.length + 1).split('/')[0]))
-      : '.NET · ' + parts[roots.dotnet.split('/').length + 1]
+      : '.NET / ' + parts[roots.dotnet.split('/').length + 1]
     let detail = ''
     if (tests && !project) {
       const titles = ts ? nodeTitles(text, file).titles.map(test => test.title) : csharpNames(text)
@@ -123,10 +123,10 @@ export function repositoryMap(repo: string): string {
         paths.add(file)
         testsByScenario.set(id, paths)
       }
-      if (titles.length) detail = ` · ${titles.length} named tests`
+      if (titles.length) detail = ` / ${titles.length} named tests`
     } else if (!project) {
       const symbols = ts ? nodeSurface(text, file) : csharpSurface(text)
-      if (symbols.length) detail = ' · ' + symbols.map(name => '`' + name + '`').join(', ')
+      if (symbols.length) detail = ' / ' + symbols.map(name => '`' + name + '`').join(', ')
     }
     row(group, '- ' + link(file.slice((ts ? (tests ? roots.nodeTests : roots.nodeSource) : roots.dotnet).length + 1), file) + detail)
   }
@@ -138,11 +138,11 @@ export function repositoryMap(repo: string): string {
       (contract.name === 'layers' && domain !== undefined) ||
       (contract.name === 'containers' && id === modules.composition.id))
     const links = matches.map(contract => link(contract.kind === 'sequence' ? contract.flow : contract.name, contract.file))
-    return '- **' + id + '** · ' + (links.join(', ') || 'composition and shared infrastructure')
+    return '- **' + id + '** / ' + (links.join(', ') || 'composition and shared infrastructure')
   })
   const scenarioRows = scenarioIds.map(id => {
     const paths = [...testsByScenario.get(id) ?? []]
-    return '- **' + id + '** · ' + (paths.map(file => link(path.basename(file), file)).join(', ') || 'no test title cites this scenario')
+    return '- **' + id + '** / ' + (paths.map(file => link(path.basename(file), file)).join(', ') || 'no test title cites this scenario')
   })
   for (const name of [...inputs.keys()].sort()) hash.update(name + '\0' + inputs.get(name) + '\0')
   const stamp = generatedFromInputs('tools/verify/repo-map.ts', hash.digest('hex'))
