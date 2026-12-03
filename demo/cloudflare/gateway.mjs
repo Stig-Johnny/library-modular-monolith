@@ -79,5 +79,6 @@ export async function gateway(request, env) {
   const reply = await backend.getByName(key).fetch(new Request('http://container' + route[2], { method: request.method, headers, body, signal: request.signal }))
   const response = new Response(reply.body, reply)
   response.headers.set('x-library-worker-version', env.VERSION.id)
+  response.headers.set('x-library-session-until', String(session.until))
   return response
 }

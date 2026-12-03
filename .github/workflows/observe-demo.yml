@@ -2,6 +2,11 @@ name: Observe the deployed library demo
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Reviewed main commit currently serving traffic, including a rollback
+        required: true
+        type: string
 
 permissions: {}
 
@@ -16,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
         with:
@@ -25,9 +31,13 @@ jobs:
         env:
           ORIGIN: ${{ vars.LIBRARY_DEMO_ORIGIN }}
           VERSION: ${{ vars.LIBRARY_WORKER_VERSION }}
-          RELEASE: ${{ github.sha }}
+          RELEASE: ${{ inputs.release }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          [[ "$RELEASE" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$RELEASE" "$HEAD_SHA"
+          git -c core.hooksPath=/dev/null checkout --detach "$RELEASE"
           evidence="$RUNNER_TEMP/library-observed.json"
           node --disallow-code-generation-from-strings demo/cloudflare/observe.mjs "$ORIGIN" "$RELEASE" "$VERSION" > "$evidence"
           # Summaries retain the synthetic records alongside the exact workflow run and commit.

@@ -316,3 +316,7 @@ jobs:
           status="$(git_clean status --porcelain)"
           test "$status" = "?? .reviewed-nuget-feed/"
           node --disallow-code-generation-from-strings tools/verify/flows.ts --logs "$RUNNER_TEMP/tmp/library-flow-logs" --app dotnet=full
+
+      - name: Build and exercise both approved Linux/amd64 demo images at pilot limits
+        if: vars.LIBRARY_PILOT_IMAGES == 'approved'
+        run: bash scripts/ci/demo-images.sh "$RUNNER_TEMP/artifacts/bin/Library.Demo/release" "$RUNNER_TEMP/demo-image-context"
