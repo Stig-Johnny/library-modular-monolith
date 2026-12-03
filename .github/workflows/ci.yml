@@ -16,6 +16,37 @@ defaults:
     shell: bash
 
 jobs:
+  jdk:
+    name: Java extractor toolchain
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # D24 and D54: P10 reads the original Java through the JDK compiler API.
+      # Checking the toolchain alone needs no repository checkout.
+      - name: Verify the reviewed Temurin runtime, compiler and tree API
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d "$RUNNER_TEMP/temurin.XXXXXXXX")"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --tlsv1.2 --retry 2 --max-time 120 -o jdk.tar.gz \
+            'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz'
+          echo '760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0  jdk.tar.gz' \
+            | sha256sum --check --strict
+          tar -tzf jdk.tar.gz | awk 'index($0, "jdk-25.0.5.1+2/") != 1 || /\/\.\.(\/|$)/ { exit 1 }'
+          mkdir distribution
+          tar -xzf jdk.tar.gz --no-same-owner -C distribution
+          jdk="$PWD/distribution/jdk-25.0.5.1+2"
+          chmod -R a-w "$jdk"
+          scratch=$(mktemp -d /dev/shm/jdk-check.XXXXXXXX)
+          clean=(env -i PATH=/usr/bin:/bin HOME="$scratch" TMPDIR="$scratch")
+          "${clean[@]}" "$jdk/bin/java" -XX:+DisableAttachMechanism -XX:-UsePerfData -version 2>&1 | tee version.txt
+          grep -Fx 'OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)' version.txt
+          "${clean[@]}" "$jdk/bin/javac" -version | grep -Fx 'javac 25.0.5.1'
+          "${clean[@]}" "$jdk/bin/java" -XX:+DisableAttachMechanism -XX:-UsePerfData --describe-module jdk.compiler \
+            | grep -Fx 'exports com.sun.source.tree'
+
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
