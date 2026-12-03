@@ -3,9 +3,23 @@ import { get } from 'node:http'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { startDemo } from './live-hold.mjs'
+import { eventStream } from './event-stream.mjs'
 
 const dotnetOrigin = process.env.LIBRARY_TEST_DOTNET_ORIGIN
 const backends = dotnetOrigin ? ['Node', 'C# / .NET'] : ['Node']
+
+test('a stream stops writing after a client disconnects during replay or publication', () => {
+  const events = eventStream()
+  let live = 0
+  events.response(0).subscribe(() => ++live === 1, () => {})
+  events.publish([{ seq: 1 }, { seq: 2 }])
+  assert.equal(live, 2)
+  let replay = 0
+  events.response(0).subscribe(() => ++replay === 1, () => {})
+  events.publish([{ seq: 3 }])
+  assert.equal(replay, 2)
+  events.close()
+})
 
 for (const backend of backends) {
   test(backend + ' serves the hold contract and records the full diagram', async () => {
@@ -76,11 +90,138 @@ for (const backend of backends) {
       assert.equal((await post(route, body)).status, 404)
     } finally { await demo.close() }
   })
+
+  test(backend + ' catalogues a title, registers a patron and streams the events leading to the daily sheet', async () => {
+    const demo = await startDemo(dotnetOrigin)
+    const origin = demo.origin
+    const base = origin + (backend === 'Node' ? '/api/node' : '/api/dotnet')
+    const post = (route, body) => fetch(base + route, {
+      method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body),
+    })
+    const created = async (route, body) => {
+      const response = await post(route, body)
+      const result = await response.json()
+      assert.equal(response.status, 201, JSON.stringify(result))
+      return result
+    }
+    let stream
+    try {
+      await post('/demo/sample')
+      const book = { isbn: '0201633612', title: 'Design Patterns', author: 'Erich Gamma' }
+      const copy = { isbn: book.isbn, libraryBranchId: 'west' }
+      assert.equal((await post('/demo/books', { ...book, extra: true })).status, 400)
+      const invalid = await post('/demo/patrons', { patronType: 'Invalid' })
+      assert.equal(invalid.status, 400)
+      assert.deepEqual(await invalid.json(), { reason: 'patron type must be Regular or Researcher' })
+      const repeated = await fetch(base + '/demo/patrons', {
+        method: 'POST', headers: { origin }, body: '{"patronType":"Invalid","patronType":"Regular"}',
+      })
+      assert.equal(repeated.status, 201)
+      assert.equal((await post('/demo/copies', copy)).status, 404)
+      // Start from a fresh stream; the failed lookup was itself a real recorded command.
+      await post('/demo/sample')
+      stream = await openEvents(base)
+      assert.deepEqual(await created('/demo/books', book), { isbn: book.isbn, title: book.title })
+      assert.equal((await post('/demo/books', book)).status, 409)
+      const { bookId } = await created('/demo/copies', copy)
+      const { patronId } = await created('/demo/patrons', { patronType: 'Researcher' })
+      assert.deepEqual((await (await fetch(base + '/demo/sample')).json()).copyReceipt.differences, [])
+      assert.equal((await post('/profiles/' + patronId + '/holds', { bookId, libraryBranchId: 'west', numberOfDays: 3 })).status, 200)
+      const snapshot = await (await fetch(base + '/demo/sample')).json()
+      assert.deepEqual(snapshot.receipt.differences, [])
+      assert.equal(snapshot.title, book.title)
+      const expected = [...snapshot.copyReceipt.messages, ...snapshot.receipt.messages]
+      const observed = []
+      while (observed.length < expected.length) {
+        const event = await stream.next()
+        if (['add-book-instance', 'place-on-hold'].includes(event.data.flow)) observed.push(event)
+      }
+      assert.deepEqual(observed.map(event => event.data), expected)
+      assert.equal(new Set(observed.map(event => event.id)).size, expected.length)
+      await stream.close()
+      stream = await openEvents(base, observed.at(-2).id)
+      assert.deepEqual(await stream.next(), observed.at(-1))
+      assert.deepEqual(await (await fetch(base + '/demo/sheet')).json(), {
+        rows: [{ bookId, patronId, libraryBranchId: 'west', status: 'Active' }],
+      })
+      await created('/demo/copies', copy)
+      assert.equal((await (await fetch(base + '/demo/sample')).json()).receipt, null)
+      const selected = await (await fetch(base + '/demo/sample')).json()
+      assert.equal((await post('/profiles/' + patronId + '/holds', { bookId: selected.bookId, libraryBranchId: 'west', numberOfDays: 3 })).status, 200)
+      await created('/demo/patrons', { patronType: 'Regular' })
+      assert.equal((await (await fetch(base + '/demo/sample')).json()).receipt, null)
+    } finally { await stream?.close(); await demo.close() }
+  })
+
+  test(backend + ' reports a full listener and admits a new stream after disconnection', async () => {
+    const demo = await startDemo(dotnetOrigin)
+    const endpoint = (backend === 'Node' ? demo.origin : dotnetOrigin) + '/demo/events'
+    const gateway = demo.origin + (backend === 'Node' ? '/api/node' : '/api/dotnet') + '/demo/events'
+    const readers = []
+    try {
+      for (let i = 0; i < 16; i++) {
+        const response = await fetch(endpoint, { signal: AbortSignal.timeout(10_000) })
+        assert.equal(response.status, 200)
+        readers.push(response.body.getReader())
+      }
+      const full = await fetch(gateway)
+      assert.equal(full.status, 429)
+      assert.deepEqual(await full.json(), { reason: 'Too many event streams' })
+      await readers.pop().cancel()
+      const deadline = Date.now() + 3000
+      let replacement
+      do {
+        replacement = await fetch(gateway, { signal: AbortSignal.timeout(5000) })
+        if (replacement.status !== 429) break
+        await replacement.body.cancel()
+        await new Promise(resolve => setTimeout(resolve, 20))
+      } while (Date.now() < deadline)
+      assert.equal(replacement.status, 200)
+      await replacement.body.cancel()
+    } finally {
+      await Promise.all(readers.map(reader => reader.cancel()))
+      await demo.close()
+    }
+  })
+}
+
+async function openEvents(base, cursor) {
+  const response = await fetch(base + '/demo/events', {
+    headers: cursor ? { 'last-event-id': cursor } : {}, signal: AbortSignal.timeout(10_000),
+  })
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type'), /text\/event-stream/)
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let pending = ''
+  return {
+    async next() {
+      for (;;) {
+        const boundary = pending.indexOf('\n\n')
+        if (boundary < 0) {
+          const { done, value } = await reader.read()
+          assert.equal(done, false, 'stream ended before its recorded event')
+          pending += value
+          continue
+        }
+        const frame = pending.slice(0, boundary)
+        pending = pending.slice(boundary + 2)
+        if (frame.startsWith(':')) continue
+        const id = frame.match(/^id: (\d+)$/m)?.[1]
+        assert.ok(id)
+        return { id, data: JSON.parse(frame.match(/^data: (.*)$/m)[1]) }
+      }
+    },
+    close() { return reader.cancel() },
+  }
 }
 
 test('the served page loads, places a hold and renders a fresh sample through its own buttons', async () => {
   const demo = await startDemo(dotnetOrigin)
   try {
+    if (dotnetOrigin) {
+      const fresh = await fetch(demo.origin + '/api/dotnet/demo/sample', { method: 'POST', headers: { origin: demo.origin } })
+      assert.equal(fresh.status, 200)
+    }
     const page = await (await fetch(demo.origin)).text()
     class Element {
       children = []
