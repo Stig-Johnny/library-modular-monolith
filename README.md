@@ -4,6 +4,8 @@ What happens when two patrons try to hold the same book? This project implements
 
 **Try it.** [Download the duplicate-hold replay](demo/duplicate-hold.html?raw=true) and open the HTML file in a browser. Choose Node or C# and follow a recorded run through the same diagram. The page works offline.
 
+**Place a live hold.** In a Linux development VM with Node 24.22.3, run `node demo/live-hold.mjs` from the repository root and open its loopback URL inside that environment. Choose **Place hold** to see the actual messages and the resulting library records. **New sample** gives you a fresh copy and patron. The live page currently uses Node.
+
 Both apps port the MIT-licensed Java library example by Jakub Pilimon and Bartłomiej Słota. The pilot also covers adding a copy and placing a hold. [Original Java project](https://github.com/ddd-by-examples/library)
 
 **A ten-minute tour**
