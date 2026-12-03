@@ -232,7 +232,7 @@ const buttons = steps.map((step, index) => {
   button.style.setProperty('--x', left + '%')
   button.style.setProperty('--w', width + '%')
   button.style.setProperty('--mid', left + width / 2 + '%')
-  button.setAttribute('aria-label', 'Diagram message ' + (index + 1) + '. ' + names[step.sender] + ' to ' +
+  button.setAttribute('aria-label', step.label + '. Diagram message ' + (index + 1) + '. ' + names[step.sender] + ' to ' +
     names[step.receiver] + '. ' + step.name)
   button.append(element('span', 'arrow', ''), element('span', 'caption', step.label))
   button.addEventListener('click', () => seek(order[backend].indexOf(index) + 1))
