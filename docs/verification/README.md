@@ -18,14 +18,14 @@ Open the file at line 1. `G2` means a layer broke an import rule. The domain lay
 |---|---|
 | G1 · Modules | An import crosses a module boundary or reaches past its public entry point. Check the [module diagram](../architecture/modules.md). |
 | G2 · Layers | A layer imports code or a built-in it cannot use. Check the [layer contract](../architecture/layers.md). |
-| G3 · Events | The publisher or handler in a module’s manifest differs from the [event diagram](../architecture/events.md). At startup, the app also checks the registered handlers. |
+| G3 · Events | The publisher or handler in a module’s manifest differs from the [event diagram](../architecture/events.md). A wiring file requests another component’s publisher. At startup, the app also checks the registered handlers. |
 | G4 · Data | SQL uses a table owned by another component, or the gate cannot read the statement. Check the [table owners](../architecture/data.md). |
 | G5 · Flows | A pilot recording is missing or its first differing message identifies where execution diverged. Open the corresponding [sequence diagram](../architecture/flows/). |
 | G6 · Clones | Two source locations repeat 60 or more normalized tokens. The finding points to the pair. Check the [existing waivers](../../tools/verify/duplicates-baseline.json) for scope and expiry. |
 | G7 · Types and tests | Read the strict TypeScript error, C# build diagnostic or failing test assertion. Coverage thresholds and mutation testing are planned. |
 | G8 · Code standards | The report gives the file, line and message. Match the message to a G8 row in the [standards table](../code-standards.md#what-the-gates-check) to find the rule ID and its classification. |
 
-**Rule kinds (D52):** 60 design and 3 worker rules. Both kinds run in CI and the worker VM. When investigating a failure, `node tools/verify/all.ts --without worker` shows the design findings and reports how many worker findings it dropped. Run repository commands in the worker VM or CI.
+**Rule kinds (D52):** 62 design and 3 worker rules. Both kinds run in CI and the worker VM. When investigating a failure, `node tools/verify/all.ts --without worker` shows the design findings and reports how many worker findings it dropped. Run repository commands in the worker VM or CI.
 
 ## Intended vs actual (D13)
 

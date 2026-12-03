@@ -4,7 +4,9 @@ import path from 'node:path'
 import { elementAt, group } from '../checked.ts'
 import { loadContracts, type Contract } from '../contracts.ts'
 import { codeView, csTokens, lineAt, type CsToken } from './dotnet-code.ts'
-import { relativeName } from './node-layout.ts'
+import { filesUnder } from './source-files.ts'
+import { publisherProblem } from './publisher-owner.ts'
+export { filesUnder } from './source-files.ts'
 import type { Violation } from '../gate.ts'
 import type { LibraryConfig } from './config.ts'
 import { configuredDotnetLayout, type DotnetLayout } from './dotnet-layout.ts'
@@ -25,6 +27,7 @@ export type DotnetResult = {
 export type DotnetExtractionPolicy = {
   layout: DotnetLayout
   contracts: { modules: string; layers: string; events: string; data: string }
+  publishers: LibraryConfig['publishers']
   namespaces: readonly string[]
   systemTypes: boolean
   fileTypes(file: string): ReadonlySet<string>
@@ -145,6 +148,29 @@ export function plainString(text: string, offset: number): string | null {
   return null
 }
 
+/** Reserve the configured member name. Only its declarations in the bus and literal requests are valid. */
+function publisherRequests(policy: DotnetExtractionPolicy, source: Source, violations: DotnetViolation[]): void {
+  let declared = false
+  const { dotnetMember, dotnetBus, sites } = policy.publishers
+  const tokens = source.tokens
+  for (const [at, token] of tokens.entries()) {
+    if (token.value !== dotnetMember) continue
+    const arg = (offset: number) => tokens[at + offset]?.value
+    if (source.file === dotnetBus && arg(1) === '(' && arg(2) === 'string' && arg(4) === ',' &&
+        arg(5) === 'string' && arg(7) === ')' && (arg(8) === '{' || arg(8) === ';')) {
+      declared = true
+      continue
+    }
+    const direct = arg(-1) === '.' && arg(1) === '(' && arg(3) === ',' && arg(5) === ')'
+    const literal = (offset: number) => direct && arg(offset) === '0'
+      ? plainString(source.text, elementAt(tokens, at + offset).offset) : null
+    const message = publisherProblem(sites.find(site => site.dotnetFile === source.file), literal(2), literal(4))
+    if (message) violations.push(violationAt(source, token.offset, 'CS-publisher-owner', message))
+  }
+  if (source.file === dotnetBus && !declared) violations.push(violationAt(source, 0, 'CS-publisher-owner',
+    'publisher factory declaration missing: ' + dotnetMember))
+}
+
 /** Take one plain string literal (a `0` in the code view, a `"` in the raw text). */
 function takeString(reader: Reader): { value: string; offset: number } | null {
   const token = reader.tokens[reader.at]
@@ -185,14 +211,6 @@ function dottedName(tokens: readonly CsToken[], index: number): string[] {
     segments.push(token.value)
     if (tokens[at + 1]?.value !== '.') return segments
   }
-}
-
-/** Every file under `root` whose name ends with `extension`, relative to it with "/" separators, sorted. */
-export function filesUnder(root: string, extension: string): string[] {
-  return readdirSync(root, { withFileTypes: true, recursive: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(extension))
-    .map((entry) => relativeName(path.join(entry.parentPath, entry.name), root))
-    .sort()
 }
 
 /**
@@ -755,6 +773,7 @@ function extractDiagrams(policy: DotnetExtractionPolicy, srcDir: string, contrac
     for (const [table, owner] of tableOwner) owned.set(owner, (owned.get(owner) ?? new Set<string>()).add(table))
 
     for (const source of sources) {
+      publisherRequests(policy, source, violations)
       refusedForms(policy, source, violations)
       const from = source.place
       const found = references(layout, source, names, violations)
@@ -863,7 +882,7 @@ export function configuredDotnetExtractor(config: LibraryConfig, placement: { fa
   const setters = new Set([bindings.publishes, bindings.handles])
   const argument = (member: string) => '<' + member.charAt(0).toLowerCase() + member.slice(1) + '>'
   const policy: DotnetExtractionPolicy = {
-    layout, contracts: config.contracts, namespaces, systemTypes: namespaces.includes('System'),
+    layout, publishers: config.publishers, contracts: config.contracts, namespaces, systemTypes: namespaces.includes('System'),
     fileTypes: file => file === layout.mainFile ? allowedFiles : NO_FILE_TYPES,
     manifestType: bindings.manifest, isManifest: word => word === bindings.manifest,
     isManifestMember: word => setters.has(word),

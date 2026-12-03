@@ -1,1 +1,1 @@
-export const bus = 1
+export const bus = { publisherFor(module: string, component: string) { return [module, component] } }

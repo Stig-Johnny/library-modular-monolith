@@ -87,6 +87,11 @@
       "motivatedBy": "events.md contract (D13)"
     },
     {
+      "id": "G3-publisher-owner",
+      "summary": "A production file may request only its configured publisher, using two literal owner names",
+      "motivatedBy": "V-10, event flow contract and J05 publisher identity finding"
+    },
+    {
       "id": "G4-scan",
       "summary": "The import scanner's refusal (G1-scan), reported by G4",
       "motivatedBy": "README \"What the scanner reads\""
@@ -225,6 +230,11 @@
       "id": "CS-table-list",
       "summary": "Commons' Tables.All is a literal list equal to the data diagram's tables",
       "motivatedBy": "S-10"
+    },
+    {
+      "id": "CS-publisher-owner",
+      "summary": "A production file may request only its configured publisher, using two literal owner names",
+      "motivatedBy": "V-10, event flow contract and J05 publisher identity finding"
     },
     {
       "id": "CS-test-reads-only",
