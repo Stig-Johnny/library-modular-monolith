@@ -6,7 +6,7 @@ import { reviewedConfig, withConfigDirectory } from './engine/config-snapshot.ts
 export const BUILD_TARGET = { root: 'apps/dotnet', project: 'tests/Library.Tests/Library.Tests.csproj' } as const
 
 // The standalone pre-build gate uses two reviewed documents from the same revision.
-const libraryHash = 'aa2d3ad40add73269d369d618f7892e5c501db7fcfcb3757d60ab3a49e38b865'
+const libraryHash = 'a441f4edead134b744f3e12353b50f419037afb9dbda5f000bddf335296530bc'
 const buildHash = '750955f9029e7343d29258071972629c244c107ee8fdb6794fb4693b03738243'
 
 export function bindBuildTarget(libraryInput: unknown, readBuild: () => unknown) {

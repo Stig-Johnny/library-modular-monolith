@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "roots": {
+    "apps": "editions",
     "nodeSource": "product/code",
     "nodeTests": "quality/checks",
     "contracts": "specifications",

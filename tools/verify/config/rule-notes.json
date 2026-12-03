@@ -47,6 +47,11 @@
       "motivatedBy": "README G1"
     },
     {
+      "id": "G1-container",
+      "summary": "The container diagram shows each shipped app and its entry-point file",
+      "motivatedBy": "V-11, ADR 0004"
+    },
+    {
       "id": "G2-scan",
       "summary": "The import scanner's refusal (G1-scan), reported by G2",
       "motivatedBy": "README \"What the scanner reads\""

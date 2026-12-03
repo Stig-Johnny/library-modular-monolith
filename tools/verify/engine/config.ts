@@ -33,7 +33,7 @@ const layer = record({ id, nodeDirectory: directory, dotnetFolder: identifier })
 const layerGrant = record({ layer: id, imports: stringsOf(builtin), typeOnly: stringsOf(builtin) })
 const schema = record({
   schemaVersion,
-  roots: record({ nodeSource: relativePath, nodeTests: relativePath, dotnet: relativePath, dotnetSource: relativePath,
+  roots: record({ apps: relativePath, nodeSource: relativePath, nodeTests: relativePath, dotnet: relativePath, dotnetSource: relativePath,
     dotnetTests: relativePath, contracts: relativePath, verifier: relativePath }),
   contracts: record({ modules: selector, layers: selector, events: selector, data: selector }),
   modules: record({

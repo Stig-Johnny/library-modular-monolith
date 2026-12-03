@@ -13,6 +13,7 @@ export type FlowchartContract = {
   edges: Edge[]
   eventNodes: string[]
   databaseNodes: DatabaseNode[]
+  applications?: { id: string; entry: string; line: number }[]
 }
 
 export type SequenceMessage = {
@@ -55,6 +56,8 @@ const MARKER = /^%% contract: (\S+)$/
 const ID = '[A-Za-z][A-Za-z0-9_]*'
 const EVENT_LINE = new RegExp(`^(${ID}) --> (${ID})\\{\\{(${ID})\\}\\}$`)
 const DATABASE_LINE = new RegExp(`^(${ID}) --> (${ID})\\[\\(([^)\\]]+)\\)\\]$`)
+// Only the container contract uses rectangular app boxes. The second label line is its entry file.
+const APP_BOX = /^([A-Za-z][A-Za-z0-9_-]*)\["[^"<>]+<br\/>([A-Za-z0-9_.\/-]+)"\]$/
 const EDGE_LINE = new RegExp(`^(${ID}) --> (${ID})$`)
 const DECLARATION_LINE = new RegExp(`^(actor|participant) (${ID})$`)
 const FENCE = /^(`{3,}|~{3,})(.*)$/
@@ -225,6 +228,7 @@ function parseFlowchart(
   const edges: Edge[] = []
   const eventNodes: string[] = []
   const databaseNodes: DatabaseNode[] = []
+  const applications: FlowchartContract['applications'] = name === 'containers' ? [] : undefined
   const seenEvents = new Set<string>()
   const seenDatabases = new Set<string>()
 
@@ -235,6 +239,13 @@ function parseFlowchart(
       continue
     }
 
+    if (applications) {
+      const app = APP_BOX.exec(text)
+      if (app) {
+        applications.push({ id: group(app, 1), entry: group(app, 2), line })
+        continue
+      }
+    }
     const event = EVENT_LINE.exec(text)
     if (event !== null) {
       const from = group(event, 1)
@@ -285,6 +296,7 @@ function parseFlowchart(
     edges,
     eventNodes,
     databaseNodes,
+    ...(applications ? { applications } : {}),
   }
 }
 

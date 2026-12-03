@@ -157,7 +157,7 @@ test('A: real contracts have the documented shapes', async (t) => {
 })
 
 test('D: docs/architecture has exactly 12 contracts', () => {
-  assert.equal(loadContracts(architectureDir).length, 12)
+  assert.equal(loadContracts(architectureDir).length, 13)
 })
 
 test('D: requireContract throws for a missing name', () => {

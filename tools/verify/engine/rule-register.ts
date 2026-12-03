@@ -8,7 +8,7 @@ function register(gate: string, kind: RuleKind, names: string): void {
 }
 
 register('G1', 'design', `G1-scan G1-source-layout G1-loading G1-manifest-import G1-database-import G1-module-edge
-G1-past-face G1-component-edge G1-cycle`)
+G1-past-face G1-component-edge G1-cycle G1-container`)
 register('G2', 'design', `G2-scan G2-builtin G2-own-face G2-layer-edge`)
 register('G3', 'design', `G3-module-missing G3-manifest-shape G3-manifest-component G3-event-edge G3-publisher-owner`)
 register('G4', 'design', `G4-scan G4-sql-tag G4-factory-call G4-sql-unreadable G4-table-owner`)

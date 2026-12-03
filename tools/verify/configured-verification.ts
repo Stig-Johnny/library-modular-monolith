@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { droppedLine, readWithout } from './engine/report.ts'
+import { checkRepositoryContainers } from './engine/containers.ts'
 import { configuredDotnet } from './configured-dotnet.ts'
 import { configuredNode } from './configured-node.ts'
 import { configuredRules } from './engine/rule-register.ts'
@@ -23,8 +24,12 @@ export function configuredVerification(policy: ReturnType<typeof loadRepositoryC
       ? dotnet.runDotnet(repo, contracts, without)
       : { lines: [], dropped: 0, exitCode: 0 }
     for (const line of managed.lines) print(line)
+    // A detached fixture with no app tree still supports the partial-source report.
+    const inventory = existsSync(path.join(repo, '.git')) || existsSync(path.join(repo, library.roots.apps))
+      ? checkRepositoryContainers(repo, library) : []
+    for (const finding of inventory) print(finding)
     if (without !== null) print(droppedLine(without, result.dropped + managed.dropped))
-    return Math.max(result.exitCode, managed.exitCode)
+    return Math.max(result.exitCode, managed.exitCode, inventory.length ? 1 : 0)
   }
   return { node, dotnet, command, rules }
 }
