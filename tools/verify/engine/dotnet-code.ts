@@ -377,3 +377,84 @@ export const REFLECTION: ReadonlySet<string> = new Set(['UnsafeAccessor', 'Unsaf
   // Security review S22: the reflection serializer's extension methods name no JsonSerializer.
   'Deserialize', 'DeserializeAsync', 'Serialize', 'SerializeAsync', 'SerializeToElement', 'SerializeToDocument',
   'SerializeToNode', 'SerializeToUtf8Bytes'])
+
+// C# specification section 6.2.5. In an expression the token following a complete type argument list
+// distinguishes a generic name from comparisons. Tokens inside a generic name cannot be call arguments.
+const AFTER_TYPE_ARGUMENTS = new Set(['(', ')', ']', '}', ':', ';', ',', '.', '?.', '?', '==', '!=', '|', '^',
+  '&&', '||', '&', '[', '=>', '<', '<=', '>=', 'is', 'as'])
+const TYPE_CONTEXTS = new Set(['is', 'case', 'as', 'new', 'out', 'not', 'and', 'or'])
+const TYPE_PARENS = new Set(['catch', 'typeof', 'sizeof', 'nameof', 'default', 'return', 'is', 'case', 'as', 'not', 'and', 'or'])
+const PATTERN_PREFIX = new Set(['is', 'case', 'not', 'and', 'or'])
+
+/** Read a complete generic argument list, including qualified types, nested generics, tuples and array ranks. */
+function afterTypeArguments(tokens: readonly CsToken[], open: number): number {
+  let at = open
+  const take = (value: string): boolean => {
+    if (tokens[at]?.value !== value) return false
+    at++
+    return true
+  }
+  const name = (): boolean => {
+    if (!/^[A-Za-z_]/.test(tokens[at]?.value ?? '')) return false
+    at++
+    return true
+  }
+  function typeList(): boolean {
+    if (!take('<')) return false
+    do { if (!type()) return false } while (take(','))
+    return take('>')
+  }
+  function tupleElement(): boolean {
+    if (!type()) return false
+    name() // A tuple element may have a name.
+    return true
+  }
+  function type(): boolean {
+    if (take('(')) {
+      if (!tupleElement() || !take(',')) return false
+      do { if (!tupleElement()) return false } while (take(','))
+      if (!take(')')) return false
+    } else {
+      do {
+        if (!name()) return false
+        if (tokens[at]?.value === '<' && !typeList()) return false
+      } while (take('.') || take('::'))
+    }
+    while (take('?') || take('*') || take('[')) {
+      if (tokens[at - 1]?.value !== '[') continue
+      while (take(',')) { /* rank */ }
+      if (!take(']')) return false
+    }
+    return true
+  }
+  return typeList() ? at : -1
+}
+
+/** Positions of bare identifiers passed as positional values. Each token belongs to its innermost group. */
+export function standaloneValueArguments(tokens: readonly CsToken[]): Set<number> {
+  const values = new Set<number>()
+  const callGroups: boolean[] = []
+  for (let at = 0; at < tokens.length; at++) {
+    const token = tokens[at]
+    const before = tokens[at - 1]?.value ?? ''
+    if (token?.value === '<' && tokens[at - 1]?.word) {
+      const after = afterTypeArguments(tokens, at)
+      let first = at - 1
+      while (first >= 2 && ['.', '::'].includes(tokens[first - 1]?.value ?? '')) first -= 2
+      if (after > 0 && (AFTER_TYPE_ARGUMENTS.has(tokens[after]?.value ?? '') || TYPE_CONTEXTS.has(tokens[first - 1]?.value ?? ''))) {
+        at = after - 1
+        continue
+      }
+    }
+    if (token?.value === '(' || token?.value === '[' || token?.value === '{') {
+      callGroups.push(token.value === '(' && (before === '>' || !!tokens[at - 1]?.word) &&
+        !TYPE_PARENS.has(before) && !PATTERN_PREFIX.has(tokens[at - 2]?.value ?? ''))
+    } else if (token?.value === ')' || token?.value === ']' || token?.value === '}') {
+      callGroups.pop()
+    } else if (token?.word && callGroups.at(-1) && (before === '(' || before === ',') &&
+        [')', ','].includes(tokens[at + 1]?.value ?? '')) {
+      values.add(at)
+    }
+  }
+  return values
+}

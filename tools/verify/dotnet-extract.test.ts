@@ -610,6 +610,8 @@ test('#99: imported types do not turn value declarations and local calls into co
       'public string Invoke(string PatronsAdapter) => string.Concat(PatronsAdapter);',
       'public string Join(string PatronsAdapter) => string.Concat(PatronsAdapter, PatronsAdapter, PatronsAdapter);',
       'public string Compare(int a, int b, string PatronsAdapter) => string.Concat(a < b, PatronsAdapter);',
+      'public string CompareBoth(int a, int b, string PatronsAdapter) => string.Concat(a < b, PatronsAdapter, b > a);',
+      'public object Box(string PatronsAdapter) => new System.Tuple<string>(PatronsAdapter);',
       'public string Both() => string.Concat("", FindAvailableBook());', '}'),
   })
   assert.deepEqual(result.violations, [])
@@ -618,7 +620,9 @@ test('#99: imported types do not turn value declarations and local calls into co
 test('#99: constructors with initializers, type operators and generic type arguments name peer types', () => {
   const file = 'Library.Lending/Book/Application/Probe.cs'
   for (const expression of ['new Store { Name = "x" }', 'new Store()', 'typeof(Store)',
-    'typeof(System.Tuple<int, Store, int>)', '(Store)value']) {
+    'typeof(System.Tuple<int, Store, int>)', '(Store)value',
+    'object.Equals(null, System.Tuple.Create<int, Store, int[]>(0, null!, null!))',
+    'object.Equals(null, System.Tuple.Create<int, Store, (bool, int[,]?)>(0, null!, default))']) {
     const result = extractTree({ ...GOOD,
       'Library.Lending/Patron/Domain/Store.cs': lines('namespace Library.Lending.Patron;', 'internal class Store { public string Name = ""; }'),
       [file]: lines('using Library.Lending.Patron;', 'namespace Library.Lending.Book;', 'internal class Probe {',

@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { elementAt, group } from '../checked.ts'
 import { loadContracts, type Contract } from '../contracts.ts'
-import { codeView, csTokens, lineAt, type CsToken } from './dotnet-code.ts'
+import { codeView, csTokens, lineAt, standaloneValueArguments, type CsToken } from './dotnet-code.ts'
 import { filesUnder } from './source-files.ts'
 import { publisherProblem } from './publisher-owner.ts'
 export { filesUnder } from './source-files.ts'
@@ -391,33 +391,7 @@ function eachName(source: Source, visit: (segments: string[], token: CsToken, co
 /** One reference: what it resolves to, where, and whether it uses the type as a value. */
 type Reference = Resolved & { offset: number; value: boolean }
 
-// A standalone argument to a method is a value. Type arguments, casts and type operators
-// such as typeof(T) also use commas or parentheses, so identify the enclosing list.
-function valueArgument(tokens: readonly CsToken[], index: number): boolean {
-  if (!['(', ','].includes(tokens[index - 1]?.value ?? '') ||
-      ![',', ')'].includes(tokens[index + 1]?.value ?? '')) return false
-  let depth = 0
-  let end = index + 1
-  while (tokens[end] && !['>', ')', ']', '}', ';'].includes(elementAt(tokens, end).value)) end++
-  // A comma inside a generic type list can precede this name. A comparison in an earlier
-  // value argument has no closing type bracket before the surrounding call ends.
-  const insideAngles = tokens[end]?.value === '>'
-  for (let at = index - 1; at > 0; at--) {
-    const word = elementAt(tokens, at).value
-    if ([')', ']', '}'].includes(word)) depth++
-    if (word === '<' && depth === 0 && insideAngles) return false
-    if (!['(', '[', '{'].includes(word)) continue
-    if (depth > 0) { depth--; continue }
-    if (word !== '(') return false
-    const caller = tokens[at - 1]
-    if (['is', 'case', 'not', 'and', 'or'].includes(tokens[at - 2]?.value ?? '')) return false
-    return caller?.value === '>' || (isIdentifier(caller) &&
-      !['catch', 'typeof', 'sizeof', 'nameof', 'default', 'return', 'is', 'case', 'as', 'and', 'or', 'not'].includes(caller.value))
-  }
-  return false
-}
-
-function importedTypeUse(tokens: readonly CsToken[], index: number, type: string): boolean {
+function importedTypeUse(tokens: readonly CsToken[], index: number, type: string, valueArguments: Set<number>): boolean {
   const previous = tokens[index - 1]
   const next = tokens[index + 1]?.value ?? ''
   if (['new', 'as', 'is', 'case', 'not', 'or', 'and', 'operator'].includes(previous?.value ?? '')) return true
@@ -426,7 +400,7 @@ function importedTypeUse(tokens: readonly CsToken[], index: number, type: string
   // A property/parameter names a value after its type.
   if (isIdentifier(previous) && ['{', ';', ')', ',', '=', '=>'].includes(next)) return false
   if (previous?.value === '=>' && next === ';') return false
-  return !valueArgument(tokens, index)
+  return !valueArguments.has(index)
 }
 
 /**
@@ -437,6 +411,7 @@ function references(layout: DotnetLayout, source: Source, names: Names, violatio
   const found: Reference[] = []
   const imports = new Set<string>()
   const aliases = new Map<string, string>()
+  const valueArguments = standaloneValueArguments(source.tokens)
   eachName(source, (segments, token, context, directive, index) => {
     const global = source.tokens[index - 1]?.value === '::' && source.tokens[index - 2]?.value === 'global'
     const start = global ? index - 2 : index
@@ -450,7 +425,7 @@ function references(layout: DotnetLayout, source: Source, names: Names, violatio
     } else if (resolved === null && !using && !global) {
       for (const space of imports) {
         const type = typeNamed(names, space, first)
-        if (type !== undefined && importedTypeUse(source.tokens, index, type)) {
+        if (type !== undefined && importedTypeUse(source.tokens, index, type, valueArguments)) {
           found.push({ namespace: space, type, member: segments.length > 1, offset: token.offset,
             value: segments.length > 1 || source.tokens[index - 1]?.value === 'new' })
         }
