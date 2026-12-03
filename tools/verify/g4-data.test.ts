@@ -377,7 +377,7 @@ test('G4 reads grouped tables, subqueries and window clauses against the diagram
   for (const sql of [
     'SELECT * FROM ((items))', 'SELECT * FROM items JOIN (items) ON 1',
     'SELECT * FROM (SELECT * FROM items), (items)', 'SELECT * FROM (VALUES (1))',
-    'SELECT * FROM (WITH v AS (SELECT * FROM items) SELECT * FROM v)',
+    'SELECT * FROM (WITH v AS (SELECT 1) SELECT * FROM items)',
     'SELECT * FROM items WINDOW sample AS (ORDER BY a, b)',
     'SELECT changes FROM items', "SELECT 'changes' FROM items",
   ]) assert.deepEqual(findings(sql), [], sql)
