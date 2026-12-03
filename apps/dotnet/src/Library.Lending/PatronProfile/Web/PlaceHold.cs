@@ -1,7 +1,12 @@
 using System.Text.Json;
-using Library.Catalogue;
+using BookId = Library.Catalogue.BookId;
 using Library.Commons;
-using Library.Lending.Patron;
+using BookPlacedOnHold = Library.Lending.Patron.BookPlacedOnHold;
+using HoldRejection = Library.Lending.Patron.HoldRejection;
+using PatronId = Library.Lending.Patron.PatronId;
+using PlaceOnHoldInput = Library.Lending.Patron.PlaceOnHoldInput;
+using PlaceOnHoldRejection = Library.Lending.Patron.PlaceOnHoldRejection;
+using RejectedHoldInput = Library.Lending.Patron.RejectedHoldInput;
 
 namespace Library.Lending.PatronProfile;
 

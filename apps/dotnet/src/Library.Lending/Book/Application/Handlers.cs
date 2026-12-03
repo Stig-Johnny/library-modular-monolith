@@ -1,6 +1,9 @@
-using Library.Catalogue;
+using BookId = Library.Catalogue.BookId;
 using Library.Commons;
-using Library.Lending.Patron;
+using BookAndPatron = Library.Lending.Patron.BookAndPatron;
+using BookPlacedOnHold = Library.Lending.Patron.BookPlacedOnHold;
+using PatronEventFields = Library.Lending.Patron.PatronEventFields;
+using PatronId = Library.Lending.Patron.PatronId;
 
 namespace Library.Lending.Book;
 

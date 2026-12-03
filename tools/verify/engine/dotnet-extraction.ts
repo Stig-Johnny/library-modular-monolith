@@ -95,7 +95,7 @@ type Source = {
   /** Null where the file's place is a violation already. */
   place: Place | null
   /** The types declared at the top of the file: members of its namespace. */
-  types: string[]
+  types: { name: string; public: boolean }[]
   /** For G2: the file's component and layer; null outside a component's layers and face. */
   tier: Tier | null
 }
@@ -248,17 +248,21 @@ function readSource(layout: DotnetLayout, srcDir: string, file: string, violatio
   const report = (offset: number, message: string): void => {
     violations.push(violationAt({ file, text }, offset, 'CS-layout', message))
   }
-  const types: string[] = []
+  const types: Source['types'] = []
 
   let depth = 0
   tokens.forEach((token, index) => {
     if (token.value === '{' || token.value === '(' || token.value === '[') depth += 1
     else if (token.value === '}' || token.value === ')' || token.value === ']') depth -= 1
     // Only a type at the top of the file is a member of its namespace, visible from a child namespace.
-    else if (depth === 0 && TYPE_KEYWORDS.has(token.value)) {
+    else if (depth === 0 && TYPE_KEYWORDS.has(token.value) && tokens[index - 1]?.value !== 'record') {
       const name = declaredName(tokens, index)
       if (name === undefined) report(token.offset, `a ${token.value} declaration this check cannot read`)
-      else if (name !== null) types.push(name)
+      else if (name !== null) {
+        let start = index
+        while (start > 0 && isIdentifier(tokens[start - 1])) start--
+        types.push({ name, public: tokens.slice(start, index).some(modifier => modifier.value === 'public') })
+      }
     }
   })
 
@@ -380,12 +384,13 @@ function eachName(source: Source, visit: (segments: string[], token: CsToken, co
       if (source.tokens[index - 2]?.value !== 'global') return
       context = ''
     }
-    visit(dottedName(source.tokens, index), token, context, depth === 0 && isUsingTarget(source.tokens, index), index)
+    const start = previous === '::' ? index - 2 : index
+    visit(dottedName(source.tokens, index), token, context, depth === 0 && isUsingTarget(source.tokens, start), index)
   })
 }
 
 /** One reference: what it resolves to, where, and whether it uses the type as a value. */
-type Reference = Resolved & { offset: number; value: boolean }
+type Reference = Resolved & { offset: number; value: boolean; staticImport: boolean }
 
 /**
  * Every name of ours one file references, with its offset: using directives, qualified names, ancestor types
@@ -403,8 +408,16 @@ function references(layout: DotnetLayout, source: Source, names: Names, violatio
       }
       return
     }
+    const previous = source.tokens[index - 1]?.value
+    const keyword = previous === '::' ? source.tokens[index - 3]?.value : previous
+    if (directive && keyword === '=' && resolved.type === null) {
+      violations.push(violationAt(source, token.offset, 'CS-refused-form',
+        `alias a project type instead of a namespace: ${resolved.namespace}`))
+      return
+    }
     // `new T(...)` and `T.Member` use the type as a value; anything else names it as a type.
-    found.push({ ...resolved, offset: token.offset, value: resolved.member || source.tokens[index - 1]?.value === 'new' })
+    found.push({ ...resolved, offset: token.offset, value: resolved.member || previous === 'new',
+      staticImport: directive && keyword === 'static' })
   })
   return found
 }
@@ -741,9 +754,15 @@ function extractDiagrams(policy: DotnetExtractionPolicy, srcDir: string, contrac
       .filter((file) => !file.includes('/') || layout.projectModules.has(elementAt(file.split('/'), 0)))
       .map((file) => readSource(layout, srcDir, file, violations))
     const names: Names = { known: new Set(), types: new Map() }
+    const internalTypes = new Set<string>()
     for (const source of sources) {
       const declared = names.types.get(source.namespace) ?? new Set<string>()
-      for (const type of source.types) declared.add(type)
+      for (const type of source.types) {
+        declared.add(type.name)
+        // A short name can denote several generic arities. Treat it as internal across a
+        // component boundary whenever any declaration of that name is internal.
+        if (!type.public) internalTypes.add(`${source.namespace}.${type.name}`)
+      }
       names.types.set(source.namespace, declared)
       const parts = source.namespace === '' ? [] : source.namespace.split('.')
       for (let length = 1; length <= parts.length; length += 1) names.known.add(parts.slice(0, length).join('.'))
@@ -753,7 +772,7 @@ function extractDiagrams(policy: DotnetExtractionPolicy, srcDir: string, contrac
     const layerTypes = new Map<string, Tier>()
     for (const source of sources) {
       if (source.tier === null) continue
-      for (const type of source.types) {
+      for (const { name: type } of source.types) {
         const key = `${source.namespace}.${type}`
         const known = layerTypes.get(key)
         if (known !== undefined && known.layer !== source.tier.layer) {
@@ -768,7 +787,7 @@ function extractDiagrams(policy: DotnetExtractionPolicy, srcDir: string, contrac
     for (const source of sources) {
       const module = layout.factoryModule(source.file)
       if (module === undefined) continue
-      for (const type of source.types) factories.set(`${source.namespace}.${type}`, module)
+      for (const { name } of source.types) factories.set(`${source.namespace}.${name}`, module)
     }
 
     // The same maps checkData builds from designedTables, for the factory statements.
@@ -790,9 +809,26 @@ function extractDiagrams(policy: DotnetExtractionPolicy, srcDir: string, contrac
       if (role !== null) builtinViolations(policy, source, role, violations)
       else unroledViolations(layout, source, violations)
       // A name of the file's own namespace is no module or component reference.
+      const reported = new Set<string>()
       for (const reference of found.filter((each) => each.namespace !== source.namespace)) {
         const to = layout.namespacePlace(reference.namespace)
         if (from === null || to === null) continue
+        const peer = from.module === to.module && from.component !== to.component && to.component !== null &&
+          !layout.manifestFiles.includes(source.file)
+        const foreignDomain = from.module !== to.module && layout.domainModules.has(to.module) && source.file !== layout.mainFile
+        const key = reference.type === null ? reference.namespace : `${reference.namespace}.${reference.type}`
+        let problem: string | null = null
+        if ((peer || foreignDomain) && (reference.type === null || reference.staticImport)) {
+          problem = 'name a peer type with a type alias or a qualified name: ' + key
+        } else if (foreignDomain && factories.has(key)) {
+          problem = 'reference to database factory of another module: ' + key
+        } else if (peer && internalTypes.has(key)) {
+          problem = 'reference to internal type of another component: ' + key
+        }
+        if (problem && !reported.has(problem)) {
+          reported.add(problem)
+          violations.push(violationAt(source, reference.offset, peer ? 'CS-component-edge' : 'CS-module-edge', problem))
+        }
         const edges = layout.placeEdges(from, to)
         if (edges.module !== null) record(modules, edges.module, source, reference.offset)
         const component = components.get(from.module)

@@ -20,17 +20,12 @@ public interface CatalogueFacade
 
 public static class CatalogueModule
 {
-    private static readonly Manifest CatalogueManifest = new Manifest(
+    internal static readonly Manifest CatalogueManifest = new Manifest(
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             ["catalogue"] = new string[] { "BookInstanceAddedToCatalogue" },
         },
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal));
-
-    public static CatalogueDatabase OpenCatalogue(string path)
-    {
-        return CatalogueDatabase.OpenCatalogue(path, CatalogueManifest);
-    }
 
     public static CatalogueFacade CreateCatalogue(CatalogueDependencies dependencies)
     {
