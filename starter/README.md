@@ -8,4 +8,4 @@ Copy the contents of this directory, including `.github`, into the new repositor
 4. Open a PR and confirm the single job named `check` runs the scan and your tests. Require that job on the target branch in the repository settings. The workflow file supplies the check. Branch protection selects it.
 5. Use the [PR template](.github/pull_request_template.md) for the work record. Write significant design choices in an [ADR](docs/adr/template.md) and record who agreed in the [decision log](docs/decisions.md).
 
-The workflow pins checkout and the scanner to the versions reviewed for this example. The adopting repository's owner selects runtime versions and approves tool changes there. [Scanner review](../docs/security/gitleaks-review.md)
+The workflow pins checkout and the scanner to the versions reviewed for this example. The adopting repository's owner selects runtime versions and approves tool changes there. [Scanner review](https://github.com/Stig-Johnny/library-modular-monolith/blob/8ef82995059331fbbe37d3185198dcb71385475c/docs/security/gitleaks-review.md)
