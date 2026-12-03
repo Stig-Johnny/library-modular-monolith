@@ -4,7 +4,7 @@ What happens when two patrons try to hold the same book? This project implements
 
 **Try it.** [Download the duplicate-hold replay](demo/duplicate-hold.html?raw=true) and open the HTML file in a browser. Choose Node or C# and follow a recorded run through the same diagram. The page works offline.
 
-**Place a live hold.** Choose Node or C#, reserve a copy and see the recorded messages beside the resulting library records. [Run the local demo](docs/architecture/demo.md#run-the-demo)
+**Try the lending desk.** Choose Node or C#, catalogue a title, register a patron and place a hold. Follow the actual messages and see the daily sheet change. [Run the local demo](docs/architecture/demo.md#run-the-demo)
 
 Both apps port the MIT-licensed Java library example by Jakub Pilimon and Bartłomiej Słota. The pilot also covers adding a copy and placing a hold. [Original Java project](https://github.com/ddd-by-examples/library)
 
@@ -78,7 +78,7 @@ dotnet build tests/Library.Tests/Library.Tests.csproj -c Release --configfile Nu
 dotnet exec <artifacts>/bin/Library.Tests/release/Library.Tests.dll   # the exact count is in tools/verify/expected-tests.json
 ```
 
-Both backends serve the hold route through the [local lending desk](docs/architecture/demo.md).
+The [local lending desk](docs/architecture/demo.md) runs the catalogue, copy, patron, hold and daily-sheet actions against either backend. The [demo plan](docs/00-plan.md#the-demo-on-cloudflare-d41-d48) tracks the public deployment.
 
 ## Credits
 
