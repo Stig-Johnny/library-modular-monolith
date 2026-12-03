@@ -13,4 +13,4 @@ if [[ ! "$startup" =~ ^Open\ (http://127\.0\.0\.1:[1-9][0-9]*)$ ]]; then
   exit 1
 fi
 export LIBRARY_TEST_DOTNET_ORIGIN="${BASH_REMATCH[1]}"
-"$node_bin" --disallow-code-generation-from-strings --test demo/live-hold.test.mjs
+"$node_bin" --disallow-code-generation-from-strings --test demo/live-hold.test.mjs demo/library-page.test.mjs

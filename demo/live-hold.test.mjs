@@ -156,6 +156,10 @@ async function openEvents(base, cursor) {
 test('the served page loads, places a hold and renders a fresh sample through its own buttons', async () => {
   const demo = await startDemo(dotnetOrigin)
   try {
+    if (dotnetOrigin) {
+      const fresh = await fetch(demo.origin + '/api/dotnet/demo/sample', { method: 'POST', headers: { origin: demo.origin } })
+      assert.equal(fresh.status, 200)
+    }
     const page = await (await fetch(demo.origin)).text()
     class Element {
       children = []
