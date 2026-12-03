@@ -30,6 +30,7 @@ export type DotnetExtractionPolicy = {
   publishers: LibraryConfig['publishers']
   namespaces: readonly string[]
   systemTypes: boolean
+  webJson(tier: Tier | null): boolean
   fileTypes(file: string): ReadonlySet<string>
   manifestType: string
   manifestArgs: string
@@ -486,7 +487,10 @@ function allowedSystemName(policy: DotnetExtractionPolicy, source: Source, token
   // `using global::System.Xml;` is a plain using too.
   const global = source.tokens[index - 1]?.value === '::' && source.tokens[index - 2]?.value === 'global'
   const keyword = source.tokens[index - (global ? 3 : 1)]?.value
-  if ((directive || global) && keyword === 'using') return policy.namespaces.includes(joined)
+  if ((directive || global) && keyword === 'using') {
+    // The HTTP adapter decodes request bodies with the SDK's reviewed JSON reader.
+    return policy.namespaces.includes(joined) || (joined === 'System.Text.Json' && policy.webJson(source.tier))
+  }
   // #94 confirm-3: an alias of any System name (`using IO = System.IO;`, then `IO.File`) hides what follows
   // it, so a file under this rule may not alias System at all; it writes the allowed using instead.
   const shift = global ? 2 : 0
@@ -964,11 +968,13 @@ export function configuredDotnetExtractor(config: LibraryConfig, placement: { fa
   const layout = configuredDotnetLayout(config, placement.factorySuffix)
   const { bindings, namespaces } = config.dotnet
   const allowedFiles = new Set(config.dotnet.mainFileTypes)
+  const httpLayers = config.node.builtins.layers.filter(layer => layer.imports.includes('node:http')).map(layer => layer.layer)
   const statements = new Set([bindings.execute, bindings.prepare])
   const setters = new Set([bindings.publishes, bindings.handles])
   const argument = (member: string) => '<' + member.charAt(0).toLowerCase() + member.slice(1) + '>'
   const policy: DotnetExtractionPolicy = {
     layout, publishers: config.publishers, contracts: config.contracts, namespaces, systemTypes: namespaces.includes('System'),
+    webJson: tier => tier !== null && tier.layer !== null && httpLayers.includes(tier.layer) && config.flows.webParticipants.includes(tier.component),
     fileTypes: file => file === layout.mainFile ? allowedFiles : NO_FILE_TYPES,
     manifestType: bindings.manifest, isManifest: word => word === bindings.manifest,
     isManifestMember: word => setters.has(word),

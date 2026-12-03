@@ -29,6 +29,7 @@ const readPlacement = record({
 const readBuild = record({
   schemaVersion,
   framework: spelling(/^net[0-9]+\.[0-9]+$/),
+  hosts: listOf(record({ project: relativePath, framework: spelling(/^[A-Za-z][A-Za-z0-9.]*$/), transport: csFile, ownerThread: csFile })),
   pins: listOf(record({ path: relativePath, sha256 })),
   packages: listOf(record({
     id: spelling(/^[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*$/),
@@ -44,12 +45,21 @@ const readBuild = record({
  * The factory suffix and internals file apply to the existing letters-only module
  * pattern under the production root, excluding the shared kernel (D38). */
 export function validateBuildPolicy(input: unknown, expectedProject: string) {
-  const policy = readBuild(input, 'dotnet-build')
+  // Earlier v1 policies have no HTTP host or shared-framework grant.
+  const source = input && typeof input === 'object' && !Array.isArray(input) ? { hosts: [], ...input } : input
+  const policy = readBuild(source, 'dotnet-build')
   unique(policy.pins.map(pin => pin.path), 'build pin paths')
   unique(policy.packages.map(pkg => pkg.id.toLowerCase() + '@' + pkg.version), 'reviewed packages')
   const project = relativePath(expectedProject, 'build target')
   if (!project.endsWith('.csproj') || !policy.pins.some(pin => pin.path === project)) {
     throw new Error('the build target project must have a protected file pin')
+  }
+
+  unique(policy.hosts.map(host => host.project), 'hosting project paths')
+  for (const host of policy.hosts) {
+    if (!host.project.endsWith('.csproj') || !policy.pins.some(pin => pin.path === host.project)) {
+      throw new Error('the hosting project must have a protected project file pin')
+    }
   }
 
   const placement = policy.placement
