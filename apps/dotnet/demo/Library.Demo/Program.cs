@@ -23,8 +23,8 @@ internal static class Program
         });
         builder.Services.AddRoutingCore();
         await using WebApplication app = builder.Build();
-        object sync = new object();
-        HoldSample sample = new HoldSample();
+        using LibraryThread owner = new LibraryThread();
+        HoldSample sample = await owner.Run(() => new HoldSample());
         try
         {
             app.Use(async (HttpContext context, RequestDelegate next) =>
@@ -44,21 +44,21 @@ internal static class Program
                 }
                 await next(context);
             });
-            RequestDelegate sampleRoute = context =>
+            RequestDelegate sampleRoute = async context =>
             {
-                if (context.Request.Path.Value != "/demo/sample") return UnknownRoute(context);
-                byte[] snapshot;
-                lock (sync)
+                if (context.Request.Path.Value != "/demo/sample") { await UnknownRoute(context); return; }
+                bool reset = context.Request.Method == "POST";
+                byte[] snapshot = await owner.Run(() =>
                 {
-                    if (context.Request.Method == "POST")
+                    if (reset)
                     {
                         HoldSample previous = sample;
                         sample = new HoldSample();
                         previous.Dispose();
                     }
-                    snapshot = sample.Snapshot();
-                }
-                return Reply(context, 200, snapshot);
+                    return sample.Snapshot();
+                });
+                await Reply(context, 200, snapshot);
             };
             app.MapGet("/demo/sample", sampleRoute);
             app.MapPost("/demo/sample", sampleRoute);
@@ -75,8 +75,8 @@ internal static class Program
                     await Reply(context, 413, HoldSample.Error("request body too large"));
                     return;
                 }
-                HoldHttpResult result;
-                lock (sync) result = sample.PlaceHold(context.Request.Path.Value, body);
+                string? path = context.Request.Path.Value;
+                HoldHttpResult result = await owner.Run(() => sample.PlaceHold(path, body));
                 await Reply(context, result.Status, result.Reason is null ? null : HoldSample.Error(result.Reason));
             };
             app.MapPost("/profiles/{patronId}/holds", holdRoute);
@@ -87,7 +87,7 @@ internal static class Program
         }
         finally
         {
-            sample.Dispose();
+            await owner.Run(() => { sample.Dispose(); return true; });
         }
     }
 
