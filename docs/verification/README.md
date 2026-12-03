@@ -63,7 +63,7 @@ If a feature intentionally changes a dependency, event, table owner or flow, cha
 | <a name="event-delivery"></a>How a failed handler retries | [Event delivery](../runtime.md#event-delivery) |
 | <a name="commons-bus-outbox-dispatcher"></a>How receipts prevent duplicate effects | [Bus, outbox and dispatcher](../runtime.md#commons-bus-outbox-dispatcher) |
 | <a name="sqlite-and-the-pilot-slice-j06"></a>Who owns the transaction for a hold | [SQLite and the pilot slice](../runtime.md#sqlite-and-the-pilot-slice-j06) |
-| <a name="concurrency-two-different-tests"></a>Which concurrency case runs today and which is planned | [Concurrency tests](../runtime.md#concurrency-two-different-tests) |
+| <a name="concurrency-two-different-tests"></a>How the tests reproduce a duplicate hold and SQLite writer contention | [Concurrency tests](../runtime.md#concurrency-two-different-tests) |
 | <a name="test-layers"></a>Which tests use a real database | [Test layers](../runtime.md#test-layers) |
 
 The [V-7 evidence](v7-baseline.md) records how the configurable gates were checked against the originals.
