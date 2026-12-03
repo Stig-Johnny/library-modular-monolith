@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
+import { checkOwnedStatement } from './engine/sql-statement.ts'
 import { checkData } from './g4-data.ts'
 import type { Violation } from './gate.ts'
 
@@ -16,6 +17,42 @@ test('A: the good project has no G4 violations', () => {
 
 test('B: each broken fixture reports exactly one violation', () => {
   const cases: Array<{ name: string; expected: Violation }> = [
+    {
+      name: 'detach',
+      expected: { gate: 'G4', file: 'lending/book/infrastructure/a.ts', line: 1, rule: 'G4-sql-unreadable', message: 'SQL G4 cannot analyse (DETACH)' },
+    },
+    {
+      name: 'prepare-outside-factory',
+      expected: { gate: 'G4', file: 'lending/book/infrastructure/a.ts', line: 1, rule: 'G4-factory-call', message: '.prepare( outside the database factory' },
+    },
+    {
+      name: 'sql-in-manifest',
+      expected: { gate: 'G4', file: 'lending/module.ts', line: 1, rule: 'G4-factory-call', message: 'sql template outside an owner' },
+    },
+    {
+      name: 'sql-in-root',
+      expected: { gate: 'G4', file: 'lending/index.ts', line: 1, rule: 'G4-factory-call', message: 'sql template outside an owner' },
+    },
+    {
+      name: 'unterminated-sql-string',
+      expected: { gate: 'G4', file: 'lending/book/infrastructure/a.ts', line: 1, rule: 'G4-sql-unreadable', message: 'SQL G4 cannot analyse (statement)' },
+    },
+    {
+      name: 'cte-other-owner',
+      expected: { gate: 'G4', file: 'lending/book/infrastructure/a.ts', line: 1, rule: 'G4-table-owner', message: 'table of another owner: patrons (owned by patron)' },
+    },
+    {
+      name: 'extension-option',
+      expected: { gate: 'G4', file: 'lending/database.ts', line: 1, rule: 'G4-factory-call', message: 'SQLite extension loading is disabled: allowExtension' },
+    },
+    {
+      name: 'extension-api',
+      expected: { gate: 'G4', file: 'lending/database.ts', line: 1, rule: 'G4-factory-call', message: 'SQLite extension loading is disabled: loadExtension' },
+    },
+    {
+      name: 'extension-toggle',
+      expected: { gate: 'G4', file: 'lending/database.ts', line: 1, rule: 'G4-factory-call', message: 'SQLite extension loading is disabled: enableLoadExtension' },
+    },
     // Review addition: a factory owns its own module's tables, not another module's.
     {
       name: 'factory-other-module-table',
@@ -329,4 +366,33 @@ test('B: each broken fixture reports exactly one violation', () => {
 test('C: a missing src directory returns no violations', () => {
   const srcDir = path.join(fixturesDir, 'g4/does-not-exist/src')
   assert.deepEqual(checkData(srcDir, contractsDir), [])
+})
+
+test('G4 reads grouped tables, subqueries and window clauses against the diagram', () => {
+  function findings(sql: string) {
+    const violations: Violation[] = []
+    checkOwnedStatement(sql, 'sample', 'example', 1, new Set(['items']), new Map([['items', 'sample']]), violations, 'data')
+    return violations.map(v => v.message)
+  }
+  for (const sql of [
+    'SELECT * FROM ((items))', 'SELECT * FROM items JOIN (items) ON 1',
+    'SELECT * FROM (SELECT * FROM items), (items)', 'SELECT * FROM (VALUES (1))',
+    'SELECT * FROM (WITH v AS (SELECT * FROM items) SELECT * FROM v)',
+    'SELECT * FROM items WINDOW sample AS (ORDER BY a, b)',
+    'SELECT changes FROM items', "SELECT 'changes' FROM items",
+  ]) assert.deepEqual(findings(sql), [], sql)
+  for (const sql of [
+    'SELECT * FROM (unlisted)', 'SELECT * FROM items JOIN (unlisted) ON 1',
+    'SELECT * FROM (items, unlisted)', 'SELECT * FROM items window, unlisted',
+    'SELECT * FROM (SELECT * FROM items), unlisted', 'SELECT * FROM (unlisted())',
+  ]) assert.deepEqual(findings(sql), ['table not in data: unlisted'], sql)
+  for (const name of ['dbstat', 'bytecode', 'tables_used']) {
+    assert.deepEqual(findings('SELECT 1 AS ' + name), ['SQL G4 cannot analyse (' + name + ')'])
+  }
+  for (const name of ['changes', 'total_changes', 'last_insert_rowid', 'sqlite_version']) {
+    assert.deepEqual(findings('SELECT ' + name + '()'), ['SQL G4 cannot analyse (SQLite connection function: ' + name + ')'])
+  }
+  for (const sql of ['SELECT 1' + String.fromCharCode(0), "SELECT 'a" + String.fromCharCode(127) + "'"]) {
+    assert.deepEqual(findings(sql), ['SQL G4 cannot analyse (control character)'])
+  }
 })

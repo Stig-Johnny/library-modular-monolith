@@ -18,7 +18,7 @@ const ALLOWED = new Set([
   'isRegularExpressionLiteral', 'isNoSubstitutionTemplateLiteral', 'isTemplateHead', 'isTemplateMiddle', 'isTemplateTail',
   // V-6 step 3 (scanTree): more node tests from nodeTests.ts (typescript.js 30742-31199), each a node.kind comparison.
   'isImportDeclaration', 'isImportEqualsDeclaration', 'isExportDeclaration', 'isNamespaceExport', 'isCallExpression',
-  'isNewExpression', 'isImportTypeNode', 'isLiteralTypeNode', 'isMetaProperty', 'isTaggedTemplateExpression',
+  'isExportAssignment', 'isNewExpression', 'isImportTypeNode', 'isLiteralTypeNode', 'isMetaProperty', 'isTaggedTemplateExpression',
   'isPropertyAccessExpression', 'isQualifiedName', 'isIdentifier', 'isStringLiteral', 'isArrowFunction',
 ])
 

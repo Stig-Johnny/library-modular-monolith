@@ -176,7 +176,7 @@ Keys of `publishes` and `handles` are components of that module (`catalogue` for
 are arrays of event names as string literals. G3 reads it with the scanner's tokens and does not
 run it; any other shape fails, as do a template literal anywhere in the file and a component listed
 twice in one section (JavaScript would keep only the last). Once a module's `index.ts` exists, its
-`module.ts` must exist too. Neither `module.ts` nor `database.ts` may be re-exported. G3 fails when the manifests and the `events` contract differ in
+`module.ts` must exist too. G1 rejects direct re-exports of `module.ts` and `database.ts`, including a local export of an imported binding under another name. Review checks indirect value flow through objects or functions. Each runtime freezes the manifest it uses. G3 fails when the manifests and the `events` contract differ in
 either direction: a publish or handle edge in one and not the other, a component that is not in the
 module, or an event listed twice. `module.ts` is imported only by its module's face and by
 `main.ts`; G2 allows it no built-in. At start-up `seal()` compares the handlers actually registered
@@ -207,6 +207,15 @@ scanner keeps the raw text of templates tagged `.sql`) and:
   One exception (J06): the factory may hand the runtime capability a function in exactly the shape
   `(checkedSql: string) => db.prepare(checkedSql)`, which prepares text the capability has already
   checked. G4 cannot see that only the capability calls it; review does.
+
+G4 checks tables inside grouped joins, comma lists and subqueries. Only `WINDOW name AS (` starts a window clause. SQLite metadata names (`dbstat`, `bytecode`, `tables_used`), connection counter calls (`changes()`, `total_changes()`, `last_insert_rowid()`) and control characters other than tab, LF and CR are refused. Each runtime checks SQL independently. Query execution time is outside the ownership guarantee. Review recursive CTEs for a finite input and a termination condition.
+
+The Node source gate reserves the SQLite driver names `allowExtension`, `enableLoadExtension` and `loadExtension`, even in the factory. Leave extension support at the driver's disabled default. Four conservative cases are intentional:
+
+- Use `re.test(value)` for a boolean match or `value.match(re)` for captures. G4 treats every `.exec` as a database call.
+- Bind a text value that happens to equal another owner's table name. The ownership backstop also checks SQL string literals.
+- Inspect the SQLite version in toolchain tests. G4 reports a reserved SQLite function when it sees `sqlite_version()`.
+- Write factory DDL as a string literal passed to `.exec`. G4 requires this shape for factory calls, including SQL without substitutions.
 
 The static rules are a detector. Aliases the scanner cannot follow (`const { sql: q } = db`) are
 caught at runtime: each capability belongs to one owner and checks every statement itself

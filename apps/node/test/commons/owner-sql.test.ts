@@ -305,3 +305,17 @@ test('a WITH name is not a write target in the OR and REPLACE forms either', () 
     /table not owned by book: unlisted/,
   )
 })
+
+test('the capability refuses control characters, inside strings too', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT 1\u007f`, /control character/)
+  rejects(() => capability.sql`SELECT 'a\u0000'`, /control character/)
+})
+
+test('the capability refuses connection counters', () => {
+  const capability = makeCapability()
+  rejects(() => capability.sql`SELECT changes()`, /connection counter/)
+  rejects(() => capability.sql`SELECT TOTAL_CHANGES()`, /connection counter/)
+  rejects(() => capability.sql`SELECT last_insert_rowid()`, /connection counter/)
+  assert.equal(capability.sql`SELECT 1 AS changes`.rows[0]?.changes, 1)
+})

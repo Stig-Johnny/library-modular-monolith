@@ -1,3 +1,4 @@
+import { SQLITE_EXTENSION_NAMES } from '../scanned.ts'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { loadContracts } from '../contracts.ts'
@@ -117,6 +118,7 @@ export function configuredStructure(config: LibraryConfig, locate: Located, read
     for (const file of graph.others.concat(outside)) report(file, 1, 'G1-source-layout', 'file outside the source layout')
     const seen = new Set<string>()
     for (const { file, line, name } of graph.hazards) {
+      if (SQLITE_EXTENSION_NAMES.has(name)) continue // G4 owns the SQLite driver policy.
       if (relativeName(file, srcDir) === composition.nodeEntry && config.node.mainHazards.includes(name)) continue
       const key = file + ':' + line
       if (!seen.has(key)) {
