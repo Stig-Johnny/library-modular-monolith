@@ -43,7 +43,8 @@ public abstract class LibraryFlowTest
     // A flow test passes sharedFlowLogs: true so its log is kept for the compare step; every other test gets
     // a fresh directory of its own, removed at cleanup, so no test can read another test's log and no stray
     // recording reaches the compare step.
-    protected (LibraryApp Library, FakeClock Clock, string FlowLogDirectory) OpenTestLibrary(bool sharedFlowLogs = false)
+    protected (LibraryApp Library, FakeClock Clock, string FlowLogDirectory) OpenTestLibrary(
+        bool sharedFlowLogs = false, bool fileBackedLending = false)
     {
         FakeClock clock = new FakeClock(1_000_000);
         string flowLogDirectory = SharedFlowLogs;
@@ -53,8 +54,9 @@ public abstract class LibraryFlowTest
             _privateFlowLogs.Add(flowLogDirectory);
         }
 
+        string lendingDatabase = fileBackedLending ? Path.Combine(flowLogDirectory, "lending.db") : ":memory:";
         LibraryApp library = LibraryMain.CreateLibrary(
-            new LibraryDependencies(":memory:", ":memory:", clock, new CountingIds(), flowLogDirectory));
+            new LibraryDependencies(":memory:", lendingDatabase, clock, new CountingIds(), flowLogDirectory));
         _opened.Add(library);
         return (library, clock, flowLogDirectory);
     }

@@ -44,6 +44,8 @@ The Node and C# applications write their own recordings during the tests. CI com
 
 ## In CI
 
+The `Java extractor toolchain` job checks the reviewed Temurin archive, compiler version and tree API for P10. The extractor itself is planned. [JDK review](../security/java-toolchain-review.md)
+
 Open the failed job’s log. In `check`, look for the secret scan, architecture gates, strict types, Node tests or flow comparison. In `dotnet`, the build-file gate verifies the protected inputs before the SDK builds the test project. The job then checks the exact test count and compares the C# recordings. Both jobs must pass on the reviewed commit before merge. The worker VM runs the full suite with `repo-tool check all`. [CI workflow](../../.github/workflows/ci.yml) · [Reviewed build policy](../../tools/verify/config/dotnet-build.json)
 
 ## Who may change a contract
@@ -61,7 +63,7 @@ If a feature intentionally changes a dependency, event, table owner or flow, cha
 | <a name="event-delivery"></a>How a failed handler retries | [Event delivery](../runtime.md#event-delivery) |
 | <a name="commons-bus-outbox-dispatcher"></a>How receipts prevent duplicate effects | [Bus, outbox and dispatcher](../runtime.md#commons-bus-outbox-dispatcher) |
 | <a name="sqlite-and-the-pilot-slice-j06"></a>Who owns the transaction for a hold | [SQLite and the pilot slice](../runtime.md#sqlite-and-the-pilot-slice-j06) |
-| <a name="concurrency-two-different-tests"></a>Which concurrency case runs today and which is planned | [Concurrency tests](../runtime.md#concurrency-two-different-tests) |
+| <a name="concurrency-two-different-tests"></a>How the tests reproduce a duplicate hold and SQLite writer contention | [Concurrency tests](../runtime.md#concurrency-two-different-tests) |
 | <a name="test-layers"></a>Which tests use a real database | [Test layers](../runtime.md#test-layers) |
 
 The [V-7 evidence](v7-baseline.md) records how the configurable gates were checked against the originals.
