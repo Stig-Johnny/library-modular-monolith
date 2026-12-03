@@ -35,6 +35,13 @@ jobs:
         with:
           node-version: 24.22.3
           package-manager-cache: false
+      - name: Assemble the reviewed Linux deployment CLI from its fixed lock
+        run: |
+          set -euo pipefail
+          bash demo/cloudflare/tool/pack.sh "$RUNNER_TEMP/wrangler-linux-amd64.tar.gz"
+          mkdir "$RUNNER_TEMP/tool"
+          python3 -m tarfile --extract "$RUNNER_TEMP/wrangler-linux-amd64.tar.gz" "$RUNNER_TEMP/tool" --filter data
+          node "$RUNNER_TEMP/tool/node_modules/wrangler/bin/wrangler.js" --version | grep -Fx 4.171.0
       - name: Confirm the approved release and stage immutable images with the matching assets
         env:
           RELEASE: ${{ inputs.release }}
@@ -52,18 +59,6 @@ jobs:
           clr_digest=$(jq -er .dotnet <<< "$approved")
           git -c core.hooksPath=/dev/null checkout --detach "$RELEASE"
           node --disallow-code-generation-from-strings demo/cloudflare/release.mjs "$RUNNER_TEMP/worker" "$ACCOUNT" "$ORIGIN" "$RELEASE" "$node_digest" "$clr_digest" "$ADMISSION"
-      - name: Verify the operator-reviewed Linux release tool archive
-        env:
-          TOOL_URL: ${{ vars.LIBRARY_WRANGLER_URL }}
-          TOOL_SHA: ${{ vars.LIBRARY_WRANGLER_SHA256 }}
-        run: |
-          set -euo pipefail
-          [[ "$TOOL_URL" == https://* && "$TOOL_SHA" =~ ^[0-9a-f]{64}$ ]]
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --tlsv1.2 --max-time 120 "$TOOL_URL" -o "$RUNNER_TEMP/tool.tar.gz"
-          echo "$TOOL_SHA  $RUNNER_TEMP/tool.tar.gz" | sha256sum --strict -c -
-          mkdir "$RUNNER_TEMP/tool"
-          python3 -m tarfile --extract "$RUNNER_TEMP/tool.tar.gz" "$RUNNER_TEMP/tool" --filter data
-          node "$RUNNER_TEMP/tool/node_modules/wrangler/bin/wrangler.js" --version | grep -Fx 4.171.0
       - name: Deploy through the existing Worker with the two approved managed-registry digests
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

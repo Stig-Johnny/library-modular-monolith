@@ -1,0 +1,66 @@
+name: Build the reviewed .NET projects
+description: Check build files, verify the pinned SDK and packages, then build the checked target
+runs:
+  using: composite
+  steps:
+      - name: Gate the .NET build files before any dotnet command (C8, D30, D31)
+        shell: bash
+        run: node --disallow-code-generation-from-strings tools/verify/dotnet-build-files.ts
+
+      - name: Install the reviewed .NET SDK 10.0.404 (SHA-512-checked tarball)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/sdk.tgz" \
+            https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-linux-x64.tar.gz
+          echo "577d0eb17fec33d029104c5c63a1ab0accc3e28776274abef2218dbac5af18d2109b5406d26b31d76f5c245215e3ba0926a94c20246c672c41847c9e1eb1dc50  $RUNNER_TEMP/sdk.tgz" | sha512sum --check --strict
+          mkdir "$RUNNER_TEMP/dotnet"
+          tar -xzf "$RUNNER_TEMP/sdk.tgz" -C "$RUNNER_TEMP/dotnet" --no-same-owner
+          rm "$RUNNER_TEMP/sdk.tgz"
+
+      - name: Fetch exactly the 15 reviewed packages (SHA-512 each) into the build files' local feed
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The feed must not come from the checkout.
+          test ! -e .reviewed-nuget-feed
+          mkdir .reviewed-nuget-feed
+          while read -r sum name url; do
+            curl --fail --silent --show-error --proto '=https' --tlsv1.2 -o ".reviewed-nuget-feed/$name" "$url"
+            echo "$sum  .reviewed-nuget-feed/$name" | sha512sum --check --strict
+          done <<'EOF'
+            dd497bfad0c65e54a4f78d2a1644f3d0854d4cd01dd83ba506f8d5d53635e28152c7c13210dd5dd3985780aab146a7620de3ebaead8ef12c6f87088676c2157f microsoft.applicationinsights.2.23.0.nupkg https://api.nuget.org/v3-flatcontainer/microsoft.applicationinsights/2.23.0/microsoft.applicationinsights.2.23.0.nupkg
+            4e3fb3c061cac816ade2a424b548cbfec36015b36335a777680afd04e312514c5b55fc7f0e1ec7a738dca027343f1a0b7d79fc97abf115ae5326b2a70fb841e0 microsoft.data.sqlite.10.0.15.nupkg https://api.nuget.org/v3-flatcontainer/microsoft.data.sqlite/10.0.15/microsoft.data.sqlite.10.0.15.nupkg
+            78691ea2d0824e8c7a5cb1b9b38d8ab6c721265c664c99cf3f396676f23ca1cf10e1be1e2f8624bbc437f41b73434e3e7adcda5b7e186dda95b132f9cb9cdb18 microsoft.data.sqlite.core.10.0.15.nupkg https://api.nuget.org/v3-flatcontainer/microsoft.data.sqlite.core/10.0.15/microsoft.data.sqlite.core.10.0.15.nupkg
+            362b1f14151e72399be607dbe3b3757a6280245b4d95cd7be8e5224a84383f4e382725192f7091eff677f9217ebbfa9f76f553b5a0d58f619fecd509dd3494d0 microsoft.testing.extensions.telemetry.2.5.3.nupkg https://api.nuget.org/v3-flatcontainer/microsoft.testing.extensions.telemetry/2.5.3/microsoft.testing.extensions.telemetry.2.5.3.nupkg
+            01d3e3f6ffb65d352832d7279a9993311ef78cb9b15c804fd9a054b05703cf3fd0c8e9ba24553508546acecc9c73d3b27e9d00d24698f9ff9e6b24a1be30eaec microsoft.testing.extensions.trxreport.abstractions.2.5.3.nupkg https://api.nuget.org/v3-flatcontainer/microsoft.testing.extensions.trxreport.abstractions/2.5.3/microsoft.testing.extensions.trxreport.abstractions.2.5.3.nupkg
+            7000cd385ee61d818aaff8c5dfdfd457f25a0c542782f22179c6e899e9ddc2dd601e4f115ac0692497daa0ebd54c10cc66bd745949207882eabc5f3114772407 microsoft.testing.platform.2.5.3.nupkg https://api.nuget.org/v3-flatcontainer/microsoft.testing.platform/2.5.3/microsoft.testing.platform.2.5.3.nupkg
+            34dce460b47a02bb231eef2717486394c73dad1f0fc58f09cb0886cce3016e2087faca4cf76c838d6dd19186d3224ffb2ea32c42fd87e1e7d739e7f974b6f5a7 microsoft.testing.platform.msbuild.2.5.3.nupkg https://api.nuget.org/v3-flatcontainer/microsoft.testing.platform.msbuild/2.5.3/microsoft.testing.platform.msbuild.2.5.3.nupkg
+            8f7734d8d3680ef9381a6d73dd8b83d6cbb99aa0b1cfd1fe4414a193cea6bb9217ed91dd19d9528710370901d1925c99f7af5ebd2fe79bc4e8299b1df2d1cec9 microsoft.testplatform.objectmodel.18.10.2.nupkg https://api.nuget.org/v3-flatcontainer/microsoft.testplatform.objectmodel/18.10.2/microsoft.testplatform.objectmodel.18.10.2.nupkg
+            f1bf7017fe0eb929ed563f8547e19efcebd2b2d7347e438f426c27975116f009dc975059b6864447434df4d12564a28731765dd3753838679188cc412af82733 mstest.analyzers.4.5.3.nupkg https://api.nuget.org/v3-flatcontainer/mstest.analyzers/4.5.3/mstest.analyzers.4.5.3.nupkg
+            bf6d80bc60a05afcaf78adbfc54de17bfaf1180c6b86fc4847bdb3d28bd727daf2664604b8c09c5023832fd09d18a9bb7532a61f8001fa3eee1fc579d343d47b mstest.testadapter.4.5.3.nupkg https://api.nuget.org/v3-flatcontainer/mstest.testadapter/4.5.3/mstest.testadapter.4.5.3.nupkg
+            787425d852609ea669f19674df4d6e88ae6c91de745a96b6f95ca768cd9a6e687bd7b05d368889849612f3959ba1c0d9dd9fa1f351fbbd03cd8c2571ade587fd mstest.testframework.4.5.3.nupkg https://api.nuget.org/v3-flatcontainer/mstest.testframework/4.5.3/mstest.testframework.4.5.3.nupkg
+            8ff83d17c5db7269cd6eb96527dc138f7f823f63e3c0a58501282dacef029523d3dea42b000c1b8635211de7f7b388b82f86da22b247e443df6e7d6c471fca1e sqlitepclraw.bundle_e_sqlite3.2.1.14.nupkg https://api.nuget.org/v3-flatcontainer/sqlitepclraw.bundle_e_sqlite3/2.1.14/sqlitepclraw.bundle_e_sqlite3.2.1.14.nupkg
+            bf142a52ff5c26ba857054f3b9fa11006ddeba68ecc8efc5115705952471a7f05ff03ed8ed34c2d9a162d203d025c71cb2d368e2c96248df7f4c70870e0216bb sqlitepclraw.core.2.1.14.nupkg https://api.nuget.org/v3-flatcontainer/sqlitepclraw.core/2.1.14/sqlitepclraw.core.2.1.14.nupkg
+            ea821cdad2dd3792458c7826e82b1afcd6ca31fcb6534cb0c3454de653bbbb92b474f0bc128e4cc0f8d92a91784072eb840169cbaec2071d4bb9702b95080327 sqlitepclraw.lib.e_sqlite3.2.1.14.nupkg https://api.nuget.org/v3-flatcontainer/sqlitepclraw.lib.e_sqlite3/2.1.14/sqlitepclraw.lib.e_sqlite3.2.1.14.nupkg
+            104465773e527c2836bc97ffc9a1ecb6fb8648cf420f9ac7496ab7e1f9f7a320032cc227ae5439ab091e9a6cb60a9d1e106be99766b0605b1f5a13d2ecfb4b94 sqlitepclraw.provider.e_sqlite3.2.1.14.nupkg https://api.nuget.org/v3-flatcontainer/sqlitepclraw.provider.e_sqlite3/2.1.14/sqlitepclraw.provider.e_sqlite3.2.1.14.nupkg
+          EOF
+          test "$(ls .reviewed-nuget-feed | wc -l)" = 15
+
+      - name: Build (C5's command line, locked restore, nothing found above apps/dotnet)
+        working-directory: apps/dotnet
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/home" DOTNET_CLI_HOME="$RUNNER_TEMP/home" TMPDIR="$RUNNER_TEMP/tmp" \
+                 NUGET_PACKAGES="$RUNNER_TEMP/nuget-packages" NUGET_HTTP_CACHE_PATH="$RUNNER_TEMP/nuget-http"
+          mkdir -p "$HOME" "$TMPDIR"
+          "$RUNNER_TEMP/dotnet/dotnet" build tests/Library.Tests/Library.Tests.csproj -c Release \
+            --configfile NuGet.Config --disable-build-servers -noAutoResponse \
+            --artifacts-path "$RUNNER_TEMP/artifacts" \
+            -p:NuGetAudit=false -p:UseAppHost=false -p:RestoreLockedMode=true \
+            -p:ImportDirectoryPackagesProps=false -p:DiscoverGlobalAnalyzerConfigFiles=false \
+            -p:ImportUserLocationsByWildcardBeforeMicrosoftCommonProps=false \
+            -p:ImportUserLocationsByWildcardAfterMicrosoftCommonProps=false \
+            -p:ImportUserLocationsByWildcardBeforeMicrosoftCommonTargets=false \
+            -p:ImportUserLocationsByWildcardAfterMicrosoftCommonTargets=false
