@@ -17,7 +17,7 @@ const ruleIds = RULES.map(rule => rule.id)
 
 test('V-7: every protected file path and digest agrees with the pre-build gate', () => {
   const { pins } = build()
-  assert.equal(pins.length, 17)
+  assert.equal(pins.length, 19)
   for (const pin of pins) {
     const bytes = readFileSync(path.join(repo, 'apps/dotnet', pin.path))
     assert.equal(createHash('sha256').update(bytes).digest('hex'), pin.sha256, pin.path)
@@ -89,6 +89,11 @@ test('V-7: protected policy rejects ambiguous pins, package grants and placement
   assert.throws(() => check({ packages: [...policy.packages, { ...pkg, id: pkg.id.toUpperCase() }] }), /duplicate/)
   assert.throws(() => check({ packages: [{ ...pkg, contentHash: 'unused' }] }), /contentHash/)
   assert.throws(() => check({ packages: [{ ...pkg, direct: 'false' }] }), /boolean/)
+  const host = policy.hosts[0]
+  assert.ok(host)
+  assert.throws(() => check({ hosts: [host, host] }), /duplicate/)
+  assert.throws(() => check({ hosts: [{ ...host, project: 'demo/Unpinned.csproj' }] }), /protected project file pin/)
+  assert.throws(() => check({ hosts: [{ ...host, transport: '../Escape.cs' }] }), /transport/)
   assert.throws(() => check({ placement: { ...policy.placement, driverFile: 'Domain/Other.cs' } }), /driverFile/)
   assert.throws(() => check({ placement: { ...policy.placement, factoryPattern: 'any' } }), /unknown field/)
 })

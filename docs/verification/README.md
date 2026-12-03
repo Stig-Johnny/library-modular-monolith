@@ -34,7 +34,7 @@ A line such as `design vs code: modules 6/6 edges built` counts connections in t
 
 ## G5: how a flow is compared
 
-The Node recording starts at the HTTP request where the diagram has one. The C# recording starts at the use case. G5 reports the first mismatch with the expected and recorded messages. For example, when a hold publishes an event to two handlers, either handler may receive that publication first. Both deliveries must finish before the next publication starts. The flow test also checks which patron holds the book at the end. [Duplicate-hold diagram](../architecture/flows/duplicate-hold.md) · [Log format and comparison rules](flow-recordings.md)
+Both recordings start at the HTTP request when the diagram includes one. G5 reports the first mismatch with the expected and recorded messages. For example, when a hold publishes an event to two handlers, either handler may receive that publication first. Both deliveries must finish before the next publication starts. The flow test also checks which patron holds the book at the end. [Duplicate-hold diagram](../architecture/flows/duplicate-hold.md) · [Log format and comparison rules](flow-recordings.md)
 
 <a name="making-sure-the-tests-match-the-diagrams-all-three-apps"></a>
 

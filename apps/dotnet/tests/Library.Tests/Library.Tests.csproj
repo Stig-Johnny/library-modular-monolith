@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Library/Library.csproj" />
+    <ProjectReference Include="../../demo/Library.Demo/Library.Demo.csproj" />
   </ItemGroup>
 </Project>
