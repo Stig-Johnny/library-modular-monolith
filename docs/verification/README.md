@@ -44,6 +44,8 @@ The Node and C# applications write their own recordings during the tests. CI com
 
 ## In CI
 
+The `Java extractor toolchain` job checks the reviewed Temurin archive, compiler version and tree API for P10. The extractor itself is planned. [JDK review](../security/java-toolchain-review.md)
+
 Open the failed job’s log. In `check`, look for the secret scan, architecture gates, strict types, Node tests or flow comparison. In `dotnet`, the build-file gate verifies the protected inputs before the SDK builds the test project. The job then checks the exact test count and compares the C# recordings. Both jobs must pass on the reviewed commit before merge. The worker VM runs the full suite with `repo-tool check all`. [CI workflow](../../.github/workflows/ci.yml) · [Reviewed build policy](../../tools/verify/config/dotnet-build.json)
 
 ## Who may change a contract
