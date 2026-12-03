@@ -21,3 +21,22 @@ jobs:
         run: |
           set -euo pipefail
           bash .github/tool-review/pack.sh "$RUNNER_TEMP/wrangler-linux-amd64.tar.gz"
+      - name: Validate closed Worker configuration without account access or external network
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage=$(mktemp -d /tmp/library-dry-run.XXXXXXXX)
+          chmod 755 "$stage"
+          tar -xzf "$RUNNER_TEMP/wrangler-linux-amd64.tar.gz" -C "$stage"
+          revision=871df4b01058d0b809bb0471553adeb2082dfbb5
+          node demo/cloudflare/release.mjs "$stage/worker" 00000000000000000000000000000000 https://library-demo.test.workers.dev "$revision" "sha256:$(printf 'a%.0s' {1..64})" "sha256:$(printf 'b%.0s' {1..64})" closed false
+          mkdir -p "$stage/home"
+          chmod -R a+rX "$stage"
+          sudo chown -R nobody:nogroup "$stage/worker" "$stage/home"
+          cd "$stage/worker"
+          sudo unshare --net -- sh -ceu '
+            ip link set lo up
+            exec runuser -u nobody -- env -i HOME="$1/home" PATH="$2:/usr/bin:/bin" WRANGLER_SEND_METRICS=false CI=true /bin/bash -ceu '\''node "$1/node_modules/wrangler/bin/wrangler.js" --version | grep -Fx 4.171.0
+            node "$1/node_modules/wrangler/bin/wrangler.js" deploy --dry-run --config wrangler.json --outdir "$1/home/output"
+            test -s "$1/home/output/worker.js" || test -s "$1/home/output/worker.mjs" '\'' -- "$1"
+          ' -- "$stage" "$(dirname "$(command -v node)")"
