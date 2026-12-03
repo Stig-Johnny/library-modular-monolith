@@ -24,7 +24,8 @@ internal static class Program
         builder.Services.AddRoutingCore();
         await using WebApplication app = builder.Build();
         using LibraryThread owner = new LibraryThread();
-        HoldSample sample = await owner.Run(() => new HoldSample());
+        var events = new DemoEvents();
+        HoldSample sample = await owner.Run(() => new HoldSample(events.Publish));
         try
         {
             app.Use(async (HttpContext context, RequestDelegate next) =>
@@ -54,7 +55,8 @@ internal static class Program
                     if (reset)
                     {
                         HoldSample previous = sample;
-                        sample = new HoldSample();
+                        sample = new HoldSample(events.Publish);
+                        events.Clear();
                         previous.Dispose();
                     }
                     return sample.Snapshot();
@@ -63,15 +65,34 @@ internal static class Program
             };
             app.MapGet("/demo/sample", sampleRoute);
             app.MapPost("/demo/sample", sampleRoute);
-            RequestDelegate holdRoute = async context =>
+            app.MapGet("/demo/sheet", (RequestDelegate)(async context =>
+            {
+                if (context.Request.Path.Value != "/demo/sheet") { await UnknownRoute(context); return; }
+                byte[] sheet = await owner.Run(() => sample.Sheet());
+                await Reply(context, 200, sheet);
+            }));
+            app.MapGet("/demo/events", (RequestDelegate)(context =>
+                context.Request.Path.Value == "/demo/events" ? events.Stream(context, app.Lifetime) : UnknownRoute(context)));
+            RequestDelegate commandRoute = async context =>
             {
                 string? body = await ReadBody(context);
                 if (body is null) return;
-                string? path = context.Request.Path.Value;
-                HoldHttpResult result = await owner.Run(() => sample.PlaceHold(path, body));
-                await Reply(context, result.Status, result.Reason is null ? null : HoldSample.Error(result.Reason));
+                string route = context.Request.Path.Value ?? "";
+                if (route.StartsWith("/profiles/", StringComparison.Ordinal))
+                {
+                    HoldHttpResult result = await owner.Run(() => sample.PlaceHold(route, body));
+                    await Reply(context, result.Status, result.Reason is null ? null : HoldSample.Error(result.Reason));
+                }
+                else
+                {
+                    DemoResult result = await owner.Run(() => sample.Command(route, body));
+                    await Reply(context, result.Status, result.Body);
+                }
             };
-            app.MapPost("/profiles/{patronId}/holds", holdRoute);
+            app.MapPost("/profiles/{patronId}/holds", commandRoute);
+            app.MapPost("/demo/books", commandRoute);
+            app.MapPost("/demo/copies", commandRoute);
+            app.MapPost("/demo/patrons", commandRoute);
             app.MapFallback("/{**path}", (RequestDelegate)UnknownRoute);
             await app.StartAsync();
             Console.WriteLine("Open " + app.Urls.Single());
@@ -106,5 +127,91 @@ internal static class Program
         if (body is null) return;
         context.Response.ContentType = "application/json";
         await context.Response.Body.WriteAsync(body, context.RequestAborted);
+    }
+}
+
+// Each connection reads from the same bounded history. A slow reader never queues more work for a writer.
+internal sealed class DemoEvents
+{
+    private sealed record Frame(long Id, byte[] Bytes);
+    private readonly object _sync = new();
+    private readonly Queue<Frame> _history = new();
+    private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private long _lastId;
+    private int _clients;
+
+    public void Publish(string json)
+    {
+        lock (_sync)
+        {
+            long id = ++_lastId;
+            string frame = "id: " + id.ToString(CultureInfo.InvariantCulture) + "\ndata: " + json + "\n\n";
+            if (_history.Count == 128) _history.Dequeue();
+            _history.Enqueue(new Frame(id, Encoding.UTF8.GetBytes(frame)));
+            _changed.SetResult();
+            _changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+    }
+
+    public void Clear()
+    {
+        lock (_sync) _history.Clear();
+    }
+
+    public async Task Stream(HttpContext context, IHostApplicationLifetime lifetime)
+    {
+        string header = context.Request.Headers["Last-Event-ID"].ToString();
+        long cursor = 0;
+        if (context.Request.Headers.ContainsKey("Last-Event-ID") &&
+            (header.Length is < 1 or > 15 || !long.TryParse(header, NumberStyles.None, CultureInfo.InvariantCulture, out cursor)))
+        {
+            context.Response.StatusCode = 400;
+            context.Response.ContentType = "application/json";
+            await context.Response.Body.WriteAsync(HoldSample.Error("Invalid event cursor"), context.RequestAborted);
+            return;
+        }
+        bool admitted;
+        lock (_sync)
+        {
+            admitted = _clients < 16;
+            if (admitted) _clients++;
+            cursor = Math.Min(cursor, _lastId);
+        }
+        if (!admitted)
+        {
+            context.Response.StatusCode = 429;
+            context.Response.ContentType = "application/json";
+            await context.Response.Body.WriteAsync(HoldSample.Error("Too many event streams"), context.RequestAborted);
+            return;
+        }
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime.ApplicationStopping);
+        try
+        {
+            context.Response.ContentType = "text/event-stream";
+            await context.Response.Body.WriteAsync(Encoding.UTF8.GetBytes(": connected\n\n"), stop.Token);
+            await context.Response.Body.FlushAsync(stop.Token);
+            while (!stop.IsCancellationRequested)
+            {
+                Frame[] pending;
+                Task changed;
+                lock (_sync)
+                {
+                    pending = _history.Where(frame => frame.Id > cursor).ToArray();
+                    changed = _changed.Task;
+                }
+                foreach (Frame frame in pending)
+                {
+                    await context.Response.Body.WriteAsync(frame.Bytes, stop.Token);
+                    cursor = frame.Id;
+                }
+                if (pending.Length > 0) await context.Response.Body.FlushAsync(stop.Token);
+                await changed.WaitAsync(stop.Token);
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        finally
+        {
+            lock (_sync) _clients--;
+        }
     }
 }
