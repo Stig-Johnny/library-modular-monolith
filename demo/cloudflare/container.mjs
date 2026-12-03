@@ -18,16 +18,19 @@ export class SampleContainer {
       await container.setInactivityTimeout(idleDuration)
     }
     const port = container.getTcpPort(8080)
-    for (let attempt = 0; attempt < 30; attempt++) {
+    const deadline = performance.now() + 30_000
+    for (;;) {
+      const remaining = Math.ceil(deadline - performance.now())
+      if (remaining <= 0) break
       let respondingRevision
       try {
-        const health = await port.fetch('http://container/health', { signal: AbortSignal.timeout(1000) })
+        const health = await port.fetch('http://container/health', { signal: AbortSignal.timeout(Math.min(1000, remaining)) })
         await health.body?.cancel()
         if (health.ok) respondingRevision = health.headers.get('x-library-release')
       } catch { /* The process may still be starting. Only the readiness check is retried. */ }
       if (respondingRevision === this.revision) return port
       if (respondingRevision !== undefined) throw new Error('Backend revision differs from the edge')
-      await new Promise(resolve => setTimeout(resolve, 200))
+      await new Promise(resolve => setTimeout(resolve, Math.max(0, Math.min(200, deadline - performance.now()))))
     }
     throw new Error('Backend is unavailable at the requested revision')
   }

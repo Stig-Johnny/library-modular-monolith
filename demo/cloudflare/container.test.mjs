@@ -40,6 +40,22 @@ test('cold start verifies the serving revision before a mutation and never retri
   assert.equal(container.running, false)
 })
 
+test('a process can become ready after more than thirty fast connection refusals', async () => {
+  const { container, request } = setup(() => assert.fail('unexpected stub response'))
+  let attempts = 0
+  let mutations = 0
+  container.getTcpPort = () => ({ async fetch(url) {
+    if (url.endsWith('/health')) {
+      if (++attempts <= 31) throw new Error('connection refused during cold start')
+    } else { mutations++ }
+    return new Response(null, { status: 204, headers: { 'x-library-release': revision } })
+  } })
+  const reply = await request('/demo/books', 'POST', Date.now() + 30_000)
+  assert.equal(reply.status, 204)
+  assert.equal(attempts, 32)
+  assert.equal(mutations, 1)
+})
+
 test('one stream may be open per visitor/backend and closing or rejecting it releases the slot', async () => {
   let first = true
   const { request, background } = setup(() => {
