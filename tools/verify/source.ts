@@ -446,6 +446,9 @@ export function readBoundTree<Name extends string>(sourceFile: TS.SourceFile, na
     keywords.set(start, { ref: { specifier, line: lineOf(start), typeOnly, kind }, skip })
   }
 
+  // Local export lists may appear before imports. Resolve both after visiting the whole file.
+  const imported = new Map<string, { specifier: string; typeOnly: boolean }>()
+  const localExports: Array<{ name: string; line: number; typeOnly: boolean }> = []
   const readImport = (node: Proven<typeof ts.isImportDeclaration>): void => {
     const start = keywordOf(node, 'import', node.modifiers?.end)
     const specifier = node.moduleSpecifier
@@ -456,7 +459,14 @@ export function readBoundTree<Name extends string>(sourceFile: TS.SourceFile, na
     } else if (clause === undefined) {
       accept(start, specifier.text, false, 'side-effect', specifier.end)
     } else {
-      accept(start, specifier.text, clause.phaseModifier === ts.SyntaxKind.TypeKeyword, 'import', specifier.end)
+      const typeOnly = clause.phaseModifier === ts.SyntaxKind.TypeKeyword
+      accept(start, specifier.text, typeOnly, 'import', specifier.end)
+      const binding = { specifier: specifier.text, typeOnly }
+      if (clause.name) imported.set(clause.name.text, binding)
+      const list = clause.namedBindings
+      if (list && 'elements' in list) {
+        for (const entry of list.elements) imported.set(entry.name.text, { ...binding, typeOnly: typeOnly || entry.isTypeOnly })
+      } else if (list) imported.set(list.name.text, binding)
     }
   }
   const readExport = (node: Proven<typeof ts.isExportDeclaration>): void => {
@@ -467,6 +477,11 @@ export function readBoundTree<Name extends string>(sourceFile: TS.SourceFile, na
       // Step 4 (review P3-1): a decorated export declaration, refused as the hand scanner words an unknown form.
       keywords.set(keywordOf(node, 'export', node.modifiers.end), { refusal: 'unrecognised import or export' })
       return
+    }
+    if (!specifier && clause && 'elements' in clause) {
+      for (const entry of clause.elements) {
+        localExports.push({ name: (entry.propertyName ?? entry.name).text, line: lineOf(entry.end), typeOnly: node.isTypeOnly || entry.isTypeOnly })
+      }
     }
     if (specifier === undefined || !ts.isStringLiteral(specifier) || stringName) return
     const start = keywordOf(node, 'export')
@@ -531,7 +546,11 @@ export function readBoundTree<Name extends string>(sourceFile: TS.SourceFile, na
     if (ts.isImportDeclaration(node)) readImport(node)
     else if (ts.isImportEqualsDeclaration(node)) keywords.set(keywordOf(node, 'import', node.modifiers?.end), { refusal: 'unrecognised import' })
     else if (ts.isExportDeclaration(node)) readExport(node)
-    else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) readImportCall(node)
+    else if (ts.isExportAssignment(node)) {
+      let expression = node.expression
+      while (ts.isParenthesizedExpression(expression)) expression = expression.expression
+      if (ts.isIdentifier(expression)) localExports.push({ name: expression.text, line: lineOf(expression.end), typeOnly: false })
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) readImportCall(node)
     else if (ts.isImportTypeNode(node)) readImportType(node)
     else if (ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
       const start = keywordOf(node, 'import')
@@ -545,6 +564,10 @@ export function readBoundTree<Name extends string>(sourceFile: TS.SourceFile, na
   visit(sourceFile)
 
   const refs = refsOf(sourceFile.fileName, located, keywords)
+  for (const local of localExports) {
+    const binding = imported.get(local.name)
+    if (binding) refs.push({ specifier: binding.specifier, line: local.line, typeOnly: binding.typeOnly || local.typeOnly, kind: 'export' })
+  }
   const hazards = findHazards(tokens, regexStarts.sort((left, right) => left - right).map(lineOf))
 
   for (const [index, token] of tokens.entries()) {

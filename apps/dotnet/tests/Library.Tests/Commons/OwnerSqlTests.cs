@@ -468,6 +468,16 @@ public sealed class OwnerSqlTests
         Assert.AreEqual("a--b /* c */ ;", selected.Rows[0]["title"]);
     }
 
+    [TestMethod(DisplayName = "the capability refuses connection counters")]
+    public void RefusesConnectionCounters()
+    {
+        OwnerSql capability = MakeCapability();
+        Rejects(() => capability.Sql($"SELECT changes()"), "connection counter");
+        Rejects(() => capability.Sql($"SELECT TOTAL_CHANGES()"), "connection counter");
+        Rejects(() => capability.Sql($"SELECT last_insert_rowid()"), "connection counter");
+        Assert.AreEqual(1L, capability.Sql($"SELECT 1 AS changes").Rows[0]["changes"]);
+    }
+
     private OwnerSql MakeCapability()
     {
         SqliteTestDatabase runtime = SqliteTestDatabase.Create();

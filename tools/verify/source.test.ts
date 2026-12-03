@@ -18,7 +18,7 @@ const ALLOWED = new Set([
   'isRegularExpressionLiteral', 'isNoSubstitutionTemplateLiteral', 'isTemplateHead', 'isTemplateMiddle', 'isTemplateTail',
   // V-6 step 3 (scanTree): more node tests from nodeTests.ts (typescript.js 30742-31199), each a node.kind comparison.
   'isImportDeclaration', 'isImportEqualsDeclaration', 'isExportDeclaration', 'isNamespaceExport', 'isCallExpression',
-  'isNewExpression', 'isImportTypeNode', 'isLiteralTypeNode', 'isMetaProperty', 'isTaggedTemplateExpression',
+  'isExportAssignment', 'isParenthesizedExpression', 'isNewExpression', 'isImportTypeNode', 'isLiteralTypeNode', 'isMetaProperty', 'isTaggedTemplateExpression',
   'isPropertyAccessExpression', 'isQualifiedName', 'isIdentifier', 'isStringLiteral', 'isArrowFunction',
 ])
 
@@ -214,4 +214,9 @@ test('V-6 step 4: an import or require after a spread is read, not taken for a p
   refused('const m = [...import(name)]', 1, 'non-literal dynamic import')
   // A property is still a property, after "." and after "?.".
   assert.deepEqual(tree('const m = { ...a.import, ...b?.require(x) }').refs, [])
+})
+
+test('a default expression using an import keeps its ordinary import edge', () => {
+  const edges = tree("import { manifest } from './module.ts'\nexport default (manifest.publishes)").refs
+  assert.deepEqual(edges.map(edge => edge.kind), ['import'])
 })
