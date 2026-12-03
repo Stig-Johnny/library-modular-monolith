@@ -3,6 +3,7 @@ using Library.Commons;
 using Library.Lending.Book;
 using Library.Lending.DailySheet;
 using Library.Lending.Patron;
+using Library.Lending.PatronProfile;
 
 namespace Library.Lending;
 
@@ -17,6 +18,8 @@ public sealed record LendingDependencies(
 public interface LendingFacade : BookQueries, PatronQueries, DailysheetQueries
 {
     PatronCreated CreatePatron(CreatePatronInput input);
+
+    HoldHttpResult PlaceHttpHold(string patronId, string body);
 
     Result<BookPlacedOnHold, PlaceOnHoldRejection> PlaceOnHold(PlaceOnHoldInput input);
 }
@@ -136,6 +139,16 @@ public static class LendingModule
         {
             // G5: recorded at the face before the transaction, as CreatePatron is.
             _recorder.Record(new FlowMessage("actor", "patron", "call", "PlaceOnHold", null));
+            return RunPlaceOnHold(input);
+        }
+
+        public HoldHttpResult PlaceHttpHold(string patronId, string body)
+        {
+            return PlaceHold.Handle(patronId, body, _recorder, RunPlaceOnHold);
+        }
+
+        private Result<BookPlacedOnHold, PlaceOnHoldRejection> RunPlaceOnHold(PlaceOnHoldInput input)
+        {
             return _lending.Ports.Transaction.Run(() => PlaceOnHoldUseCase.Run(input, _patron));
         }
 

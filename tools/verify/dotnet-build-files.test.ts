@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -349,4 +349,45 @@ test('only a module\'s TestAccess.cs grants internals, and only to Library.Tests
   assert.deepEqual(placed('src/Library.Lending/TestAccess.cs', '[assembly: InternalsVisibleTo("Library.Catalogue")]'), ['1: InternalsVisibleTo'])
   assert.deepEqual(placed('src/Library.Lending/TestAccess.cs', grant + '\n[assembly: InternalsVisibleTo("Library")]'), ['3: InternalsVisibleTo'])
   assert.deepEqual(placed('src/Library.Lending/TestAccess.cs', '[assembly: InternalsVisibleToAttribute("Library.Tests")]'), ['1: InternalsVisibleTo'])
+})
+
+test('D-1: only the pinned demo project can name the reviewed HTTP framework', () => {
+  const host = 'demo/Library.Demo/Library.Demo.csproj'
+  const domain = 'src/A/A.csproj'
+  const framework = '<FrameworkReference Include="Microsoft.AspNetCore.App" />'
+  const xml = (item: string) => '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup>' + item + '</ItemGroup></Project>'
+  const problems = (file: string, item: string) => checkProject(xml(item), () => false, file)
+  assert.deepEqual(problems(host, framework), [])
+  assert.equal(problems(domain, framework).length, 1)
+  assert.equal(problems(host, framework.replace('AspNetCore.App', 'WindowsDesktop.App')).length, 1)
+  assert.equal(problems(host, framework.replace(' />', ' Condition="true" />')).length, 1)
+  assert.equal(problems(host, framework + framework).length, 1)
+  assert.equal(problems(host, '').length, 1)
+
+  const refer = xml('<ProjectReference Include="../../' + host + '" />')
+  const tests = 'tests/Library.Tests/Library.Tests.csproj'
+  const { root, pins } = tree({ [host]: xml(framework), [domain]: refer, [tests]: refer })
+  try {
+    for (const [file, text] of [[host, xml(framework)], [domain, refer], [tests, refer]] as const) {
+      pins[file] = createHash('sha256').update(text).digest('hex')
+    }
+    const violations = checkDotnetTree(root, pins)
+    assert.deepEqual(violations.map(row => [row.rule, row.file]), [['NET-project', domain]])
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('D-1: only the host transport can defer HTTP I/O', () => {
+  const entry = 'demo/Library.Demo/Program.cs'
+  const sample = 'demo/Library.Demo/HoldSample.cs'
+  const domain = 'src/Library.Lending/Program.cs'
+  for (const word of ['async', 'await', 'Task']) {
+    assert.deepEqual(checkCSharpPlacement(entry, word), [])
+    assert.equal(checkCSharpPlacement(sample, word)[0]?.rule, 'CS-synchronous')
+    assert.equal(checkCSharpPlacement(domain, word)[0]?.rule, 'CS-synchronous')
+  }
+  assert.equal(checkCSharpPlacement(entry, 'ThreadPool')[0]?.rule, 'CS-synchronous')
+  const owner = 'demo/Library.Demo/LibraryThread.cs'
+  assert.deepEqual(checkCSharpPlacement(owner, 'Thread Task'), [])
+  assert.equal(checkCSharpPlacement(owner, 'ThreadPool')[0]?.rule, 'CS-synchronous')
+  for (const other of [entry, sample, domain]) assert.equal(checkCSharpPlacement(other, 'Thread')[0]?.rule, 'CS-synchronous')
 })
