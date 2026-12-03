@@ -113,6 +113,7 @@ declare module 'node:util' {
 // J07-3: the patron-profile web layer serves its routes (G2 allows node:http in web/ only).
 declare module 'node:http' {
   interface IncomingMessage {
+    readonly headers: { host?: string; origin?: string }
     readonly method: string | undefined
     readonly url: string | undefined
     setEncoding(encoding: 'utf8'): void

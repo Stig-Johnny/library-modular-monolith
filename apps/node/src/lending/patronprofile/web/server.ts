@@ -18,9 +18,13 @@ function respond(
   response: ServerResponse,
   status: number,
   body: string,
+  contentType = 'application/json',
 ): void {
   const headers: Record<string, string> =
-    body === '' ? {} : { 'content-type': 'application/json' }
+    body === '' ? {} : { 'content-type': contentType }
+  headers['cache-control'] = 'no-store'
+  headers['x-content-type-options'] = 'nosniff'
+  headers['x-frame-options'] = 'DENY'
   response.writeHead(status, headers)
   response.end(body)
 }
@@ -38,10 +42,10 @@ function handleRequest(
   const method = request.method
   const url = request.url
   let finished = false
-  const finish = (status: number, body: string): void => {
+  const finish = (status: number, body: string, contentType?: string): void => {
     if (finished) return
     finished = true
-    respond(response, status, body)
+    respond(response, status, body, contentType)
   }
   if (method === undefined || url === undefined) {
     finish(400, JSON.stringify({ reason: 'malformed request' }))
@@ -66,6 +70,8 @@ function handleRequest(
       return
     }
     const httpRequest: HttpRequest = {
+      host: request.headers.host,
+      origin: request.headers.origin,
       method,
       path: pathOf(url),
       body,
@@ -76,7 +82,7 @@ function handleRequest(
     } catch {
       result = { status: 500, body: INTERNAL_ERROR }
     }
-    finish(result.status, result.body)
+    finish(result.status, result.body, result.contentType)
   })
 }
 
