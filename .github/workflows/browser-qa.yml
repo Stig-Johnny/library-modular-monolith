@@ -1,0 +1,37 @@
+name: Demo browser QA
+on:
+  push:
+    branches: [feat/178-browser-qa]
+permissions: {}
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Check the reviewed demo in a desktop and a touch viewport
+        env:
+          REVIEWED_SHA: 54e8b7c10f4fed5441d1b5c0c35798ac9a357c88
+        run: |
+          set -euo pipefail
+          echo "Reviewing $REVIEWED_SHA on image $ImageVersion"
+          google-chrome --version
+          chromedriver --version
+          mkdir /tmp/demo-qa-source
+          git archive "$REVIEWED_SHA" | tar -x -C /tmp/demo-qa-source
+          cp .github/browser-qa.py /tmp/browser-qa.py
+          sudo useradd --create-home --shell /bin/bash browserqa
+          sudo unshare --net bash -ceu '
+            ip link set lo up
+            cd /tmp/demo-qa-source
+            exec runuser -u browserqa -- env -i HOME=/home/browserqa PATH=/usr/bin:/bin LANG=C.UTF-8 python3 /tmp/browser-qa.py "$1"
+          ' -- "$(command -v node)"
