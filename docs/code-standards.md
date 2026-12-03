@@ -18,6 +18,7 @@ summary and motivation; `node tools/verify/all.ts --without worker` leaves out o
 
 | Rule | Gate | Kind | Rule ids |
 |---|---|---|---|
+| The container diagram identifies each shipped app and its entry-point file | G1 | design | `G1-container` |
 | Imports follow the module, component and layer diagrams; every file sits in the source layout; no import cycle | G1, G2 | design | `G1-source-layout`, `G1-module-edge`, `G1-past-face`, `G1-component-edge`, `G1-cycle`, `G2-own-face`, `G2-layer-edge` |
 | The import scanner fails closed (what it cannot read, packages, dynamic loading, regex literals); manifests and database factories are imported only where the design says | G1, G2, G4 | design | `G1-scan`, `G2-scan`, `G4-scan`, `G1-loading`, `G1-manifest-import`, `G1-database-import` |
 | Built-ins only where [layers](architecture/layers.md) allows them (`node:fs` only in `main.ts`, D46) | G2 | design | `G2-builtin` |

@@ -61,16 +61,6 @@
   },
   {
     "files": [
-      "tools/verify/contracts.ts",
-      "tools/verify/contracts.ts"
-    ],
-    "fingerprint": "60abc8d2",
-    "owner": "Claude (lead)",
-    "rationale": "Written before G6 existed; refactor tracked in #27 (the tokenizer fails closed, so its refactor gets its own review).",
-    "expires": "2026-12-31"
-  },
-  {
-    "files": [
       "tools/verify/engine/sql-statement.ts",
       "tools/verify/engine/sql-statement.ts"
     ],

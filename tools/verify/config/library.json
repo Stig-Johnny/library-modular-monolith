@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "roots": {
+    "apps": "apps",
     "nodeSource": "apps/node/src",
     "nodeTests": "apps/node/test",
     "dotnet": "apps/dotnet",

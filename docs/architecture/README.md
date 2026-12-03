@@ -5,8 +5,7 @@ status: reviewed 2026-11-26
 
 # Architecture
 
-Read top-down: C4 context and container first (documentation only), then the **contracts** that the
-gates enforce.
+Start with the system context, then the two ways to run the library. CI checks the container view against the shipped apps and their entry-point files.
 
 ## C4 level 1: system context
 
@@ -22,22 +21,20 @@ No external systems: the original has none either (fees and notifications are ou
 
 ## C4 level 2: containers
 
+Run either implementation. Each runs the catalogue and lending modules in one process, with an in-process event bus and a SQLite file per module. The app boxes show the files that wire those modules together.
+
 ```mermaid
 flowchart TB
-  user([Patrons and librarians]) -- "HTTP / JSON" --> http
-  subgraph proc [One Node 24 process]
-    http[node:http server]
-    catalogue[catalogue module]
-    lending[lending module]
-    bus[event bus and outbox dispatcher]
-    scheduler[daily scheduler]
-  end
-  catalogue --- cdb[(catalogue.db)]
-  lending --- ldb[(lending.db)]
+  %% contract: containers
+  node["Node 24<br/>apps/node/src/main.ts"]
+  dotnet["C# / .NET 10<br/>apps/dotnet/src/Library/Main.cs"]
+  node --> catalogueDb[(catalogue.db)]
+  node --> lendingDb[(lending.db)]
+  dotnet --> catalogueDb
+  dotnet --> lendingDb
 ```
 
-**One deployable.** Two modules, two database files, one in-process event bus. That is the whole
-"modular monolith": the modules are separated by contracts, not by a network.
+Open [`createLibrary`](../../apps/node/src/main.ts) or [`LibraryMain.CreateLibrary`](../../apps/dotnet/src/Library/Main.cs) to follow startup.
 
 ## C4 level 3: the contracts
 

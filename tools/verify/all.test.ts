@@ -75,7 +75,7 @@ test('E: the real repository parses its contracts and passes', () => {
   // J06: the real src/ grows job by job, so the built counts move. Every gate must still pass,
   // and each contract is reported with its full number of edges.
   assert.deepEqual(result.lines.slice(0, 2), [
-    'contracts: 12 parsed',
+    'contracts: 13 parsed',
     'G1: 0 violation(s); G2: 0 violation(s); G3: 0 violation(s); G4: 0 violation(s); G6: 0 violation(s); G8: 0 violation(s)',
   ])
   const design = result.lines.slice(2)

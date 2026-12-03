@@ -75,6 +75,7 @@ overruled.
 | D61 | Retire the V-7 migration harness (#167) | The owner approved merging [Step 5](https://github.com/Stig-Johnny/library-modular-monolith/pull/166) with **"ok. lets merge"**, then requested **"ok. do next"** and a review of repository complexity and verbosity. Keep the behavioral fixtures and report the lasting cost in the verification budget. | **Owner**, 2026-12-02 |
 | D62 | Bring the reader guides forward (V-12, #169) | The owner approved the V-7 Step 6 merge with **"ok. lets merge"**. After reviewing the maintenance cost, the owner requested **"lets make this more human friendly"**. Shorten the verification and worker guides before V-10 and V-11. Keep technical references and job evidence accessible. | **Owner**, 2026-12-02 |
 | D63 | Check publisher ownership (V-10, #171) | The owner approved V-10 in one PR with **"ok"**. Keep the existing wiring and check publisher requests in both ports. | **Owner**, 2026-12-03 |
+| D64 | Check the C4 container diagram (V-11, #173) | The owner approved the V-11 recommendation with **"ok, lets follow your recommendations"**. Show Node and C# as alternative implementations and check their documented entry files in the existing verifier. | **Owner**, 2026-12-03 |
 
 ## Review round, 2026-11-26
 
