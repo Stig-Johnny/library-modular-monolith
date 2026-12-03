@@ -9,36 +9,25 @@ import {
   type Row,
 } from '../../../commons/index.ts'
 import { patronIdOf } from '../../patron/index.ts'
-import type {
-  CheckoutStatus,
-  HoldStatus,
-  SheetCheckout,
-  SheetHold,
+import {
+  isCheckoutStatus,
+  isHoldStatus,
+  type CheckoutStatus,
+  type HoldStatus,
+  type SheetCheckout,
+  type SheetHold,
 } from '../domain/index.ts'
 import type { Sheet } from '../application/ports.ts'
 
 function holdStatusOf(row: Row): HoldStatus {
   const status = readText(row, 'status')
-  if (
-    status === 'Active' ||
-    status === 'Canceled' ||
-    status === 'Expired' ||
-    status === 'CheckedOut'
-  ) {
-    return status
-  }
+  if (isHoldStatus(status)) return status
   throw new RowShapeError('status', 'a hold status', status)
 }
 
 function checkoutStatusOf(row: Row): CheckoutStatus {
   const status = readText(row, 'status')
-  if (
-    status === 'CheckedOut' ||
-    status === 'Returned' ||
-    status === 'Overdue'
-  ) {
-    return status
-  }
+  if (isCheckoutStatus(status)) return status
   throw new RowShapeError('status', 'a checkout status', status)
 }
 

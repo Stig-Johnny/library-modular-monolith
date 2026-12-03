@@ -80,6 +80,20 @@ public sealed class CatalogueTests
         Assert.AreEqual(result.Value.Id.Value, rows[0]["id"]);
     }
 
+    [TestMethod(DisplayName = "S2: an unknown copy type is rejected without adding an instance")]
+    public void S2UnknownCopyTypeIsRejectedWithoutAddingAnInstance()
+    {
+        (CatalogueFacade app, CatalogueDatabase opened) = CreateApp();
+        AddSampleBook(app);
+        Result<BookInstance, AddBookInstanceRejection> result = app.AddBookInstance(
+            new AddBookInstanceInput("123456789X", "Rare", "branch-1"));
+        Assert.IsFalse(result.IsOk);
+        Assert.IsInstanceOfType<RejectedInput>(result.Error);
+        Assert.AreEqual("bookType", ((RejectedInput)result.Error).Error.Field);
+        Assert.AreEqual(0, opened.Capability.Sql($"SELECT id FROM catalogue_book_instance").Rows.Count);
+        Assert.AreEqual(0, opened.Ports.Outbox.Due(0).Count);
+    }
+
     [TestMethod(DisplayName = "S2: an instance for an unknown ISBN is rejected")]
     public void S2AnInstanceForAnUnknownIsbnIsRejected()
     {
