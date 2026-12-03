@@ -3,6 +3,8 @@
 // devDependency). Only what the code calls is declared; a new API is added here with its caller.
 // Signatures follow the Node 24 documentation.
 
+declare const Buffer: { byteLength(text: string, encoding: 'utf8'): number }
+
 declare module 'node:assert/strict' {
   type AssertPredicate = RegExp | (new (...args: never[]) => Error) | ((error: unknown) => boolean)
   interface Assert {

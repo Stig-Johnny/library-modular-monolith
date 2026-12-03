@@ -3,8 +3,8 @@ import { readdirSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
-import { checkOwnedStatement } from './engine/sql-statement.ts'
 import { checkData } from './g4-data.ts'
+import { checkOwnedStatement } from './engine/sql-statement.ts'
 import type { Violation } from './gate.ts'
 
 const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')
@@ -395,4 +395,14 @@ test('G4 reads grouped tables, subqueries and window clauses against the diagram
   for (const sql of ['SELECT 1' + String.fromCharCode(0), "SELECT 'a" + String.fromCharCode(127) + "'"]) {
     assert.deepEqual(findings(sql), ['SQL G4 cannot analyse (control character)'])
   }
+})
+
+test('a numeric exponent is part of the number and a dollar sign is part of the table name', () => {
+  const violations: Violation[] = []
+  const owners = new Map([['e2', 'metrics'], ['shelf$2', 'catalogue']])
+  checkOwnedStatement('SELECT 1.e2 FROM shelf$2', 'book', 'query.ts', 1, new Set(), owners, violations, 'data.md')
+  assert.deepEqual(violations, [{
+    gate: 'G4', rule: 'G4-table-owner', file: 'query.ts', line: 1,
+    message: 'table of another owner: shelf$2 (owned by catalogue)',
+  }])
 })

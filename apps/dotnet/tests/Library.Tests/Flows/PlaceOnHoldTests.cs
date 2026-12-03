@@ -1,6 +1,7 @@
 using Library.Commons;
 using Library.Lending.DailySheet;
 using Library.Lending.Patron;
+using Library.Lending.PatronProfile;
 using Library.Tests.Support;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Library.Tests.Support.TestIds;
@@ -9,11 +10,7 @@ using BookId = Library.Catalogue.BookId;
 
 namespace Library.Tests.Flows;
 
-// Flow: docs/architecture/flows/place-on-hold.md. The lead's tests for P9-5 (D35), ported from
-// apps/node/test/flows/place-on-hold.test.ts with the same names and values. J07-4: the recording test
-// calls the use case (from-use-case mode, D41: C# has no HTTP endpoint until D-2); the recorder logs the flow
-// (G5) to the shared directory, and the flows step compares it with the diagram after all tests (D45; C#
-// does not compare inline); the final state is asserted as well. The rejection test records nothing.
+// The HTTP handler records the first two arrows in place-on-hold.md. G5 checks the whole flow.
 [TestClass]
 public sealed class PlaceOnHoldTests : LibraryFlowTest
 {
@@ -26,9 +23,9 @@ public sealed class PlaceOnHoldTests : LibraryFlowTest
         PatronId patronId = library.Lending.CreatePatron(new CreatePatronInput(PatronType.Regular)).PatronId;
 
         library.RecordFlow("place-on-hold");
-        Result<BookPlacedOnHold, PlaceOnHoldRejection> placed =
-            library.Lending.PlaceOnHold(new PlaceOnHoldInput(patronId, copy, 3));
-        Assert.IsTrue(placed.IsOk, "expected the hold to be placed");
+        string body = "{\"bookId\":\"" + copy.Value + "\",\"libraryBranchId\":\"branch-1\",\"numberOfDays\":3}";
+        HoldHttpResult placed = library.Lending.PlaceHttpHold(patronId.Value, body);
+        Assert.AreEqual(200, placed.Status);
         library.Drain();
 
         long till = clock.Now() + 3 * Day;

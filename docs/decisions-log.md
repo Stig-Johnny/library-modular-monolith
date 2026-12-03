@@ -78,6 +78,7 @@ overruled.
 | D64 | Check the C4 container diagram (V-11, #173) | The owner approved the V-11 recommendation with **"ok, lets follow your recommendations"**. Show Node and C# as alternative implementations and check their documented entry files in the existing verifier. | **Owner**, 2026-12-03 |
 | D65 | Bring the recorded frontend forward (#176) | The owner asked whether the diagrams, two backends and frontend were getting enough attention, then approved the replay with **"ok. you drive this"**. Start with one duplicate-hold page using real recordings. J07-6 stays open for its SQLite acceptance decision (#175). | **Owner**, 2026-12-03 |
 | D66 | First live demo (#178) | The owner accepted the recommendation to check the replay and carry one hold from the page through Node and C# with **"ok. you drive"**. Start with the existing Node route. D44 governs the C# host. | **Owner**, 2026-12-03 |
+| D67 | Deliver the remaining demo and blueprint work | The owner selected **“Finish all the items listed”** and **“Merge reviewed green PRs”**. Each in-scope PR can merge after an independent reviewer approves its exact head and both required CI jobs pass. The owner retains infrastructure, credentials and spending decisions. D44 governs the [local C# host](security/aspnet-hold-host.md). | **Owner**, 2026-12-03 |
 
 ## Review round, 2026-11-26
 
