@@ -79,11 +79,11 @@ public static class LibraryMain
         SwitchingFlowRecorder recorder = new SwitchingFlowRecorder(dependencies.FlowLogDirectory, dependencies.LiveRecorder);
 
         CatalogueDatabase catalogueDatabase =
-            CatalogueModule.OpenCatalogue(dependencies.CatalogueDatabase);
+            CatalogueDatabase.OpenCatalogue(dependencies.CatalogueDatabase);
         LendingDatabase? lendingDatabase = null;
         try
         {
-            lendingDatabase = LendingModule.OpenLending(dependencies.LendingDatabase);
+            lendingDatabase = LendingDatabase.OpenLending(dependencies.LendingDatabase);
 
             Dictionary<string, ModulePorts> modules =
                 new Dictionary<string, ModulePorts>(StringComparer.Ordinal)

@@ -22,17 +22,15 @@ public sealed class LendingDatabase : IDisposable
         Ports = ports;
     }
 
-    public OwnerSql Patron { get; }
+    internal OwnerSql Patron { get; }
 
-    public OwnerSql Book { get; }
+    internal OwnerSql Book { get; }
 
-    public OwnerSql Dailysheet { get; }
+    internal OwnerSql Dailysheet { get; }
 
     public ModulePorts Ports { get; }
 
-    // Named OpenLending, not Open: the repository gate allows a member call named Open only in this file,
-    // and the module's face (LendingModule.cs) calls it.
-    internal static LendingDatabase OpenLending(string path, Manifest manifest)
+    public static LendingDatabase OpenLending(string path)
     {
         SqliteDatabase database = SqliteDatabase.Open(path);
 
@@ -79,7 +77,7 @@ public sealed class LendingDatabase : IDisposable
 
             Transaction transaction = StatementStores.CreateControlledTransaction(database.Controls);
 
-            ModulePorts ports = new ModulePortSet(manifest, outbox, receipts, transaction);
+            ModulePorts ports = new ModulePortSet(LendingModule.LendingManifest, outbox, receipts, transaction);
             return new LendingDatabase(database, patron, book, dailysheet, ports);
         }
         catch

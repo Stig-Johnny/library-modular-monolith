@@ -7,6 +7,7 @@ type Problem = { problem: string }
 
 export type DotnetLayout = {
   projectModules: ReadonlyMap<string, string>
+  domainModules: ReadonlySet<string>
   componentContracts: ReadonlyMap<string, string>
   manifestFiles: readonly string[]
   mainFile: string
@@ -118,7 +119,7 @@ export function configuredDotnetLayout(config: LibraryConfig, factorySuffix: str
   }
 
   return {
-    projectModules, componentContracts, manifestFiles: manifests,
+    projectModules, domainModules: new Set(domains.map(domain => domain.id)), componentContracts, manifestFiles: manifests,
     mainFile: composition.dotnetProject + '/' + composition.dotnetEntry,
     tableListFile: kernel.dotnetProject + '/' + kernel.dotnetTableFile,
     namespaceExample: composition.dotnetProject + '.X', placeOf, namespacePlace, tierOf,
