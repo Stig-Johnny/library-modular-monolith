@@ -553,7 +553,7 @@ test('P9-6 review R10: using static, a using alias and global:: are references; 
   assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static object? Find(Probe? hold) => hold?.Book.LendingBook;')), [])
 })
 
-test('#99: a designed component edge admits public types and refuses the other component’s adapters', () => {
+test('#99: a designed component edge admits public types and refuses internal adapters', () => {
   const file = 'Library.Lending/Book/Application/Probe.cs'
   const space = 'Library.Lending.Patron'
   const run = (directive: string, type: string) => extractTree({
@@ -569,13 +569,13 @@ test('#99: a designed component edge admits public types and refuses the other c
     ['using S = ' + space + '.Store;', 'S', 1],
   ] as const) {
     assert.deepEqual(run(directive, type), [{
-      file, line, rule: 'CS-component-edge', message: 'reference to another component’s internal type: ' + space + '.Store',
+      file, line, rule: 'CS-component-edge', message: 'reference to internal type of another component: ' + space + '.Store',
     }])
   }
   assert.deepEqual(run('using ' + space + ';', 'PatronId'), [])
 })
 
-test('#99: infrastructure cannot name another module’s database even as a type', () => {
+test('#99: infrastructure cannot name a foreign database factory even as a type', () => {
   const file = 'Library.Lending/Book/Infrastructure/Probe.cs'
   const factory = 'Library.Catalogue/CatalogueDatabase.cs'
   const result = extractTree({
@@ -584,7 +584,7 @@ test('#99: infrastructure cannot name another module’s database even as a type
     [file]: lines('using Library.Catalogue;', 'namespace Library.Lending.Book;', 'internal record Probe(CatalogueDatabase Db);'),
   })
   assert.deepEqual(result.violations, [{
-    file, line: 3, rule: 'CS-module-edge', message: 'reference to another module’s database factory: Library.Catalogue.CatalogueDatabase',
+    file, line: 3, rule: 'CS-module-edge', message: 'reference to database factory of another module: Library.Catalogue.CatalogueDatabase',
   }])
 })
 

@@ -409,6 +409,10 @@ function references(layout: DotnetLayout, source: Source, names: Names, violatio
       const rest = source.tokens[index + 1]?.value === '::' ? dottedName(source.tokens, index + 2) : segments.slice(1)
       resolved = resolve([...alias.split('.'), ...rest], '', true, names)
     } else if (resolved === null && !using && !global) {
+      // An unqualified method such as FindAvailableBook(...) can have the same name as an
+      // imported delegate. The method name is not a type use.
+      if (source.tokens[index + 1]?.value === '(' &&
+          !['new', 'is', 'case', '[', ':', ','].includes(source.tokens[index - 1]?.value ?? '')) return
       for (const space of imports) {
         const type = typeNamed(names, space, first)
         if (type !== undefined) {
@@ -826,11 +830,12 @@ function extractDiagrams(policy: DotnetExtractionPolicy, srcDir: string, contrac
           const key = `${reference.namespace}.${reference.type}`
           const owner = factories.get(key)
           const foreignFactory = owner !== undefined && owner !== from.module && source.file !== layout.mainFile
-          const peer = from.module === to.module && tier !== null && to.component !== null && tier.component !== to.component
+          const peer = from.module === to.module && from.component !== to.component && layerTypes.has(key) &&
+            !layout.manifestFiles.includes(source.file)
           if (!reported.has(key) && (foreignFactory || (peer && !publicTypes.has(key)))) {
             reported.add(key)
             const rule = foreignFactory ? 'CS-module-edge' : 'CS-component-edge'
-            const boundary = foreignFactory ? 'another module’s database factory' : 'another component’s internal type'
+            const boundary = foreignFactory ? 'database factory of another module' : 'internal type of another component'
             violations.push(violationAt(source, reference.offset, rule, `reference to ${boundary}: ${key}`))
           }
         }
