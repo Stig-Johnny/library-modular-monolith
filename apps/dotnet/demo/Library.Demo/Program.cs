@@ -23,9 +23,9 @@ internal static class Program
         });
         builder.Services.AddRoutingCore();
         await using WebApplication app = builder.Build();
-        object sync = new object();
+        using LibraryThread owner = new LibraryThread();
         var events = new DemoEvents();
-        HoldSample sample = new HoldSample(events.Publish);
+        HoldSample sample = await owner.Run(() => new HoldSample(events.Publish));
         try
         {
             app.Use(async (HttpContext context, RequestDelegate next) =>
@@ -45,31 +45,30 @@ internal static class Program
                 }
                 await next(context);
             });
-            RequestDelegate sampleRoute = context =>
+            RequestDelegate sampleRoute = async context =>
             {
-                if (context.Request.Path.Value != "/demo/sample") return UnknownRoute(context);
-                byte[] snapshot;
-                lock (sync)
+                if (context.Request.Path.Value != "/demo/sample") { await UnknownRoute(context); return; }
+                bool reset = context.Request.Method == "POST";
+                byte[] snapshot = await owner.Run(() =>
                 {
-                    if (context.Request.Method == "POST")
+                    if (reset)
                     {
                         HoldSample previous = sample;
                         sample = new HoldSample(events.Publish);
                         events.Clear();
                         previous.Dispose();
                     }
-                    snapshot = sample.Snapshot();
-                }
-                return Reply(context, 200, snapshot);
+                    return sample.Snapshot();
+                });
+                await Reply(context, 200, snapshot);
             };
             app.MapGet("/demo/sample", sampleRoute);
             app.MapPost("/demo/sample", sampleRoute);
-            app.MapGet("/demo/sheet", (RequestDelegate)(context =>
+            app.MapGet("/demo/sheet", (RequestDelegate)(async context =>
             {
-                if (context.Request.Path.Value != "/demo/sheet") return UnknownRoute(context);
-                byte[] sheet;
-                lock (sync) sheet = sample.Sheet();
-                return Reply(context, 200, sheet);
+                if (context.Request.Path.Value != "/demo/sheet") { await UnknownRoute(context); return; }
+                byte[] sheet = await owner.Run(() => sample.Sheet());
+                await Reply(context, 200, sheet);
             }));
             app.MapGet("/demo/events", (RequestDelegate)(context =>
                 context.Request.Path.Value == "/demo/events" ? events.Stream(context, app.Lifetime) : UnknownRoute(context)));
@@ -89,14 +88,12 @@ internal static class Program
                 string route = context.Request.Path.Value ?? "";
                 if (route.StartsWith("/profiles/", StringComparison.Ordinal))
                 {
-                    HoldHttpResult result;
-                    lock (sync) result = sample.PlaceHold(route, body);
+                    HoldHttpResult result = await owner.Run(() => sample.PlaceHold(route, body));
                     await Reply(context, result.Status, result.Reason is null ? null : HoldSample.Error(result.Reason));
                 }
                 else
                 {
-                    DemoResult result;
-                    lock (sync) result = sample.Command(route, body);
+                    DemoResult result = await owner.Run(() => sample.Command(route, body));
                     await Reply(context, result.Status, result.Body);
                 }
             };
@@ -111,7 +108,7 @@ internal static class Program
         }
         finally
         {
-            sample.Dispose();
+            await owner.Run(() => { sample.Dispose(); return true; });
         }
     }
 
