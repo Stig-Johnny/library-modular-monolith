@@ -7,7 +7,7 @@ export const BUILD_TARGET = { root: 'apps/dotnet', project: 'tests/Library.Tests
 
 // The standalone pre-build gate uses two reviewed documents from the same revision.
 const libraryHash = 'a441f4edead134b744f3e12353b50f419037afb9dbda5f000bddf335296530bc'
-const buildHash = 'acbf69ee043306414c6cafa24b47a81c81561caadb7845933c5723fb5c950d03'
+const buildHash = '0e8263e4ffb4440c0963935ac33be8d0b0c6e2953a02d908ea4fc8fe66781c3d'
 
 export function bindBuildTarget(libraryInput: unknown, readBuild: () => unknown) {
   const library = validateLibraryConfig(libraryInput, 'library')
