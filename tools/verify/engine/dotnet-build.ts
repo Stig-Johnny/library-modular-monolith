@@ -23,7 +23,9 @@ function placementFor(config: LibraryConfig, policy: BuildPolicy): Placement {
   const factories = new Set(domains.map(domain => source + '/' + domain.dotnetProject + '/' + domain.dotnetFactory))
   const deferredFile = kernelDir + rules.deferredWorkFile
   const deferredTypes = new Set(rules.deferredWorkTypes)
-  const transports = new Set(policy.hosts.map(host => host.project.slice(0, host.project.lastIndexOf('/') + 1) + host.transport))
+  const hostFile = (name: 'transport' | 'ownerThread') => new Set(policy.hosts.map(host => host.project.slice(0, host.project.lastIndexOf('/') + 1) + host[name]))
+  const transports = hostFile('transport')
+  const ownerThreads = hostFile('ownerThread')
   const asynchronous = new Set(['async', 'await', 'Task'])
   const sqlFiles = new Set(rules.sqlTextFiles.map(name => kernelDir + name))
   const driver = kernel.dotnetProject + '/' + rules.driverFile
@@ -54,7 +56,8 @@ function placementFor(config: LibraryConfig, policy: BuildPolicy): Placement {
       return part !== null && !projects.has(prefix + part.module) && part.name === part.module + factorySuffix
     },
     internals: file => moduleFile(file)?.name === internalsFile,
-    deferred: (file, word) => (file === deferredFile && deferredTypes.has(word)) || (transports.has(file) && asynchronous.has(word)),
+    deferred: (file, word) => (file === deferredFile && deferredTypes.has(word)) || (transports.has(file) && asynchronous.has(word))
+      || (ownerThreads.has(file) && (word === 'Thread' || word === 'Task')),
     sqlText: new Set([rules.sqlTextType, rules.appendLiteral, rules.appendFormatted]), sqlFiles,
     driverType: rules.driverType, driverFile: source + '/' + driver,
     methods: new Set([execute, prepare, rules.open]), open: rules.open,

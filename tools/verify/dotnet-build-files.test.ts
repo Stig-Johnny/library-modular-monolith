@@ -386,4 +386,8 @@ test('D-1: only the host transport can defer HTTP I/O', () => {
     assert.equal(checkCSharpPlacement(domain, word)[0]?.rule, 'CS-synchronous')
   }
   assert.equal(checkCSharpPlacement(entry, 'ThreadPool')[0]?.rule, 'CS-synchronous')
+  const owner = 'demo/Library.Demo/LibraryThread.cs'
+  assert.deepEqual(checkCSharpPlacement(owner, 'Thread Task'), [])
+  assert.equal(checkCSharpPlacement(owner, 'ThreadPool')[0]?.rule, 'CS-synchronous')
+  for (const other of [entry, sample, domain]) assert.equal(checkCSharpPlacement(other, 'Thread')[0]?.rule, 'CS-synchronous')
 })

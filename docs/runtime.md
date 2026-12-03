@@ -17,9 +17,9 @@ When a flow has the right messages but the wrong final state, check who writes t
   (ADR 0006).
 - Crash tests stop the dispatcher between handlers, after a handler's commit and before marking
   sent, and before a handler's commit. Each asserts no lost and no double effect.
-- **Two dispatchers on one outbox** (concurrency test 2) take no claim or lease: both may see the
-  same row. The guard is the receipt. Its insert fails on an existing `(eventId, handlerId)` (a
-  primary key in SQLite), which rolls the second run's effects back, so an effect still happens once.
+- Two dispatchers can see the same outbox row. SQLite reserves the writer before a dispatcher
+  checks the receipt. A competing writer can return `SQLITE_BUSY` before a handler runs. A later
+  pass skips committed receipts and delivers pending work.
 
 ## Commons: bus, outbox, dispatcher
 
@@ -125,8 +125,7 @@ J06 puts the commons ports on SQLite and builds the pilot slice. Rulings (owner,
   (small state changes). The publishers of events outside the slice (checkout, return, expiry,
   overdue) come in P4 and P5; until then nothing publishes them.
 - **Not in J06:** the `patronprofile` HTTP endpoint and the G5 recorder (J07; J06's flow tests
-  drive `patron`'s application API and assert final state only), the version-conflict test with
-  two dispatchers (J07), and replay or skip of dead letters (P3).
+  drive `patron`'s application API and assert final state only), the two-dispatcher test (J07), and replay or skip of dead letters (P3).
 
 | Job | Builds | Done when |
 |---|---|---|
@@ -138,7 +137,9 @@ J06 puts the commons ports on SQLite and builds the pilot slice. Rulings (owner,
 ## Concurrency: two different tests
 
 1. **Running today: duplicate hold.** Two patrons place a hold while the dispatcher is paused. Once it drains, the first patron keeps the hold and the second patron’s hold is canceled. A single dispatcher makes the message order reproducible. [Duplicate-hold diagram](architecture/flows/duplicate-hold.md)
-2. **Planned in J07-6: two dispatchers race.** The proposed test uses two connections and pauses both dispatchers after they read the same book version. The second write should raise `AggregateRootIsStale`. After a retry, the test should find the same final state as the duplicate-hold flow. The [existing book test](../apps/node/test/lending/book.test.ts) already checks that a stale write is refused. The [project plan](00-plan.md#the-demo-on-cloudflare-d41-d48) tracks the two-dispatcher scenario.
+2. **Two SQLite dispatchers (J07-6).** Dispatcher A holds the lending writer while handling the second patron’s hold. Dispatcher B tries to drain the same file through a separate connection. SQLite returns error 5 (`SQLITE_BUSY`) before B records a delivery. The same lock prevents B from recording a failed attempt, so the error reaches the caller. A finishes its pass, leaving `BookDuplicateHoldFound` pending. The caller retries B, which cancels the second patron’s hold and leaves the first patron’s hold active. [Node test](../apps/node/test/flows/duplicate-hold.test.ts) · [C# test](../apps/dotnet/tests/Library.Tests/Flows/DuplicateHoldTests.cs)
+
+The book repository also rejects a save that supplies an old version. The dispatcher reserves SQLite’s writer before reading that version, so the two-connection test exercises writer contention. [Node stale-save test](../apps/node/test/lending/book.test.ts) · [C# stale-save test](../apps/dotnet/tests/Library.Tests/Scenarios/LendingBookTests.cs)
 
 ## Test layers
 

@@ -46,7 +46,9 @@ for (const backend of backends) {
       assert.equal(malformed.status, 400)
       assert.deepEqual(await malformed.json(), { reason: 'unknown field: surprise' })
       assert.deepEqual((await snapshot()).state, before.state)
-      const tooLarge = await post(route, 'é'.repeat(33_000))
+      const tooLarge = await fetch(listener + route, {
+        method: 'POST', headers: { origin: listener }, body: 'é'.repeat(33_000),
+      })
       assert.equal(tooLarge.status, 413)
       const placed = await post(route, body)
       assert.equal(placed.status, 200)
