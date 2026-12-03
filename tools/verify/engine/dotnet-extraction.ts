@@ -396,16 +396,22 @@ function valueArgument(tokens: readonly CsToken[], index: number): boolean {
   if (!['(', ','].includes(tokens[index - 1]?.value ?? '') ||
       ![',', ')'].includes(tokens[index + 1]?.value ?? '')) return false
   let depth = 0
+  let end = index + 1
+  while (tokens[end] && !['>', ')', ']', '}', ';'].includes(elementAt(tokens, end).value)) end++
+  // A comma inside a generic type list can precede this name. A comparison in an earlier
+  // value argument has no closing type bracket before the surrounding call ends.
+  const insideAngles = tokens[end]?.value === '>'
   for (let at = index - 1; at > 0; at--) {
     const word = elementAt(tokens, at).value
-    if ([')', ']', '}', '>'].includes(word)) depth++
-    if (!['(', '[', '{', '<'].includes(word)) continue
+    if ([')', ']', '}'].includes(word)) depth++
+    if (word === '<' && depth === 0 && insideAngles) return false
+    if (!['(', '[', '{'].includes(word)) continue
     if (depth > 0) { depth--; continue }
     if (word !== '(') return false
     const caller = tokens[at - 1]
     if (['is', 'case', 'not', 'and', 'or'].includes(tokens[at - 2]?.value ?? '')) return false
     return caller?.value === '>' || (isIdentifier(caller) &&
-      !['typeof', 'sizeof', 'nameof', 'default', 'return', 'is', 'case', 'as', 'and', 'or', 'not'].includes(caller.value))
+      !['catch', 'typeof', 'sizeof', 'nameof', 'default', 'return', 'is', 'case', 'as', 'and', 'or', 'not'].includes(caller.value))
   }
   return false
 }

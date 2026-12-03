@@ -609,6 +609,7 @@ test('#99: imported types do not turn value declarations and local calls into co
       'public string FindAvailableBook() => this.PatronsAdapter;',
       'public string Invoke(string PatronsAdapter) => string.Concat(PatronsAdapter);',
       'public string Join(string PatronsAdapter) => string.Concat(PatronsAdapter, PatronsAdapter, PatronsAdapter);',
+      'public string Compare(int a, int b, string PatronsAdapter) => string.Concat(a < b, PatronsAdapter);',
       'public string Both() => string.Concat("", FindAvailableBook());', '}'),
   })
   assert.deepEqual(result.violations, [])
@@ -626,6 +627,17 @@ test('#99: constructors with initializers, type operators and generic type argum
     assert.deepEqual(result.violations, [{ file, line: 4, rule: 'CS-component-edge',
       message: 'reference to internal type of another component: Library.Lending.Patron.Store' }], expression)
   }
+})
+
+test('#99: a typed catch names a peer exception even with no variable', () => {
+  const file = 'Library.Lending/Book/Application/Probe.cs'
+  const result = extractTree({ ...GOOD,
+    'Library.Lending/Patron/Domain/Problem.cs': lines('namespace Library.Lending.Patron;', 'internal class Problem : System.Exception {}'),
+    [file]: lines('using Library.Lending.Patron;', 'namespace Library.Lending.Book;',
+      'internal class Probe { void Read() { try {} catch (Problem) {} } }'),
+  })
+  assert.deepEqual(result.violations, [{ file, line: 3, rule: 'CS-component-edge',
+    message: 'reference to internal type of another component: Library.Lending.Patron.Problem' }])
 })
 
 test('#99: inferring the database type still requires naming its factory', () => {
