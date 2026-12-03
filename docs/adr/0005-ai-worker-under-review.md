@@ -17,7 +17,7 @@ date: 2026-11-26
   owner's own, or Claude's as the owner's delegate under the rule at the top of the
   [decisions log](../decisions-log.md), recorded there. The owner merges.
 - Each worker patch's commit records its origin, sha256, requests and cost in a "Worker record"
-  paragraph; its only trailer is the co-author line ([worker](../worker.md)).
+  paragraph; its only trailer is the co-author line ([worker](../experiments/worker.md)).
 - **Data boundary:** the worker sees only this repo (public MIT port plus our design). Never customer
   data, secrets or private infrastructure. The model is chosen by data class: personal data would go
   only to a provider with an EU data processing agreement and no training, or a self-hosted model.
@@ -31,5 +31,5 @@ date: 2026-11-26
 - Verification is the bottleneck, by design. The gates in ADR 0004 are meant to make cheap code
   generation safer to accept; the P2 pilot measures whether they do (review minutes per change,
   defects found by gates versus review, false alarms).
-- The job ledger and the first-pass quality table in [worker](../worker.md) show cost, review
+- The job ledger and the first-pass quality table in [worker](../experiments/worker.md) show cost, review
   effort and review outcome per job.
