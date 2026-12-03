@@ -22,11 +22,11 @@ public sealed class LendingDatabase : IDisposable
         Ports = ports;
     }
 
-    public OwnerSql Patron { get; }
+    internal OwnerSql Patron { get; }
 
-    public OwnerSql Book { get; }
+    internal OwnerSql Book { get; }
 
-    public OwnerSql Dailysheet { get; }
+    internal OwnerSql Dailysheet { get; }
 
     public ModulePorts Ports { get; }
 

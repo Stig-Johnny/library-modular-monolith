@@ -126,7 +126,7 @@ const GOOD: Readonly<Record<string, string>> = {
     '',
     'namespace Library.Lending.Book;',
     '',
-    'internal sealed record LendingBook(PatronId By);',
+    'public sealed record LendingBook(PatronId By);',
   ),
   'Library.Lending/LendingModule.cs': lendingModule('["book"] = new string[] { "BookDuplicateHoldFound" },'),
   'Library.Lending/LendingDatabase.cs': lendingDatabase('', '"books"'),
@@ -551,6 +551,41 @@ test('P9-6 review R10: using static, a using alias and global:: are references; 
   assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static global::Book.LendingBook? Find() => null;')), [])
   // `hold?.Book.LendingBook` is a member of a value; without the ?. skip it would read as patron --> book.
   assert.deepEqual(violationsWith(PATRON_FILE, memberFile('Library.Lending.Patron', 'internal static object? Find(Probe? hold) => hold?.Book.LendingBook;')), [])
+})
+
+test('#99: a designed component edge admits public types and refuses the other component’s adapters', () => {
+  const file = 'Library.Lending/Book/Application/Probe.cs'
+  const space = 'Library.Lending.Patron'
+  const run = (directive: string, type: string) => extractTree({
+    ...GOOD,
+    'Library.Lending/Patron/Infrastructure/Store.cs': lines('namespace ' + space + ';', 'sealed class Store {}'),
+    [file]: lines(directive, 'namespace Library.Lending.Book;', 'internal record Probe(' + type + ' Current);'),
+  }).violations
+  for (const [directive, type, line] of [
+    ['using ' + space + ';', 'Store', 3],
+    ['', 'Patron.Store', 3],
+    ['using P = global::' + space + ';', 'P.Store', 3],
+    ['using P = ' + space + ';', 'P::Store', 3],
+    ['using S = ' + space + '.Store;', 'S', 1],
+  ] as const) {
+    assert.deepEqual(run(directive, type), [{
+      file, line, rule: 'CS-component-edge', message: 'reference to another component’s internal type: ' + space + '.Store',
+    }])
+  }
+  assert.deepEqual(run('using ' + space + ';', 'PatronId'), [])
+})
+
+test('#99: infrastructure cannot name another module’s database even as a type', () => {
+  const file = 'Library.Lending/Book/Infrastructure/Probe.cs'
+  const factory = 'Library.Catalogue/CatalogueDatabase.cs'
+  const result = extractTree({
+    ...GOOD,
+    [factory]: lines('namespace Library.Catalogue;', 'public sealed class CatalogueDatabase {}'),
+    [file]: lines('using Library.Catalogue;', 'namespace Library.Lending.Book;', 'internal record Probe(CatalogueDatabase Db);'),
+  })
+  assert.deepEqual(result.violations, [{
+    file, line: 3, rule: 'CS-module-edge', message: 'reference to another module’s database factory: Library.Catalogue.CatalogueDatabase',
+  }])
 })
 
 // G2 for C# (#94): Catalogue's application port and infrastructure adapter, for the layer fixtures.

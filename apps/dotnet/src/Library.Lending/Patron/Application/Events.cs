@@ -5,9 +5,9 @@ namespace Library.Lending.Patron;
 
 // The payload slices the book and daily-sheet components read. A missing field or a bad id is a
 // MalformedEvent from the shared Event helper, not a silent default.
-internal sealed record BookAndPatron(BookId BookId, PatronId PatronId);
+public sealed record BookAndPatron(BookId BookId, PatronId PatronId);
 
-internal sealed record BookPatronAndBranch(
+public sealed record BookPatronAndBranch(
     BookId BookId,
     PatronId PatronId,
     LibraryBranchId LibraryBranchId);
@@ -18,7 +18,7 @@ internal sealed record DuplicateHoldFound(
     PatronId SecondPatronId,
     LibraryBranchId LibraryBranchId);
 
-internal static class PatronEventFields
+public static class PatronEventFields
 {
     public static BookAndPatron ParseBookAndPatron(DomainEvent @event)
     {
@@ -35,7 +35,7 @@ internal static class PatronEventFields
             Events.EventField(@event, "libraryBranchId", LibraryBranchId.Of));
     }
 
-    public static DuplicateHoldFound ParseBookDuplicateHoldFound(DomainEvent @event)
+    internal static DuplicateHoldFound ParseBookDuplicateHoldFound(DomainEvent @event)
     {
         return new DuplicateHoldFound(
             Events.EventField(@event, "bookId", BookId.Of),

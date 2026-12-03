@@ -15,7 +15,7 @@ public sealed class CatalogueDatabase : IDisposable
         Ports = ports;
     }
 
-    public OwnerSql Capability { get; }
+    internal OwnerSql Capability { get; }
 
     public ModulePorts Ports { get; }
 

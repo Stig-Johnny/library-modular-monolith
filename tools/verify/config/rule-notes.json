@@ -183,12 +183,12 @@
     },
     {
       "id": "CS-module-edge",
-      "summary": "A C# reference between modules is an edge of the modules diagram",
+      "summary": "A C# reference between modules follows the modules diagram. Only the application entry may name a foreign module’s database factory",
       "motivatedBy": "modules.md contract (D39)"
     },
     {
       "id": "CS-component-edge",
-      "summary": "A C# reference between lending components is an edge of lending-components",
+      "summary": "A C# reference between lending components follows lending-components and names a public type of its peer",
       "motivatedBy": "lending-components contract (D39, D40)"
     },
     {
