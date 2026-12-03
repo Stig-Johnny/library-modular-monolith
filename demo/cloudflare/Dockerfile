@@ -11,6 +11,7 @@ ENTRYPOINT ["node","--disallow-code-generation-from-strings","demo/cloudflare/ba
 FROM mcr.microsoft.com/dotnet/aspnet@sha256:081617753619f9111e62790524909f9126e2a0fe3846dd0a25a4abd53be8b35f AS dotnet
 WORKDIR /opt/library
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
 COPY --from=node /opt/library/ ./
 COPY host/ ./host/
 ENV DOTNET_EnableDiagnostics=0 DOTNET_CLI_TELEMETRY_OPTOUT=1
