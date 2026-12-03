@@ -14,9 +14,11 @@ Both apps port the MIT-licensed Java library example by Jakub Pilimon and Bartł
 2. Follow a real error from a failed check to the rule it broke in the [verification guide](docs/verification/README.md#reading-a-failure).
 3. Read [finding F2 in the Java comparison](docs/java-reference/README.md#findings). In the original, canceling the second hold made the book available even though the first patron still held it.
 
-A sandboxed AI worker implements bounded jobs. The lead reviews every patch and records design decisions. The owner approves spending, credentials, infrastructure, third-party code and merges. [Worker guide](docs/worker.md) · [Decisions log](docs/decisions-log.md) · [Agent instructions](AGENTS.md)
+**Use this in another project.** Read the [principles](PRINCIPLES.md), copy the [starter](starter/README.md), and choose one interaction from the [contract guide](docs/contract-format.md).
 
 ## Where the code is
+
+Find a file or scenario test in the [generated repository map](docs/repo-map.md).
 
 Everything is on `main`; work arrives through reviewed pull requests, and no other branch is long-lived.
 
@@ -41,7 +43,7 @@ Storming, contracts kept as diagrams, gates that hold the code to them, and even
 Whether rules and tests-first make a low-cost model (DeepSeek) write code we keep (D19): across the
 J07 jobs so far, 552 worker lines had no finding above P3 at their first review, for USD 1.18 of model
 requests; across the C# port (P9), 0.37 findings per 100 lines. The per-phase summary, its baseline
-and every job are in [the worker page](docs/worker.md#summary-per-phase); updated by hand.
+and every job are in [the worker page](docs/experiments/worker.md#summary-per-phase); updated by hand.
 
 ## All documents
 
@@ -55,8 +57,8 @@ and every job are in [the worker page](docs/worker.md#summary-per-phase); update
 | [Verification](docs/verification/README.md) | Gates G1–G8, how each can fail, the test layers |
 | [Code standards](docs/code-standards.md) | What every change is held to, by the gates and by review |
 | [Java reference](docs/java-reference/README.md) | Scenarios to reproduce, and findings in the original |
-| [Worker](docs/worker.md) | How the AI worker is bounded, and what each job records |
-| [Decisions](docs/adr/) and [log](docs/decisions-log.md) | ADRs 0001–0007, and who decided what |
+| [Experiments](docs/experiments/README.md) | Worker VM, model costs and verifier budget |
+| [Decisions](docs/adr/) and [log](docs/decisions-log.md) | ADRs 0001–0008, and who decided what |
 
 ## Commands
 

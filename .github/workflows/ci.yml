@@ -137,6 +137,9 @@ jobs:
       - name: Gate the .NET build files (dotnet-sdk-review.md C8, D30, D31)
         run: node --disallow-code-generation-from-strings tools/verify/dotnet-build-files.ts
 
+      - name: Check the repository map
+        run: node --disallow-code-generation-from-strings tools/verify/repo-map.ts --check
+
       - name: Types (tsc --strict)
         env:
           NODE_DISABLE_COMPILE_CACHE: '1'
