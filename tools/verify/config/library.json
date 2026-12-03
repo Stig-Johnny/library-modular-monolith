@@ -98,6 +98,32 @@
       }
     ]
   },
+  "publishers": {
+    "nodeMember": "publisherFor",
+    "dotnetMember": "PublisherFor",
+    "nodeBus": "commons/bus.ts",
+    "dotnetBus": "Library.Commons/Bus.cs",
+    "sites": [
+      {
+        "module": "catalogue",
+        "component": "catalogue",
+        "nodeFile": "catalogue/index.ts",
+        "dotnetFile": "Library.Catalogue/CatalogueModule.cs"
+      },
+      {
+        "module": "lending",
+        "component": "book",
+        "nodeFile": "lending/book/index.ts",
+        "dotnetFile": "Library.Lending/Book/Application/Handlers.cs"
+      },
+      {
+        "module": "lending",
+        "component": "patron",
+        "nodeFile": "lending/patron/index.ts",
+        "dotnetFile": "Library.Lending/LendingModule.cs"
+      }
+    ]
+  },
   "layers": [
     {
       "id": "domain",

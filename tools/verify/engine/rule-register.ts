@@ -10,7 +10,7 @@ function register(gate: string, kind: RuleKind, names: string): void {
 register('G1', 'design', `G1-scan G1-source-layout G1-loading G1-manifest-import G1-database-import G1-module-edge
 G1-past-face G1-component-edge G1-cycle`)
 register('G2', 'design', `G2-scan G2-builtin G2-own-face G2-layer-edge`)
-register('G3', 'design', `G3-module-missing G3-manifest-shape G3-manifest-component G3-event-edge`)
+register('G3', 'design', `G3-module-missing G3-manifest-shape G3-manifest-component G3-event-edge G3-publisher-owner`)
 register('G4', 'design', `G4-scan G4-sql-tag G4-factory-call G4-sql-unreadable G4-table-owner`)
 register('G6', 'design', `G6-scan G6-clone G6-exception`)
 register('G7', 'design', `G7-reviewed-install`)
@@ -19,7 +19,7 @@ register('G8', 'worker', `G8-cast-reason G8-unused-export G8-assert-in-if`)
 register('G8', 'design', `G8-flow-log-writer G8-test-reads-only`)
 register('DOTNET', 'design', `CS-layout CS-unknown-name CS-module-edge CS-component-edge CS-event-edge CS-data-edge
 CS-layer-edge CS-builtin CS-file-types CS-refused-form CS-factory-sql CS-manifest-literal
-CS-table-list`)
+CS-table-list CS-publisher-owner`)
 register('DOTNET-TESTS', 'design', `CS-test-reads-only`)
 register('PARITY', 'design', `PARITY-unreadable PARITY-missing PARITY-exception`)
 register('BUILD-FILES', 'design', `NET-ancestor NET-tree NET-pin NET-project NET-lock CS-sqlite-extension CS-unsafe

@@ -178,6 +178,24 @@ test('P9-6: a C# tree that follows the contracts has the edges its names spell a
   ])
 })
 
+test('V-10: the lending module wires the patron publisher, never the book publisher', () => {
+  const file = 'Library.Lending/LendingModule.cs'
+  const manifest = GOOD[file]
+  assert.ok(manifest)
+  function check(expression: string) {
+    const source = manifest + lines('partial class Wiring {', '    object Make() => ' + expression + ';', '}')
+    return extractTree({ ...GOOD, [file]: source }).violations.filter(row => row.rule === 'CS-publisher-owner')
+  }
+  assert.deepEqual(check('bus.PublisherFor("lending", "patron")'), [])
+  assert.deepEqual(check('bus.PublisherFor("lending", "book")'), [{
+    file, rule: 'CS-publisher-owner', line: manifest.split('\n').length + 1,
+    message: 'requested publisher lending/book; this file may request lending/patron',
+  }])
+  for (const expression of ['bus.PublisherFor', 'bus.PublisherFor(module, "patron")']) {
+    assert.match(check(expression)[0]?.message ?? '', /direct call with two literal names/)
+  }
+})
+
 test('P9-6/D39: a module edge the modules diagram lacks fails at its file and line', () => {
   const result = extractTree({
     ...GOOD,

@@ -79,10 +79,7 @@ Rules the tests pin down:
 
 **Known limits (J05).**
 
-- Any code can call `publisherFor('lending', 'patron')`; nothing checks that the caller is that
-  component, or that a handler publishes only through its own module (a publish into another
-  module's outbox escapes the handler's transaction). A static check on `publisherFor` call sites
-  is tracked in #19.
+- The source gates check requests to the named publisher factory in both ports. They do not trace where a returned publish function is passed. Wiring and transaction tests cover its use.
 - A row's next attempt is the latest one scheduled for any of its handlers that is not
   dead-lettered, so backoff is per row; a handler that starts failing late may wait for another
   handler's longer delay.

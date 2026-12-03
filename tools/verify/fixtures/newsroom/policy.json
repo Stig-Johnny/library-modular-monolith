@@ -82,6 +82,13 @@
       }
     ]
   },
+  "publishers": {
+    "nodeMember": "writerFor",
+    "dotnetMember": "WriterFor",
+    "nodeBus": "shared-core/wire.ts",
+    "dotnetBus": "News.Core/Wire.cs",
+    "sites": []
+  },
   "layers": [
     {
       "id": "rules",

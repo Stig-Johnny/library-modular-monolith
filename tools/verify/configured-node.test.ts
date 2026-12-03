@@ -97,6 +97,12 @@ test('a change only to newsroom source trips the corresponding configured gate',
     assert.ok(gates.checkModules(src, contracts).some(v => v.rule === 'G1-past-face' && v.message.includes('feed.ts')))
     f.write('edition/proofs/work.ts', "import 'node:fs'\n")
     assert.ok(gates.checkLayers(src, contracts).some(v => v.rule === 'G2-builtin' && v.file === 'edition/proofs/work.ts'))
+    for (const request of ['bus.writerFor("press", "proof")', 'bus.writerFor', 'bus["writerFor"]']) {
+      f.write('edition/proofs/work.ts', request)
+      const finding = gates.checkEvents(src, contracts).find(row => row.rule === 'G3-publisher-owner')
+      assert.equal(finding?.file, 'edition/proofs/work.ts')
+      assert.match(finding?.message ?? '', /no publisher grant/)
+    }
     f.write('edition/routes.ts', 'export const bulletin = { sends: {}, receives: {} } as const\n')
     assert.ok(gates.checkEvents(src, contracts).some(v => v.rule === 'G3-event-edge' && v.message.includes('PaperLoaded')))
     f.write('edition/routes.ts', 'export const bulletin = []\n')

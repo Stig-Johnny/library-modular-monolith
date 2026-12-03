@@ -39,6 +39,7 @@ test('the shipped Node readers, gates and commands follow a reviewed policy chan
     const allowance = policy.dotnet.rootAllowances.find(item => item.module === 'lending')
     assert.ok(allowance)
     allowance.module = lending.id
+    for (const site of policy.publishers.sites) if (site.module === 'lending') site.module = lending.id
     policy.node.bindings.manifest = 'deliveries'
     policy.node.bindings.execute = 'runStatement'
     policy.node.bindings.prepare = 'compileStatement'

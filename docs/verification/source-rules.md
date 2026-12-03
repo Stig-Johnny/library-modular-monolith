@@ -181,7 +181,7 @@ either direction: a publish or handle edge in one and not the other, a component
 module, or an event listed twice. `module.ts` is imported only by its module's face and by
 `main.ts`; G2 allows it no built-in. At start-up `seal()` compares the handlers actually registered
 with the same manifests; at publish time `publish` refuses an event the manifest does not list for
-the publisher it names (J05). Which code may hold which publisher is tracked as an open check. See the [publisher identity limit](../runtime.md#commons-bus-outbox-dispatcher).
+the publisher it names (J05). Both source gates reserve the publisher factory name. A call must supply its file’s two literal owner names. The C# lending module wires the patron publisher. The [grants](../../tools/verify/config/library.json) list all six sites.
 
 **SQL (G4).** An owner runs SQL only through the capability its module's factory hands it, as a
 tagged template whose tag is a member named `sql`: `` db.sql`SELECT version FROM books WHERE id = ${id}` ``.

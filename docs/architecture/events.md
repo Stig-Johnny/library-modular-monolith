@@ -8,7 +8,8 @@ status: reviewed 2026-11-26
 `component --> Event` means the component publishes it; `Event --> component` means the component
 handles it. G3 compares this with each module's `module.ts` manifest and, at start-up, with the
 handlers actually registered; at publish time the bus refuses an event the manifest does not list
-for the publisher it names (which code may hold which publisher is not checked yet: plan row V-10).
+for the publisher it names. Both ports also check which source file requests each publisher.
+The [publisher grants](../../tools/verify/config/library.json) pair each wiring file with its module and component.
 
 ```mermaid
 flowchart LR

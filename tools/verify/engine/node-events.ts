@@ -1,8 +1,11 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { loadContracts, type Edge } from '../contracts.ts'
 import { sortViolations, type Violation } from '../gate.ts'
+import { parse, readPublisherRequests } from '../source.ts'
+import { filesUnder } from './source-files.ts'
+import { publisherProblem } from './publisher-owner.ts'
 import { ImportError } from '../scanned.ts'
 import type { LibraryConfig } from './config.ts'
 import { componentIds, flowchart } from './node-domain.ts'
@@ -79,6 +82,23 @@ export function configuredEvents(config: LibraryConfig) {
         compare(manifest[direction], expected, direction, (rule, line, message) => {
           violations.push({ gate: 'G3', file, rule, line, message })
         })
+      }
+    }
+    const publishers = config.publishers
+    const manifests = new Set(config.modules.domains.map(domain => domain.nodeDirectory + '/' + domain.nodeManifest))
+    for (const file of filesUnder(srcDir, '.ts')) {
+      // The exact manifest grammar above already rejects all executable code.
+      if (manifests.has(file)) continue
+      try {
+        const tree = parse(readFileSync(path.join(srcDir, file), 'utf8'), file)
+        const grant = publishers.sites.find(site => site.nodeFile === file)
+        readPublisherRequests(tree, publishers.nodeMember, file === publishers.nodeBus, (line, module, component) => {
+          const message = publisherProblem(grant, module, component)
+          if (message) violations.push({ gate: 'G3', rule: 'G3-publisher-owner', file, line, message })
+        })
+      } catch (error) {
+        if (!(error instanceof ImportError)) throw error
+        violations.push({ gate: 'G3', rule: 'G3-publisher-owner', file, line: error.line, message: error.message })
       }
     }
     return sortViolations(violations)

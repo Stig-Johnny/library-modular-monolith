@@ -88,6 +88,11 @@ test('B: each broken fixture reports exactly one violation', () => {
         message: 'manifest misses handler: BookReturned -> dailysheet',
       },
     },
+    {
+      name: 'wrong-publisher',
+      expected: { gate: 'G3', file: 'lending/book/index.ts', line: 2, rule: 'G3-publisher-owner',
+        message: 'requested publisher lending/patron; this file may request lending/book' },
+    },
     // Review additions: a template anywhere, a repeated component, and a missing manifest.
     {
       name: 'template-event',

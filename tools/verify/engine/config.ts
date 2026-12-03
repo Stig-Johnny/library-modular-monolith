@@ -41,6 +41,8 @@ const schema = record({
     kernel: record({ id, nodeDirectory: directory, nodeFace: tsFile, dotnetProject: dotted, dotnetTableFile: csFile }),
     domains: listOf(domain),
   }),
+  publishers: record({ nodeMember: nodeName, dotnetMember: identifier, nodeBus: relativePath, dotnetBus: relativePath,
+    sites: listOf(record({ module: id, component: id, nodeFile: relativePath, dotnetFile: relativePath })) }),
   layers: listOf(layer),
   node: record({
     bindings: record({ manifest: nodeName, publishes: nodeName, handles: nodeName, sqlTag: nodeName,
@@ -149,6 +151,19 @@ function validateModules(config: LibraryConfig): void {
     references(components, binding.dotnetComponentOrder, '.NET component order')
     references(binding.dotnetComponentOrder, components, '.NET component order')
     owners.push(...components)
+  }
+  const publishers = config.publishers
+  scopedFile(publishers.nodeBus, kernel.nodeDirectory, '.ts')
+  scopedFile(publishers.dotnetBus, kernel.dotnetProject, '.cs')
+  unique(publishers.sites.map(site => site.nodeFile), 'Node publisher sites')
+  unique(publishers.sites.map(site => site.dotnetFile), 'C# publisher sites')
+  for (const site of publishers.sites) {
+    const domain = domains.find(item => item.id === site.module)
+    if (!domain) throw new Error('unknown publisher module: ' + site.module)
+    const components = 'component' in domain.layout ? [domain.layout.component] : domain.layout.components.map(c => c.id)
+    references([site.component], components, site.module + ' publisher')
+    scopedFile(site.nodeFile, domain.nodeDirectory, '.ts')
+    scopedFile(site.dotnetFile, domain.dotnetProject, '.cs')
   }
   unique(owners, 'component owners')
   unique(diagrams, 'contract selectors')
