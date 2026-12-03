@@ -87,10 +87,10 @@ internal sealed class HoldSample : IDisposable, Clock, IdGenerator, FlowRecorder
     {
         string[] fields = route switch
         {
-            "/demo/books" => ["isbn", "title", "author"],
-            "/demo/copies" => ["isbn", "libraryBranchId"],
-            "/demo/patrons" => ["patronType"],
-            _ => [],
+            "/demo/books" => new string[] { "isbn", "title", "author" },
+            "/demo/copies" => new string[] { "isbn", "libraryBranchId" },
+            "/demo/patrons" => new string[] { "patronType" },
+            _ => Array.Empty<string>(),
         };
         if (fields.Length == 0) return Failure(404, "Unknown sample");
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
