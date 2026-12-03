@@ -14,7 +14,7 @@ public sealed class LendingOutboxContractTests : OutboxContract
 
     protected override OutboxStore CreateOutbox()
     {
-        LendingDatabase opened = LendingModule.OpenLending(":memory:");
+        LendingDatabase opened = LendingDatabase.OpenLending(":memory:");
         _opened.Add(opened);
         return opened.Ports.Outbox;
     }
@@ -33,7 +33,7 @@ public sealed class LendingReceiptContractTests : ReceiptContract
 
     protected override ReceiptStore CreateReceipts()
     {
-        LendingDatabase opened = LendingModule.OpenLending(":memory:");
+        LendingDatabase opened = LendingDatabase.OpenLending(":memory:");
         _opened.Add(opened);
         return opened.Ports.Receipts;
     }
@@ -52,7 +52,7 @@ public sealed class LendingTransactionContractTests : TransactionContract
 
     protected override TransactionPorts CreateTransaction()
     {
-        LendingDatabase opened = LendingModule.OpenLending(":memory:");
+        LendingDatabase opened = LendingDatabase.OpenLending(":memory:");
         _opened.Add(opened);
         return new TransactionPorts(opened.Ports.Transaction, opened.Ports.Outbox, opened.Ports.Receipts);
     }

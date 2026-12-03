@@ -119,7 +119,9 @@ events, data).
 | data, S-10 | Commons' `Tables.All` must list exactly the data contract's tables, as a literal (Node's S-10 test, which a C# test cannot run because it reads the contract) |
 
 On a designed component edge, C# callers may name the other component’s public types. The extractor
-checks names imported with `using`, qualified names and aliases. The module root wires its components’
+checks namespace-level type names imported with `using`, qualified names and aliases. It treats a name
+shared by public and internal generic arities as internal. The compiler checks member access across
+assemblies. The module root wires its components’
 internal adapters. Only the application entry may name a foreign module’s database factory. The compiler
 also limits the SQL capability properties to the owning assembly and its tests. [ADR 0008](../adr/0008-dotnet-port-layout.md)
 

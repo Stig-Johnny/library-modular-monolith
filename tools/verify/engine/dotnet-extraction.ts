@@ -409,13 +409,18 @@ function references(layout: DotnetLayout, source: Source, names: Names, violatio
       const rest = source.tokens[index + 1]?.value === '::' ? dottedName(source.tokens, index + 2) : segments.slice(1)
       resolved = resolve([...alias.split('.'), ...rest], '', true, names)
     } else if (resolved === null && !using && !global) {
-      // An unqualified method such as FindAvailableBook(...) can have the same name as an
-      // imported delegate. The method name is not a type use.
-      if (source.tokens[index + 1]?.value === '(' &&
-          !['new', 'is', 'case', '[', ':', ','].includes(source.tokens[index - 1]?.value ?? '')) return
+      const previous = source.tokens[index - 1]
+      const next = source.tokens[index + 1]?.value ?? ''
       for (const space of imports) {
         const type = typeNamed(names, space, first)
         if (type !== undefined) {
+          // A declared parameter or property names a value after its type. A method call can
+          // also share an imported type's name, including in an argument list.
+          if (isIdentifier(previous) && ['{', ';', ')', ',', '=', '=>'].includes(next) &&
+              !['as', 'is', 'not', 'or', 'and'].includes(previous.value)) continue
+          if (previous?.value === '=>' && next === ';') continue
+          if (next === '(' && !['new', 'is', 'case'].includes(previous?.value ?? '') &&
+              !type.endsWith('Attribute')) continue
           found.push({ namespace: space, type, member: segments.length > 1, offset: token.offset,
             value: segments.length > 1 || source.tokens[index - 1]?.value === 'new' })
         }
@@ -769,12 +774,14 @@ function extractDiagrams(policy: DotnetExtractionPolicy, srcDir: string, contrac
       .filter((file) => !file.includes('/') || layout.projectModules.has(elementAt(file.split('/'), 0)))
       .map((file) => readSource(layout, srcDir, file, violations))
     const names: Names = { known: new Set(), types: new Map() }
-    const publicTypes = new Set<string>()
+    const internalTypes = new Set<string>()
     for (const source of sources) {
       const declared = names.types.get(source.namespace) ?? new Set<string>()
       for (const type of source.types) {
         declared.add(type.name)
-        if (type.public) publicTypes.add(`${source.namespace}.${type.name}`)
+        // A short name can denote several generic arities. Treat it as internal across a
+        // component boundary whenever any declaration of that name is internal.
+        if (!type.public) internalTypes.add(`${source.namespace}.${type.name}`)
       }
       names.types.set(source.namespace, declared)
       const parts = source.namespace === '' ? [] : source.namespace.split('.')
@@ -832,7 +839,7 @@ function extractDiagrams(policy: DotnetExtractionPolicy, srcDir: string, contrac
           const foreignFactory = owner !== undefined && owner !== from.module && source.file !== layout.mainFile
           const peer = from.module === to.module && from.component !== to.component && layerTypes.has(key) &&
             !layout.manifestFiles.includes(source.file)
-          if (!reported.has(key) && (foreignFactory || (peer && !publicTypes.has(key)))) {
+          if (!reported.has(key) && (foreignFactory || (peer && internalTypes.has(key)))) {
             reported.add(key)
             const rule = foreignFactory ? 'CS-module-edge' : 'CS-component-edge'
             const boundary = foreignFactory ? 'database factory of another module' : 'internal type of another component'

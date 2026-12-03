@@ -334,7 +334,7 @@ public sealed class LendingBookTests
 
     private LendingDatabase Open()
     {
-        LendingDatabase opened = LendingModule.OpenLending(":memory:");
+        LendingDatabase opened = LendingDatabase.OpenLending(":memory:");
         _opened.Add(opened);
         return opened;
     }

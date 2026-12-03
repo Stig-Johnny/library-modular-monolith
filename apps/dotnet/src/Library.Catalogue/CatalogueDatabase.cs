@@ -19,9 +19,7 @@ public sealed class CatalogueDatabase : IDisposable
 
     public ModulePorts Ports { get; }
 
-    // Named OpenCatalogue, not Open: the repository gate allows a member call named Open only in this file,
-    // and the module's face (CatalogueModule.cs) calls it.
-    internal static CatalogueDatabase OpenCatalogue(string path, Manifest manifest)
+    public static CatalogueDatabase OpenCatalogue(string path)
     {
         SqliteDatabase database = SqliteDatabase.Open(path);
 
@@ -49,7 +47,7 @@ public sealed class CatalogueDatabase : IDisposable
             ReceiptStore receipts = StatementStores.CreateRefusingReceiptStore("catalogue");
             Transaction transaction = StatementStores.CreateControlledTransaction(database.Controls);
 
-            ModulePorts ports = new CataloguePorts(manifest, outbox, receipts, transaction);
+            ModulePorts ports = new CataloguePorts(CatalogueModule.CatalogueManifest, outbox, receipts, transaction);
             return new CatalogueDatabase(database, capability, ports);
         }
         catch

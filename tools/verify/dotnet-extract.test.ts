@@ -588,6 +588,42 @@ test('#99: infrastructure cannot name a foreign database factory even as a type'
   }])
 })
 
+test('#99: a public generic type cannot expose an internal peer type of the same name', () => {
+  const file = 'Library.Lending/Book/Application/Probe.cs'
+  const result = extractTree({ ...GOOD,
+    'Library.Lending/Patron/Domain/Detail.cs': lines('namespace Library.Lending.Patron;',
+      'internal class Detail {}', 'public class Detail<T> {}'),
+    [file]: lines('using Library.Lending.Patron;', 'namespace Library.Lending.Book;', 'internal record Probe(Detail Value);'),
+  })
+  assert.deepEqual(result.violations, [{ file, line: 3, rule: 'CS-component-edge',
+    message: 'reference to internal type of another component: Library.Lending.Patron.Detail' }])
+})
+
+test('#99: imported types do not turn value declarations and local calls into component references', () => {
+  const result = extractTree({ ...GOOD,
+    'Library.Lending/Patron/Infrastructure/Names.cs': lines('namespace Library.Lending.Patron;',
+      'internal class PatronsAdapter {}', 'internal delegate string FindAvailableBook();'),
+    'Library.Lending/Book/Application/Names.cs': lines('using Library.Lending.Patron;', 'namespace Library.Lending.Book;',
+      'internal class Probe {', 'public string PatronsAdapter { get; } = "";',
+      'public string Read(string PatronsAdapter) => PatronsAdapter;',
+      'public string FindAvailableBook() => this.PatronsAdapter;',
+      'public string Both() => string.Concat("", FindAvailableBook());', '}'),
+  })
+  assert.deepEqual(result.violations, [])
+})
+
+test('#99: inferring the database type still requires naming its factory', () => {
+  const file = 'Library.Lending/Book/Infrastructure/Probe.cs'
+  const result = extractTree({ ...GOOD,
+    'Library.Catalogue/CatalogueDatabase.cs': lines('namespace Library.Catalogue;',
+      'public class CatalogueDatabase { public static CatalogueDatabase OpenCatalogue(string path) => new(); }'),
+    [file]: lines('using Library.Catalogue;', 'namespace Library.Lending.Book;', 'internal class Probe {',
+      'void Read(string path) { var handle = CatalogueDatabase.OpenCatalogue(path); }', '}'),
+  })
+  assert.deepEqual(result.violations, [{ file, line: 4, rule: 'CS-module-edge',
+    message: 'reference to database factory of another module: Library.Catalogue.CatalogueDatabase' }])
+})
+
 // G2 for C# (#94): Catalogue's application port and infrastructure adapter, for the layer fixtures.
 const CATALOGUE_PORTS = { 'Library.Catalogue/Application/Ports.cs': lines('namespace Library.Catalogue;', '', 'internal interface Books', '{', '}') }
 const CATALOGUE_STORE = { 'Library.Catalogue/Infrastructure/Store.cs': lines('namespace Library.Catalogue;', '', 'internal sealed class BooksAdapter : Books', '{', '}') }

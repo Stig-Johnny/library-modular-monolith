@@ -23,7 +23,7 @@ public interface LendingFacade : BookQueries, PatronQueries, DailysheetQueries
 
 public static class LendingModule
 {
-    private static readonly Manifest LendingManifest = new Manifest(
+    internal static readonly Manifest LendingManifest = new Manifest(
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             ["patron"] = new string[]
@@ -64,11 +64,6 @@ public static class LendingModule
             },
             ["patron"] = new string[] { "BookDuplicateHoldFound" },
         });
-
-    public static LendingDatabase OpenLending(string path)
-    {
-        return LendingDatabase.OpenLending(path, LendingManifest);
-    }
 
     public static LendingFacade CreateLending(LendingDependencies dependencies)
     {

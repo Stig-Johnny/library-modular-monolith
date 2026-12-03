@@ -16,7 +16,14 @@ internal sealed record DuplicateHoldFound(
     BookId BookId,
     PatronId FirstPatronId,
     PatronId SecondPatronId,
-    LibraryBranchId LibraryBranchId);
+    LibraryBranchId LibraryBranchId)
+{
+    internal static DuplicateHoldFound Parse(DomainEvent @event) => new DuplicateHoldFound(
+        Events.EventField(@event, "bookId", BookId.Of),
+        Events.EventField(@event, "firstPatronId", PatronId.Of),
+        Events.EventField(@event, "secondPatronId", PatronId.Of),
+        Events.EventField(@event, "libraryBranchId", LibraryBranchId.Of));
+}
 
 public static class PatronEventFields
 {
@@ -32,15 +39,6 @@ public static class PatronEventFields
         return new BookPatronAndBranch(
             Events.EventField(@event, "bookId", BookId.Of),
             Events.EventField(@event, "patronId", PatronId.Of),
-            Events.EventField(@event, "libraryBranchId", LibraryBranchId.Of));
-    }
-
-    internal static DuplicateHoldFound ParseBookDuplicateHoldFound(DomainEvent @event)
-    {
-        return new DuplicateHoldFound(
-            Events.EventField(@event, "bookId", BookId.Of),
-            Events.EventField(@event, "firstPatronId", PatronId.Of),
-            Events.EventField(@event, "secondPatronId", PatronId.Of),
             Events.EventField(@event, "libraryBranchId", LibraryBranchId.Of));
     }
 

@@ -622,7 +622,7 @@ public sealed class LendingGapTests
 
     private App CreateApp()
     {
-        LendingDatabase opened = LendingModule.OpenLending(":memory:");
+        LendingDatabase opened = LendingDatabase.OpenLending(":memory:");
         _opened.Add(opened);
         FakeClock clock = new FakeClock(1000);
         List<DomainEvent> recorded = new List<DomainEvent>();
