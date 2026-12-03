@@ -475,6 +475,11 @@ test('C: each broken fixture reports exactly one violation', () => {
       expected: { gate: 'G1', file: 'catalogue/index.ts', line: 2, rule: 'G1-manifest-import',
         message: 'module.ts may not be re-exported: catalogue/module.ts' },
     },
+    {
+      name: 'face-default-exports-manifest',
+      expected: { gate: 'G1', file: 'catalogue/index.ts', line: 3, rule: 'G1-manifest-import',
+        message: 'module.ts may not be re-exported: catalogue/module.ts' },
+    },
     // Review addition: a manifest is never re-exported.
     {
       name: 'face-reexports-manifest',

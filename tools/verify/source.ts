@@ -546,10 +546,11 @@ export function readBoundTree<Name extends string>(sourceFile: TS.SourceFile, na
     if (ts.isImportDeclaration(node)) readImport(node)
     else if (ts.isImportEqualsDeclaration(node)) keywords.set(keywordOf(node, 'import', node.modifiers?.end), { refusal: 'unrecognised import' })
     else if (ts.isExportDeclaration(node)) readExport(node)
-    else if (ts.isExportAssignment(node) && ts.isIdentifier(node.expression)) {
-      localExports.push({ name: node.expression.text, line: lineOf(node.expression.end), typeOnly: false })
-    }
-    else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) readImportCall(node)
+    else if (ts.isExportAssignment(node)) {
+      let expression = node.expression
+      while (ts.isParenthesizedExpression(expression)) expression = expression.expression
+      if (ts.isIdentifier(expression)) localExports.push({ name: expression.text, line: lineOf(expression.end), typeOnly: false })
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) readImportCall(node)
     else if (ts.isImportTypeNode(node)) readImportType(node)
     else if (ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
       const start = keywordOf(node, 'import')
