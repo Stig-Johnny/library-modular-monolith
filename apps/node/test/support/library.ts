@@ -29,7 +29,7 @@ const SHARED_FLOW_LOGS = path.join(tmpdir(), 'library-flow-logs')
  * compare step; every other test gets a fresh directory of its own, removed on close, so no test can
  * read another test's log and no stray recording reaches the compare step.
  */
-export function openTestLibrary(options: { sharedFlowLogs: boolean } = { sharedFlowLogs: false }): {
+export function openTestLibrary(options: { sharedFlowLogs?: boolean; fileBackedLending?: boolean } = {}): {
   library: Library
   clock: FakeClock
   flowLogDir: string
@@ -45,7 +45,7 @@ export function openTestLibrary(options: { sharedFlowLogs: boolean } = { sharedF
   const flowLogDir = options.sharedFlowLogs ? SHARED_FLOW_LOGS : mkdtempSync(path.join(tmpdir(), 'flow-log-'))
   const opened = createLibrary({
     catalogueDatabase: ':memory:',
-    lendingDatabase: ':memory:',
+    lendingDatabase: options.fileBackedLending ? path.join(flowLogDir, 'lending.db') : ':memory:',
     clock,
     ids,
     flowLog: { dir: flowLogDir },
