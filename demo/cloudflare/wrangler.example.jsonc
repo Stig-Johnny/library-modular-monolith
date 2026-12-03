@@ -1,0 +1,24 @@
+{
+  // Release preparation replaces the account, image digests, SHA and hostname together.
+  // This template cannot publish the pilot's public address.
+  "name": "library-demo",
+  "main": "./worker.mjs",
+  "compatibility_date": "2026-12-03",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "limits": { "cpu_ms": 50 },
+  "assets": { "directory": "./release-assets", "binding": "ASSETS", "run_worker_first": true },
+  "version_metadata": { "binding": "VERSION" },
+  "vars": { "PILOT_OPEN": "no", "DEMO_HOST": "unconfigured.invalid", "RELEASE_SHA": "UNCONFIGURED" },
+  "durable_objects": { "bindings": [
+    { "name": "SESSIONS", "class_name": "Sessions" },
+    { "name": "NODE", "class_name": "NodeSample" },
+    { "name": "DOTNET", "class_name": "DotnetSample" }
+  ] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sessions", "NodeSample", "DotnetSample"] }],
+  "containers": [
+    { "class_name": "NodeSample", "scheduling_policy": "default", "instance_type": "lite", "max_instances": 2, "image": "registry.cloudflare.com/ACCOUNT/library-node@sha256:REVIEWED_DIGEST" },
+    { "class_name": "DotnetSample", "scheduling_policy": "default", "instance_type": "lite", "max_instances": 2, "image": "registry.cloudflare.com/ACCOUNT/library-dotnet@sha256:REVIEWED_DIGEST" }
+  ]
+}
