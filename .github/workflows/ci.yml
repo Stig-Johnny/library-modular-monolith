@@ -266,3 +266,19 @@ jobs:
           status="$(git_clean status --porcelain)"
           test "$status" = "?? .reviewed-nuget-feed/"
           node --disallow-code-generation-from-strings tools/verify/flows.ts --logs "$RUNNER_TEMP/tmp/library-flow-logs" --app dotnet=full
+
+      - name: Place a live hold against both backends
+        run: |
+          set -euo pipefail
+          qa=$(mktemp -d /tmp/library-http.XXXXXXXX)
+          mkdir -p "$qa/source" "$qa/runtime"
+          git archive HEAD | tar -x -C "$qa/source"
+          cp -R "$RUNNER_TEMP/dotnet/"{dotnet,host,shared} "$qa/runtime/"
+          cp -R "$RUNNER_TEMP/artifacts/bin/Library.Demo/release" "$qa/app"
+          chmod -R a+rX "$qa"
+          cd "$qa/source"
+          sudo unshare --net bash -ceu '
+            ip link set lo up
+            exec runuser -u nobody -- env -i HOME=/tmp PATH=/usr/bin:/bin LANG=C.UTF-8 DOTNET_EnableDiagnostics=0 \
+              bash scripts/ci/live-hold.sh "$1/runtime/dotnet" "$1/app/Library.Demo.dll" "$2"
+          ' -- "$qa" "$(command -v node)"

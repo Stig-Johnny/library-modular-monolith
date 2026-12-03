@@ -17,7 +17,8 @@ p { margin:.4rem 0 1rem }
 button { font:inherit; font-weight:600; padding:.6rem 1rem; border:1px solid #315c45; border-radius:4px; background:#195439; color:white; cursor:pointer }
 button:focus-visible { outline:3px solid #a95019; outline-offset:3px }
 button:disabled { opacity:.58; cursor:default }
-.actions { display:flex; flex-wrap:wrap; gap:.6rem }
+select { font:inherit; padding:.45rem; color:inherit; background:#fffef9; border:1px solid #315c45; border-radius:4px }
+.actions { align-items:center; display:flex; flex-wrap:wrap; gap:.6rem }
 #reset { background:#fffef9; color:#195439 }
 #status { min-height:1.5rem; margin:.75rem 0 }
 .grid { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(13rem,1fr); align-items:start; gap:1rem }
@@ -36,7 +37,7 @@ dd { margin:0; font-weight:650 }
 <main>
 <h1>Place a hold</h1>
 <p>Reserve <cite>Domain-Driven Design</cite> for three days. Follow the request from the patron’s profile to the daily sheet.</p>
-<div class="actions"><button id="hold" disabled>Place hold</button><button id="reset" disabled>New sample</button></div>
+<div class="actions"><label id="backend-choice" hidden>Backend <select id="backend"><option value="node">Node</option><option value="dotnet">C# / .NET</option></select></label><button id="hold" disabled>Place hold</button><button id="reset" disabled>New sample</button></div>
 <p id="status" role="status">Loading the sample…</p>
 <div class="grid">
 <section><h2 id="heading">Expected messages</h2><ol id="messages"></ol><a href="https://github.com/Stig-Johnny/library-modular-monolith/blob/main/docs/architecture/flows/place-on-hold.md" rel="noreferrer">View the shared sequence diagram ↗</a></section>
@@ -50,7 +51,8 @@ const labels = { Member:'Member', actor:'Member', patronprofile:'Patron profile'
 let sample
 
 async function request(path, options) {
-  const response = await fetch(path, options)
+  const prefix = el('backend').value === 'dotnet' ? '/api/dotnet' : '/api/node'
+  const response = await fetch(prefix + path, options)
   if (!response.ok) {
     const error = await response.json()
     throw new Error(error.reason || 'HTTP ' + response.status)
@@ -60,6 +62,7 @@ async function request(path, options) {
 
 function draw() {
   const { receipt, diagram, state } = sample
+  el('backend-choice').hidden = !sample.hasDotnet
   el('book').textContent = state.heldByPatron ? 'Held for this patron' : state.available ? 'Available' : 'Unavailable'
   el('patron').textContent = state.patronHolds
   el('sheet').textContent = state.sheet || 'No hold recorded'
@@ -84,7 +87,14 @@ function draw() {
 }
 
 async function update(action) {
-  el('hold').disabled = el('reset').disabled = true
+  el('backend').disabled = el('hold').disabled = el('reset').disabled = true
+  if (action === 'switch') {
+    sample = undefined
+    el('status').textContent = 'Loading the sample…'
+    el('heading').textContent = 'Expected messages'
+    el('messages').replaceChildren()
+    for (const id of ['book', 'patron', 'sheet']) el(id).textContent = '—'
+  }
   try {
     let rejection
     if (action === 'hold') {
@@ -102,9 +112,10 @@ async function update(action) {
   } catch (error) { el('status').textContent = error.message }
   finally {
     el('hold').disabled = !sample || sample.state.heldByPatron
-    el('reset').disabled = false
+    el('backend').disabled = el('reset').disabled = false
   }
 }
+el('backend').addEventListener('change', () => update('switch'))
 el('hold').addEventListener('click', () => update('hold'))
 el('reset').addEventListener('click', () => update('reset'))
 update('load')
