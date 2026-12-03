@@ -194,7 +194,8 @@
     {
       "project": "demo/Library.Demo/Library.Demo.csproj",
       "framework": "Microsoft.AspNetCore.App",
-      "transport": "Program.cs"
+      "transport": "Program.cs",
+      "ownerThread": "LibraryThread.cs"
     }
   ]
 }

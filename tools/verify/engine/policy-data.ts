@@ -29,7 +29,7 @@ const readPlacement = record({
 const readBuild = record({
   schemaVersion,
   framework: spelling(/^net[0-9]+\.[0-9]+$/),
-  hosts: listOf(record({ project: relativePath, framework: spelling(/^[A-Za-z][A-Za-z0-9.]*$/), transport: csFile })),
+  hosts: listOf(record({ project: relativePath, framework: spelling(/^[A-Za-z][A-Za-z0-9.]*$/), transport: csFile, ownerThread: csFile })),
   pins: listOf(record({ path: relativePath, sha256 })),
   packages: listOf(record({
     id: spelling(/^[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*$/),
