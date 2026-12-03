@@ -40,6 +40,7 @@ jobs:
           git -c core.hooksPath=/dev/null checkout --detach "$RELEASE"
           evidence="$RUNNER_TEMP/library-observed.json"
           node --disallow-code-generation-from-strings demo/cloudflare/observe.mjs "$ORIGIN" "$RELEASE" "$VERSION" --visitors > "$evidence"
+          jq -e '.visitors | .isolatedAcrossBothBackends and .thirdVisitRefused and .requestLimitObserved and .idleVisitorExpired and ([.streams[] | select(.resumed) | .backend] | sort == ["dotnet","node"])' "$evidence" >/dev/null
           # Summaries retain the synthetic records alongside the exact workflow run and commit.
           jq -er '"Observed " + .release + " at " + .observedAt + " on Worker " + .workerVersion' "$evidence" >> "$GITHUB_STEP_SUMMARY"
           jq -r '"\n```json\n" + ({backends, visitors} | tojson) + "\n```"' "$evidence" >> "$GITHUB_STEP_SUMMARY"

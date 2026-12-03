@@ -8,11 +8,15 @@ const sha = 'a'.repeat(40)
 const version = '12345678-1234-1234-1234-123456789abc'
 const headers = { 'x-library-worker-version': version, 'x-library-release': sha }
 
-function run({ shared = false, staysOpen = false, wrongCursor = false, keepsAccess = false } = {}) {
+function run({ shared = false, staysOpen = false, wrongCursor = false, keepsAccess = false, localTimeout = false, unlimited = false } = {}) {
   let visits = 1
+  const holds = new Set()
+  const cutoff = new AbortController()
+  let requests = 0
   let expired = false
   let ticks = 0
   const clock = {
+    streamDeadline: () => cutoff.signal,
     now: () => ++ticks <= 3 ? 0 : staysOpen ? 80_000 : 60_000,
     sleep: async ms => { assert.equal(ms, 65_000); expired = true },
   }
@@ -21,9 +25,18 @@ function run({ shared = false, staysOpen = false, wrongCursor = false, keepsAcce
       if (++visits > 2) return new Response(null, { status: 429 })
       return new Response(null, { status: 303, headers: { 'set-cookie': second + '; Secure; HttpOnly' } })
     }
+    const backend = url.includes('/api/node/') ? 'node' : 'dotnet'
+    const identity = visitor => ({ bookId: visitor + '-book', patronId: visitor + '-patron', libraryBranchId: 'west', status: 'Active' })
+    if (url.endsWith('/demo/sample')) return Response.json(identity('second'), { headers })
+    if (url.endsWith('/holds')) {
+      holds.add(backend)
+      return new Response(null, { headers })
+    }
     if (url.endsWith('/demo/sheet')) {
       if (expired && !keepsAccess) return new Response(null, { status: 401 })
-      return Response.json({ rows: shared || request.cookie === first ? [{}] : [] }, { headers })
+      if (!expired && request.cookie === second && ++requests >= 30 && !unlimited) return new Response(null, { status: 429 })
+      const owner = request.cookie === first && !(shared && holds.has(backend)) ? 'first' : 'second'
+      return Response.json({ rows: [identity(owner)] }, { headers })
     }
     assert.ok(url.endsWith('/demo/events'))
     const resuming = request['last-event-id'] !== undefined
@@ -32,7 +45,7 @@ function run({ shared = false, staysOpen = false, wrongCursor = false, keepsAcce
     return new Response(new ReadableStream({
       pull(controller) {
         if (chunks.length) controller.enqueue(new TextEncoder().encode(chunks.shift()))
-        else controller.close()
+        else { if (localTimeout) cutoff.abort(); controller.close() }
       },
     }), { headers: { ...headers, 'content-type': 'text/event-stream' } })
   }
@@ -47,7 +60,9 @@ test('two visitors keep independent sheets, streams resume at the next event and
 })
 
 test('the public observation refuses shared data, late stream cutoff, wrong replay and access after expiry', async () => {
-  await assert.rejects(run({ shared: true }), /other visitor/)
+  await assert.rejects(run({ shared: true }), /lost their own hold/)
+  await assert.rejects(run({ localTimeout: true }), /observer deadline/)
+  await assert.rejects(run({ unlimited: true }), /one-minute request allowance/)
   await assert.rejects(run({ staysOpen: true }), /80 seconds/)
   await assert.rejects(run({ wrongCursor: true }), /resume skipped/)
   await assert.rejects(run({ keepsAccess: true }), /idle visitor retained access/)
