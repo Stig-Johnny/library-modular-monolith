@@ -4,6 +4,7 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { checkData } from './g4-data.ts'
+import { checkOwnedStatement } from './engine/sql-statement.ts'
 import type { Violation } from './gate.ts'
 
 const contractsDir = path.resolve(import.meta.dirname, '../../docs/architecture')
@@ -329,4 +330,14 @@ test('B: each broken fixture reports exactly one violation', () => {
 test('C: a missing src directory returns no violations', () => {
   const srcDir = path.join(fixturesDir, 'g4/does-not-exist/src')
   assert.deepEqual(checkData(srcDir, contractsDir), [])
+})
+
+test('a numeric exponent is part of the number and a dollar sign is part of the table name', () => {
+  const violations: Violation[] = []
+  const owners = new Map([['e2', 'metrics'], ['shelf$2', 'catalogue']])
+  checkOwnedStatement('SELECT 1.e2 FROM shelf$2', 'book', 'query.ts', 1, new Set(), owners, violations, 'data.md')
+  assert.deepEqual(violations, [{
+    gate: 'G4', rule: 'G4-table-owner', file: 'query.ts', line: 1,
+    message: 'table of another owner: shelf$2 (owned by catalogue)',
+  }])
 })
