@@ -37,6 +37,13 @@ export function checkRepositoryContainers(repo: string, config: LibraryConfig): 
     }
     const entries = [roots.nodeSource + '/' + composition.nodeEntry,
       [roots.dotnet, roots.dotnetSource, composition.dotnetProject, composition.dotnetEntry].join('/')]
+    const configured = new Map<string, string>()
+    for (const entry of entries) {
+      const app = entry.slice(prefix.length).split('/')[0] ?? ''
+      if (!entry.startsWith(prefix) || !shipped.has(app)) issue(chart.line, 'configured entry is outside the shipped apps: ' + entry)
+      else if (configured.has(app)) issue(chart.line, 'two configured entry points for ' + app)
+      else configured.set(app, entry)
+    }
     const boxes = new Set<string>()
     const databases = new Set(chart.databaseNodes.map(node => node.id))
     for (const { id, entry, line } of chart.applications) {
@@ -47,11 +54,12 @@ export function checkRepositoryContainers(repo: string, config: LibraryConfig): 
       else if (!entry.startsWith(dir) || !tracked.has(entry)) issue(line, 'entry must be a committed file in ' + dir + ': ' + entry)
       else {
         try { requireRegularConfigFile(repo, entry) } catch { issue(line, 'entry-point file is missing or is not a regular file: ' + entry) }
-        const expected = entries.find(name => name.startsWith(dir))
+        const expected = configured.get(id)
         if (expected && entry !== expected) issue(line, 'entry for ' + id + ' must be ' + expected + ', found ' + entry)
       }
     }
     for (const app of shipped) {
+      if (!configured.has(app)) issue(chart.line, 'configure an entry point for shipped app ' + prefix + app)
       if (!boxes.has(app)) issue(chart.line, 'shipped app missing from diagram: ' + prefix + app)
     }
     for (const edge of chart.edges) {

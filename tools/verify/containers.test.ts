@@ -45,5 +45,14 @@ test('C4 checks the displayed boxes, Git inventory and entry files', () => {
       'G1-container ' + document + ':5: diagram shows ghost but no app ships in apps/ghost/',
       'G1-container ' + document + ':1: shipped app missing from diagram: apps/node',
     ])
+
+    write(managed, '')
+    write('apps/third/README.md', 'third app')
+    git('add', 'apps/third')
+    git('commit', '--quiet', '-m', 'ship a third app')
+    write(document, chart.replace('  %% contract: containers', '  %% contract: containers\n  third["Third<br/>apps/third/README.md"]'))
+    assert.match(findings().join('\n'), /configure an entry point for shipped app apps\/third/)
+    config.roots.nodeSource = 'moved/source'
+    assert.match(findings().join('\n'), /configured entry is outside the shipped apps: moved\/source\/main.ts/)
   } finally { rmSync(root, { force: true, recursive: true }) }
 })
