@@ -621,12 +621,12 @@ test('#99: constructors with initializers, type operators and generic type argum
   const file = 'Library.Lending/Book/Application/Probe.cs'
   for (const expression of ['new Store { Name = "x" }', 'new Store()', 'typeof(Store)',
     'typeof(System.Tuple<int, Store, int>)', '(Store)value',
-    'object.Equals(null, System.Tuple.Create<int, Store, int[]>(0, null!, null!))',
-    'object.Equals(null, System.Tuple.Create<int, Store, (bool, int[,]?)>(0, null!, default))']) {
+    'object.Equals(null, Box<int, Store, int[]>())',
+    'object.Equals(null, Box<int, Store, (bool, int[,]?)>())']) {
     const result = extractTree({ ...GOOD,
       'Library.Lending/Patron/Domain/Store.cs': lines('namespace Library.Lending.Patron;', 'internal class Store { public string Name = ""; }'),
       [file]: lines('using Library.Lending.Patron;', 'namespace Library.Lending.Book;', 'internal class Probe {',
-        'object Read(object value) => ' + expression + ';', '}'),
+        'object Read(object value) => ' + expression + ';', 'static object Box<A, B, C>() => new object();', '}'),
     })
     assert.deepEqual(result.violations, [{ file, line: 4, rule: 'CS-component-edge',
       message: 'reference to internal type of another component: Library.Lending.Patron.Store' }], expression)
