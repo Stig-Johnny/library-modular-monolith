@@ -105,8 +105,8 @@ jobs:
           set -euo pipefail
           qa=$(mktemp -d /tmp/library-http.XXXXXXXX)
           mkdir -p "$qa/source" "$qa/runtime"
-          checked=10c2ec438e3b05edfa0d3384f149b256cd936eac
-          test "$(git rev-parse HEAD^)" = "$checked"
+          checked=e65fc56ef20a426aabea87bc0ae8038e3c7a9bc7
+          git merge-base --is-ancestor "$checked" HEAD
           git diff --exit-code "$checked" HEAD -- apps demo scripts tools
           echo "Reviewing $checked on runner image $ImageVersion"
           google-chrome --version

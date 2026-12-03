@@ -76,7 +76,7 @@ def rendered(selector):
 
 def desk(label, backend, touch, origin):
     post('/url', {'url': origin})
-    wait(lambda: js("return !document.querySelector('#hold').disabled"))
+    wait(lambda: js("return !document.querySelector('#reset').disabled"))
     js("const s=document.querySelector('#backend');s.value=arguments[0];s.dispatchEvent(new Event('change'))", backend)
     wait(lambda: not js("return document.querySelector('#backend').disabled"))
     click('#reset', touch)
