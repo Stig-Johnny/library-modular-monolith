@@ -114,7 +114,7 @@ def live(label, touch, origin):
     assert js("return document.querySelector('#book').textContent") == 'Available'
 
 
-driver = subprocess.Popen(['chromedriver', '--port=9515'], stdout=subprocess.DEVNULL)
+driver = subprocess.Popen([sys.argv[2], '--port=9515'], stdout=subprocess.DEVNULL)
 app = subprocess.Popen([sys.argv[1], '--disallow-code-generation-from-strings', 'demo/live-hold.mjs'],
                        stdout=subprocess.PIPE, text=True)
 try:
@@ -127,7 +127,7 @@ try:
                 break
         except URLError:
             time.sleep(.2)
-    caps = {'browserName': 'chrome', 'goog:chromeOptions': {'args': [
+    caps = {'browserName': 'chrome', 'goog:chromeOptions': {'binary': sys.argv[3], 'args': [
         '--headless=new', '--disable-background-networking', '--no-first-run', '--disable-dev-shm-usage']}}
     session = '/session/' + call('POST', '/session', {'capabilities': {'alwaysMatch': caps}})['sessionId']
     for label, width, height, touch in [('desktop', 1440, 1000, False), ('phone', 390, 844, True)]:
