@@ -153,10 +153,17 @@ internal static class SqlCheck
             throw new SqlCapabilityError("values only through {}: a value is not a placeholder");
         }
 
-        foreach (Token token in tokens)
+        for (int index = 0; index < tokens.Count; index++)
         {
+            Token token = tokens[index];
             if (token.Kind == TokenKind.Word)
             {
+                string word = Lower(token.Value);
+                if (index + 1 < tokens.Count && IsPunctuation(tokens[index + 1], "(") &&
+                    (word == "changes" || word == "total_changes" || word == "last_insert_rowid"))
+                {
+                    throw new SqlCapabilityError("statement may not read connection counter: " + word);
+                }
                 CheckBannedWord(token.Value);
             }
             else if (token.Kind == TokenKind.Text)
@@ -624,8 +631,7 @@ internal static class SqlCheck
         return IsDigit(character) || IsWordPart(character) || character == '.';
     }
 
-    // Space, tab, LF and CR. The Node port also takes \v (which SQLite refuses) and \f; here both are
-    // control characters, so the capability and the factory's statements share one rule.
+    // Space, tab, LF and CR are the accepted whitespace in both backends.
     private static bool IsSpace(char character)
     {
         return character == ' ' || character == '\t' || character == '\n' || character == '\r';

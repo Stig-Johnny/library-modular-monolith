@@ -1,3 +1,4 @@
+import { SQLITE_EXTENSION_NAMES } from '../scanned.ts'
 import { existsSync } from 'node:fs'
 
 import { loadContracts } from '../contracts.ts'
@@ -30,6 +31,9 @@ export function configuredData(config: LibraryConfig,
       violations.push({ gate: 'G4', rule, file: relativeName(at.file, srcDir), line: at.line, message })
     }
     const tag = config.diagnostics.sqlReceiver + '.' + api.sqlTag + '`...`'
+    for (const hazard of graph.hazards) {
+      if (SQLITE_EXTENSION_NAMES.has(hazard.name)) report('G4-factory-call', hazard, 'SQLite extension loading is disabled: ' + hazard.name)
+    }
     for (const misuse of graph.sqlMisuses) {
       report('G4-sql-tag', misuse, misuse.otherTag
         ? `tagged template other than ${tag} not allowed`
