@@ -48,6 +48,7 @@ internal static class Program
             {
                 if (context.Request.Path.Value != "/demo/sample") { await UnknownRoute(context); return; }
                 bool reset = context.Request.Method == "POST";
+                if (reset && await ReadBody(context) is null) return;
                 byte[] snapshot = await owner.Run(() =>
                 {
                     if (reset)
@@ -64,17 +65,8 @@ internal static class Program
             app.MapPost("/demo/sample", sampleRoute);
             RequestDelegate holdRoute = async context =>
             {
-                string body;
-                try
-                {
-                    using StreamReader reader = new StreamReader(context.Request.Body, Encoding.UTF8, false, leaveOpen: true);
-                    body = await reader.ReadToEndAsync(context.RequestAborted);
-                }
-                catch (BadHttpRequestException error) when (error.StatusCode == 413)
-                {
-                    await Reply(context, 413, HoldSample.Error("request body too large"));
-                    return;
-                }
+                string? body = await ReadBody(context);
+                if (body is null) return;
                 string? path = context.Request.Path.Value;
                 HoldHttpResult result = await owner.Run(() => sample.PlaceHold(path, body));
                 await Reply(context, result.Status, result.Reason is null ? null : HoldSample.Error(result.Reason));
@@ -93,6 +85,20 @@ internal static class Program
 
     private static Task UnknownRoute(HttpContext context) => Reply(context, 404,
         HoldSample.Error(context.Request.Method == "POST" ? "Unknown sample" : "No such route"));
+
+    private static async Task<string?> ReadBody(HttpContext context)
+    {
+        try
+        {
+            using StreamReader reader = new StreamReader(context.Request.Body, Encoding.UTF8, false, leaveOpen: true);
+            return await reader.ReadToEndAsync(context.RequestAborted);
+        }
+        catch (BadHttpRequestException error) when (error.StatusCode == 413)
+        {
+            await Reply(context, 413, HoldSample.Error("request body too large"));
+            return null;
+        }
+    }
 
     private static async Task Reply(HttpContext context, int status, byte[]? body)
     {

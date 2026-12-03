@@ -50,6 +50,11 @@ for (const backend of backends) {
         method: 'POST', headers: { origin: listener }, body: 'é'.repeat(33_000),
       })
       assert.equal(tooLarge.status, 413)
+      const oversizedReset = await fetch(listener + '/demo/sample', {
+        method: 'POST', headers: { origin: listener }, body: 'é'.repeat(33_000),
+      })
+      assert.equal(oversizedReset.status, 413)
+      assert.equal((await snapshot()).patronId, before.patronId)
       const placed = await post(route, body)
       assert.equal(placed.status, 200)
       assert.equal(await placed.text(), '')
