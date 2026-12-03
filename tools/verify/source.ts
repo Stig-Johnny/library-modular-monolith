@@ -272,13 +272,17 @@ function identifierText(node: SyntaxNode): string | undefined {
 
 /** Read requests for the reserved bus member without evaluating an expression or resolving a type. */
 export function readPublisherRequests(tree: TS.SourceFile, member: string, bus: boolean,
-  report: (line: number, module: string | null, component: string | null) => void): void {
+  report: (line: number, module: string | null, component: string | null) => void): boolean {
+  let declared = false
   function visit(node: SyntaxNode): void {
     const name = ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) ? node.text : identifierText(node)
     if (name === member) {
       const parent = node.parent
       const declaration = parent.kind === ts.SyntaxKind.MethodDeclaration || parent.kind === ts.SyntaxKind.MethodSignature
-      if (bus && declaration && 'name' in parent && parent.name === node) return
+      if (bus && declaration && 'name' in parent && parent.name === node) {
+        declared = true
+        return
+      }
       const call = parent.parent
       const direct = ts.isPropertyAccessExpression(parent) && parent.name === node && !parent.questionDotToken &&
         ts.isCallExpression(call) && call.expression === parent && !call.questionDotToken && call.arguments.length === 2
@@ -291,6 +295,7 @@ export function readPublisherRequests(tree: TS.SourceFile, member: string, bus: 
     ts.forEachChild(node, visit)
   }
   visit(tree)
+  return declared
 }
 
 /** The one argument of a plain call (or `new`) of `callee`: no "?.", no type arguments, no trailing comma. */

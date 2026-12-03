@@ -150,19 +150,25 @@ export function plainString(text: string, offset: number): string | null {
 
 /** Reserve the configured member name. Only its declarations in the bus and literal requests are valid. */
 function publisherRequests(policy: DotnetExtractionPolicy, source: Source, violations: DotnetViolation[]): void {
+  let declared = false
   const { dotnetMember, dotnetBus, sites } = policy.publishers
   const tokens = source.tokens
   for (const [at, token] of tokens.entries()) {
     if (token.value !== dotnetMember) continue
     const arg = (offset: number) => tokens[at + offset]?.value
     if (source.file === dotnetBus && arg(1) === '(' && arg(2) === 'string' && arg(4) === ',' &&
-        arg(5) === 'string' && arg(7) === ')' && (arg(8) === '{' || arg(8) === ';')) continue
+        arg(5) === 'string' && arg(7) === ')' && (arg(8) === '{' || arg(8) === ';')) {
+      declared = true
+      continue
+    }
     const direct = arg(-1) === '.' && arg(1) === '(' && arg(3) === ',' && arg(5) === ')'
     const literal = (offset: number) => direct && arg(offset) === '0'
       ? plainString(source.text, elementAt(tokens, at + offset).offset) : null
     const message = publisherProblem(sites.find(site => site.dotnetFile === source.file), literal(2), literal(4))
     if (message) violations.push(violationAt(source, token.offset, 'CS-publisher-owner', message))
   }
+  if (source.file === dotnetBus && !declared) violations.push(violationAt(source, 0, 'CS-publisher-owner',
+    'publisher factory declaration missing: ' + dotnetMember))
 }
 
 /** Take one plain string literal (a `0` in the code view, a `"` in the raw text). */

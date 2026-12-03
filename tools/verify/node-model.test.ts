@@ -50,7 +50,7 @@ test('V-7: each nested domain reports its component arrows in its own chart', ()
 
     const flat = validateLibraryConfig({ ...extended, modules: { ...extended.modules,
       domains: extended.modules.domains.filter(domain => 'component' in domain.layout) },
-      flows: { webParticipants: [] }, dotnet: { ...extended.dotnet, rootAllowances: [] } })
+      publishers: { ...extended.publishers, sites: [] }, flows: { webParticipants: [] }, dotnet: { ...extended.dotnet, rootAllowances: [] } })
     const flatModel = configuredModel(flat, configuredLayout(flat), buildImportGraph, configuredEvents(flat).readManifest)
     assert.deepEqual(flatModel.extractDiagrams(path.join(folder, 'absent'), folder).map(diagram => diagram.name), ['modules', 'events'])
     assert.throws(() => flatModel.extractActual(src, folder), /requires exactly one component graph/)

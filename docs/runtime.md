@@ -79,7 +79,7 @@ Rules the tests pin down:
 
 **Known limits (J05).**
 
-- The source gates check requests to the named publisher factory in both ports. They do not trace where a returned publish function is passed. Wiring and transaction tests cover its use.
+- The gates check source references that spell out the factory name. A computed Node member name or a publisher passed on after creation needs wiring review.
 - A row's next attempt is the latest one scheduled for any of its handlers that is not
   dead-lettered, so backoff is per row; a handler that starts failing late may wait for another
   handler's longer delay.

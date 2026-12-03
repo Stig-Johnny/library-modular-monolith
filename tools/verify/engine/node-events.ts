@@ -92,10 +92,12 @@ export function configuredEvents(config: LibraryConfig) {
       try {
         const tree = parse(readFileSync(path.join(srcDir, file), 'utf8'), file)
         const grant = publishers.sites.find(site => site.nodeFile === file)
-        readPublisherRequests(tree, publishers.nodeMember, file === publishers.nodeBus, (line, module, component) => {
+        const declared = readPublisherRequests(tree, publishers.nodeMember, file === publishers.nodeBus, (line, module, component) => {
           const message = publisherProblem(grant, module, component)
           if (message) violations.push({ gate: 'G3', rule: 'G3-publisher-owner', file, line, message })
         })
+        if (file === publishers.nodeBus && !declared) violations.push({ gate: 'G3', rule: 'G3-publisher-owner',
+          file, line: 1, message: 'publisher factory declaration missing: ' + publishers.nodeMember })
       } catch (error) {
         if (!(error instanceof ImportError)) throw error
         violations.push({ gate: 'G3', rule: 'G3-publisher-owner', file, line: error.line, message: error.message })
