@@ -118,6 +118,13 @@ events, data).
 | layers (G2 for C#, #94) | A layer file is in `Library.Catalogue/<Layer>/` or `Library.Lending/<Component>/<Layer>/` (`Domain`, `Application`, `Infrastructure`, `Web`); any other folder there fails. `CatalogueModule.cs` and a file directly in a Lending component folder are that component's face. A layer file's reference to a type another layer of its component declares (unqualified, qualified, `using static` or an alias) must be an edge of `layers`; an attribute `[X]` names `XAttribute` too. A layer may not name its component's face, nor its module's factory type except as a type from infrastructure (Node's G1: `database.ts` only from the face, or `import type` from infrastructure; `new T` and `T.Member` count as values). A layer file, a face, the lending root and `Library/` may not use a built-in (Commons and the factories stay with the placement rules): the `System.IO`, `System.Net`, `System.Diagnostics` (but `System.Diagnostics.CodeAnalysis`), `System.Reflection`, `System.Security.Cryptography`, `Microsoft.Data` or `SQLitePCL` names, the file, network, process, console, environment and random types ImplicitUsings makes visible, a new Guid (`NewGuid`, `CreateVersion*`, a `using static` or alias of `System.Guid`); it uses a port instead. P/Invoke (`DllImport`, `LibraryImport`, `NativeLibrary`, `extern`, `System.Runtime.InteropServices`) is refused in every file of `apps/dotnet/src` |
 | data, S-10 | Commons' `Tables.All` must list exactly the data contract's tables, as a literal (Node's S-10 test, which a C# test cannot run because it reads the contract) |
 
+A peer component or foreign domain type is named explicitly in code or with a type alias such as
+`using PatronId = Library.Lending.Patron.PatronId;`. A namespace alias can hide a later dependency, so
+project aliases name types. A peer exposes public namespace-level types. A name shared by public and
+internal generic declarations stays private to its component. The module root wires its own internal
+adapters. Only the application entry may open a foreign module's database. SQL capabilities are internal
+to the owning assembly and its tests. [ADR 0008](../adr/0008-dotnet-port-layout.md)
+
 An edge the contracts do not have fails the check, naming its file and line (D39), as G1-G4 do for
 Node; a designed edge not built yet is only counted. So do a namespace that does not match its
 folder (one file-scoped namespace per file; Catalogue and Commons keep one namespace across their

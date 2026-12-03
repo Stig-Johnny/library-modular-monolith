@@ -1,5 +1,6 @@
 // V-9: run from the checked-out release. stdout is safe to archive; visitor tokens stay in memory.
 import assert from 'node:assert/strict'
+import { openVisit, observeVisitors } from './pilot-observation.mjs'
 import { fileURLToPath } from 'node:url'
 import { compareFlow, loadFlows, readFlowLog } from '../../tools/verify/flows.ts'
 
@@ -19,15 +20,12 @@ export function observedReceipt(receipt, name, status) {
   })
 }
 
-export async function observe(origin, sha, version, send = fetch) {
+export async function observe(origin, sha, version, send = fetch, checkVisitors = false) {
   const target = new URL(origin)
   assert.ok(target.origin === origin && target.protocol === 'https:' && target.hostname.endsWith('.workers.dev'))
   assert.match(sha, /^[a-f0-9]{40}$/)
   assert.match(version, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/)
-  const session = await send(origin + '/session', { method: 'POST', headers: { origin }, redirect: 'manual', signal: AbortSignal.timeout(10_000) })
-  assert.equal(session.status, 303, 'could not open observation session')
-  const cookie = (session.headers.get('set-cookie') || '').split(';')[0]
-  assert.ok(/^__Host-library=[a-f0-9]{64}$/.test(cookie), 'admission did not return a session')
+  const cookie = await openVisit(origin, send)
   const backends = {}
   for (const [backend, label] of [['node', 'Node'], ['dotnet', 'C# / .NET']]) {
     async function call(path, status, data) {
@@ -57,10 +55,11 @@ export async function observe(origin, sha, version, send = fetch) {
       state: after.state,
     }
   }
-  return { origin, release: sha, workerVersion: version, observedAt: new Date().toISOString(), backends }
+  const visitors = checkVisitors ? await observeVisitors(origin, send, cookie, sha, version) : undefined
+  return { visitors, origin, release: sha, workerVersion: version, observedAt: new Date().toISOString(), backends }
 }
 
 if (import.meta.main) {
   const [, , origin, sha, version] = process.argv
-  console.log(JSON.stringify(await observe(origin, sha, version), null, 2))
+  console.log(JSON.stringify(await observe(origin, sha, version, fetch, process.argv[5] === '--visitors'), null, 2))
 }

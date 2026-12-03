@@ -41,7 +41,7 @@ public sealed class DuplicateHoldTests : LibraryFlowTest
         PlaceBothHolds(library, copy, first, second);
         library.RecordFlow("competing-dispatch");
 
-        using LendingDatabase lending = LendingModule.OpenLending(Path.Combine(dir, "lending.db"));
+        using LendingDatabase lending = LendingDatabase.OpenLending(Path.Combine(dir, "lending.db"));
         Bus bus = Buses.CreateBus(new BusOptions(new Dictionary<string, ModulePorts> { ["lending"] = lending.Ports }));
         CompetingIds ids = new CompetingIds(library);
         LendingModule.CreateLending(new LendingDependencies(lending, bus, clock, ids));

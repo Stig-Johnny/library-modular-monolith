@@ -1,6 +1,6 @@
 ---
 title: Notes for AI agents
-status: updated by hand 2026-12-02 by the lead (Claude) at the handover to Codex (A-1, D51, D54); the generated repository map follows in A-2
+status: updated by hand 2026-12-02 by the lead (Claude) at the handover to Codex (A-1, D51, D54)
 ---
 
 # Notes for AI agents
@@ -35,6 +35,8 @@ Updated by hand 2026-12-02 by the lead (Claude), at the handover to Codex (D55).
 6. [Decisions log](docs/decisions-log.md): every design decision, who made it, the owner's words.
 
 ## Layout
+
+Use the [generated repository map](docs/repo-map.md) to find a public symbol, diagram or scenario test. Regenerate it with `node tools/verify/repo-map.ts > docs/repo-map.md` in the verification environment.
 
 | Path | What |
 |---|---|

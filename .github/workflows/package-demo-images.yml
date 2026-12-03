@@ -1,0 +1,48 @@
+name: Package tested demo images
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main' && vars.LIBRARY_PILOT_RELEASE == 'approved'
+    environment: library-demo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      TESTINGPLATFORM_TELEMETRY_OPTOUT: 'true'
+      TESTINGPLATFORM_NOBANNER: '1'
+      DOTNET_NOLOGO: 'true'
+      DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false'
+      DOTNET_ADD_GLOBAL_TOOLS_TO_PATH: 'false'
+      DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK: 'true'
+      DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: 'true'
+      DOTNET_EnableDiagnostics: '0'
+      MSBUILDDISABLENODEREUSE: '1'
+      MSBUILDUSESERVER: '0'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+
+      - uses: ./.github/actions/build-dotnet
+
+      - name: Build and exercise the release candidates
+        run: bash scripts/ci/demo-images.sh "$RUNNER_TEMP/artifacts/bin/Library.Demo/release" "$RUNNER_TEMP/demo-image-context"
+      - name: Retain the tested OCI manifests and layers for one day
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/library-demo-images-${{ github.sha }}.tar
+          archive: false
+          if-no-files-found: error
+          retention-days: 1

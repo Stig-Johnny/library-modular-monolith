@@ -7,7 +7,7 @@ status: updated by hand, 2026-11-29 (one file per job or prep step; J02-J04 back
 
 One file per worker job: every finding a review raised, the commit it was raised against, and
 what happened to it (fixed by the worker, fixed by the lead, accepted with a reason, or moved to an
-issue). This is the evidence behind "review catches" in the [job ledger](../worker.md#job-ledger)
+issue). This is the evidence behind "review catches" in the [job ledger](../experiments/worker.md#job-ledger)
 (plan, D13).
 
 | Job | What | PR | File |

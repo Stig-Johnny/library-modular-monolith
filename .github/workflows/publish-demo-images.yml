@@ -1,0 +1,81 @@
+name: Publish tested demo images
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Immutable image artifact ID from successful main CI
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: library-demo-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && vars.LIBRARY_PILOT_RELEASE == 'approved'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: library-demo
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Fetch and verify the completed release run's image bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ inputs.artifact_id }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT" > artifact.json
+          revision=$(jq -er '.workflow_run.head_sha | select(test("^[a-f0-9]{40}$"))' artifact.json)
+          name="library-demo-images-$revision.tar"
+          test "$(jq -r .name artifact.json)" = "$name"
+          jq -e '(.expired == false) and (.size_in_bytes > 0) and (.size_in_bytes <= 805306368)' artifact.json >/dev/null
+          digest=$(jq -er '.digest | select(test("^sha256:[a-f0-9]{64}$"))' artifact.json)
+          run=$(jq -er '.workflow_run.id | numbers' artifact.json)
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg sha "$revision" '.path == ".github/workflows/package-demo-images.yml" and .event == "workflow_dispatch" and .head_branch == "main" and .head_sha == $sha and .conclusion == "success"' >/dev/null
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" -f event=push -f branch=main -f head_sha="$revision" -f status=success | jq -e --arg sha "$revision" 'any(.workflow_runs[]; .head_sha == $sha and .conclusion == "success")' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > "$name"
+          echo "${digest#sha256:}  $name" | sha256sum --strict -c -
+          test "$(stat -c %s "$name")" -le 805306368
+          test "$(tar -tf "$name" | sort | paste -sd,)" = "dotnet.digest,dotnet.tar,node.digest,node.tar,revision"
+          mkdir images
+          for file in node.tar dotnet.tar node.digest dotnet.digest revision; do tar -xOf "$name" "$file" > "images/$file"; done
+          test "$(cat images/revision)" = "$revision"
+          for backend in node dotnet; do
+            test "$(cat "images/$backend.digest")" = "sha256:$(skopeo inspect --raw "oci-archive:images/$backend.tar" | sha256sum | cut -d' ' -f1)"
+          done
+      - name: Copy without recompression and check the remote manifests
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$ACCOUNT" =~ ^[0-9a-f]{32}$ ]]
+          test -n "$CLOUDFLARE_API_TOKEN"
+          cd "$RUNNER_TEMP/images"
+          private=$(mktemp -d)
+          trap 'rm -rf -- "$private"' EXIT
+          for permission in push pull; do
+            jq -cn --arg p "$permission" '{permissions:[$p],expiration_minutes:15}' > "$private/request.json"
+            printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" | curl --config - --silent --show-error --fail --proto '=https' --tlsv1.2 --max-time 30 --json @"$private/request.json" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/containers/registries/registry.cloudflare.com/credentials" -o "$private/credentials.json"
+            jq -e --arg account "$ACCOUNT" '.success == true and .result.account_id == $account and .result.registry_host == "registry.cloudflare.com"' "$private/credentials.json" >/dev/null
+            user=$(jq -er .result.username "$private/credentials.json")
+            jq -er .result.password "$private/credentials.json" | skopeo login --authfile "$private/$permission.json" --username "$user" --password-stdin registry.cloudflare.com
+          done
+          unset CLOUDFLARE_API_TOKEN
+          revision=$(cat revision)
+          for backend in node dotnet; do
+            ref="registry.cloudflare.com/$ACCOUNT/library-$backend"
+            expected=$(cat "$backend.digest")
+            skopeo copy --preserve-digests --dest-authfile "$private/push.json" "oci-archive:$backend.tar" "docker://$ref:$revision"
+            remote="sha256:$(skopeo inspect --authfile "$private/pull.json" --raw "docker://$ref:$revision" | sha256sum | cut -d' ' -f1)"
+            test "$remote" = "$expected"
+          done
+          jq -n --arg sha "$revision" --arg node "$(cat node.digest)" --arg dotnet "$(cat dotnet.digest)" '{($sha): {node:$node, dotnet:$dotnet, publicAdmission:false}}' >> "$GITHUB_STEP_SUMMARY"

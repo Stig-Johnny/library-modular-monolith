@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-export function releaseConfig(template, { account, origin, revision, node, dotnet, admission }) {
+export function releaseConfig(template, { account, origin, revision, node, dotnet, admission, publicAdmission = false }) {
   assert.match(account, /^[0-9a-f]{32}$/)
   const url = new URL(origin)
   assert.equal(url.origin, origin)
@@ -11,6 +11,7 @@ export function releaseConfig(template, { account, origin, revision, node, dotne
   assert.match(url.host, /^library-demo\.[a-z0-9-]+\.workers\.dev$/)
   assert.match(revision, /^[0-9a-f]{40}$/)
   assert.ok(['open', 'closed'].includes(admission))
+  assert.ok(admission === 'closed' || publicAdmission === true, 'public admission requires an approved image pair')
   assert.match(node, /^sha256:[0-9a-f]{64}$/)
   assert.match(dotnet, /^sha256:[0-9a-f]{64}$/)
   assert.notEqual(node, dotnet)
@@ -27,8 +28,8 @@ export function releaseConfig(template, { account, origin, revision, node, dotne
 }
 
 if (import.meta.main) {
-  const [output, account, origin, revision, node, dotnet, admission] = process.argv.slice(2)
-  const config = releaseConfig(readFileSync(new URL('./wrangler.example.jsonc', import.meta.url), 'utf8'), { account, origin, revision, node, dotnet, admission })
+  const [output, account, origin, revision, node, dotnet, admission, publicAdmission] = process.argv.slice(2)
+  const config = releaseConfig(readFileSync(new URL('./wrangler.example.jsonc', import.meta.url), 'utf8'), { account, origin, revision, node, dotnet, admission, publicAdmission: publicAdmission === 'true' })
   mkdirSync(output)
   for (const file of ['worker.mjs', 'gateway.mjs', 'container.mjs', 'admission.mjs']) copyFileSync(new URL(file, import.meta.url), path.join(output, file))
   const assets = path.join(output, 'release-assets')

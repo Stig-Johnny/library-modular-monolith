@@ -185,7 +185,7 @@ public sealed class CatalogueTests
 
     private CatalogueDatabase Open()
     {
-        CatalogueDatabase opened = CatalogueModule.OpenCatalogue(":memory:");
+        CatalogueDatabase opened = CatalogueDatabase.OpenCatalogue(":memory:");
         _opened.Add(opened);
         return opened;
     }
@@ -248,7 +248,7 @@ public sealed class CatalogueOutboxContractTests : OutboxContract
 
     protected override OutboxStore CreateOutbox()
     {
-        CatalogueDatabase opened = CatalogueModule.OpenCatalogue(":memory:");
+        CatalogueDatabase opened = CatalogueDatabase.OpenCatalogue(":memory:");
         _opened.Add(opened);
         return opened.Ports.Outbox;
     }

@@ -8,6 +8,10 @@ const tuple = { account: 'a'.repeat(32), origin: 'https://library-demo.test.work
 test('approved deployment tuple selects exactly two immutable private images and retains the capacity limits', () => {
   const config = releaseConfig(template, tuple)
   assert.equal(config.vars.PILOT_OPEN, 'no')
+  assert.throws(() => releaseConfig(template, { ...tuple, admission: 'open' }), /approved image pair/)
+  assert.throws(() => releaseConfig(template, { ...tuple, admission: 'open', publicAdmission: 'true' }), /approved image pair/)
+  assert.equal(releaseConfig(template, { ...tuple, admission: 'open', publicAdmission: true }).vars.PILOT_OPEN, 'yes')
+  assert.equal(releaseConfig(template, { ...tuple, publicAdmission: false }).vars.PILOT_OPEN, 'no')
   assert.equal(config.workers_dev, true)
   assert.equal(config.vars.RELEASE_SHA, tuple.revision)
   assert.deepEqual(config.containers.map(item => [item.max_instances, item.instance_type]), [[2, 'lite'], [2, 'lite']])

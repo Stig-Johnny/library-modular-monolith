@@ -472,7 +472,7 @@ public sealed class LendingPatronTests
 
     private (LendingDatabase Opened, Bus Bus, FakeClock Clock, LendingFacade Lending) CreateApp()
     {
-        LendingDatabase opened = LendingModule.OpenLending(":memory:");
+        LendingDatabase opened = LendingDatabase.OpenLending(":memory:");
         _opened.Add(opened);
         FakeClock clock = new FakeClock(1000);
         Bus bus = Buses.CreateBus(new BusOptions(

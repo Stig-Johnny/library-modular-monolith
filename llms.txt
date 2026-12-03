@@ -1,0 +1,9 @@
+# Library modular monolith
+
+> Node and C# implement the same library use cases. CI compares the running applications with the approved diagrams.
+
+- [Repository map](docs/repo-map.md): modules, symbols, scenarios and test files.
+- [Architecture](docs/architecture/README.md): shared contracts and flow diagrams.
+- [Agent instructions](AGENTS.md): how to make and review a change here.
+- [Principles](PRINCIPLES.md): the minimum bar to take to another project.
+- [Starter kit](starter/README.md): copyable project and review files.

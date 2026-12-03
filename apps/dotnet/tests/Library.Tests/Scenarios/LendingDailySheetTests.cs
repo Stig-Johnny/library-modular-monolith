@@ -187,7 +187,7 @@ public sealed class LendingDailySheetTests
         public OpenedSheet(string correlationId)
         {
             _correlationId = correlationId;
-            _opened = LendingModule.OpenLending(":memory:");
+            _opened = LendingDatabase.OpenLending(":memory:");
             Bus bus = Buses.CreateBus(new BusOptions(
                 new Dictionary<string, ModulePorts>(StringComparer.Ordinal) { ["lending"] = _opened.Ports }));
             Lending = LendingModule.CreateLending(new LendingDependencies(_opened, bus, _clock, _ids));
