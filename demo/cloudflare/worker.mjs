@@ -20,6 +20,7 @@ class Sample extends DurableObject {
   sample = new SampleContainer(this.ctx, this.env.RELEASE_SHA)
   fetch(request) { return this.sample.fetch(request) }
   alarm() { return this.sample.alarm() }
+  extend(until) { return this.sample.extend(until) }
 }
 
 // Each binding is a distinct application; a visitor's two databases are independent.

@@ -47,7 +47,11 @@ export async function observe(origin, sha, version, send = fetch) {
     const sheet = await (await call('/demo/sheet', 200)).json()
     assert.deepEqual(after.state, { patronHolds: 1, available: false, heldByPatron: true, sheet: 'Active' })
     assert.deepEqual(sheet.rows, [{ bookId: copy.bookId, patronId: sample.patronId, libraryBranchId: 'west', status: 'Active' }])
+    const duplicate = await (await call('/demo/duplicate-hold', 200, {})).json()
+    assert.deepEqual(duplicate.state, { heldByFirst: true, heldBySecond: false, firstHolds: 1, secondHolds: 0, firstSheet: 'Active', secondSheet: 'Canceled' })
     backends[backend] = {
+      'duplicate-hold': observedReceipt(duplicate, 'duplicate-hold', 200),
+      compensation: duplicate.state,
       'add-book-instance': observedReceipt(after.copyReceipt, 'add-book-instance', 201),
       'place-on-hold': observedReceipt(after.receipt, 'place-on-hold', 200),
       state: after.state,

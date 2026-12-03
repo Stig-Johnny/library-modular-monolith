@@ -61,6 +61,12 @@ internal static class Program
                 });
                 await Reply(context, 200, snapshot);
             };
+            app.MapPost("/demo/duplicate-hold", (RequestDelegate)(async context =>
+            {
+                if (context.Request.Path.Value != "/demo/duplicate-hold") { await UnknownRoute(context); return; }
+                if (await ReadBody(context) is null) return;
+                await Reply(context, 200, await owner.Run(() => new DuplicateObservation().Run()));
+            }));
             app.MapGet("/demo/sample", sampleRoute);
             app.MapPost("/demo/sample", sampleRoute);
             RequestDelegate holdRoute = async context =>

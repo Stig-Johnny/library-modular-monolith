@@ -8,7 +8,7 @@
   "preview_urls": false,
   "observability": { "enabled": false },
   "limits": { "cpu_ms": 50 },
-  "assets": { "directory": "./release-assets", "binding": "ASSETS", "run_worker_first": true },
+  "assets": { "directory": "./release-assets", "html_handling": "none", "binding": "ASSETS", "run_worker_first": true },
   "version_metadata": { "binding": "VERSION" },
   "vars": { "PILOT_OPEN": "no", "DEMO_HOST": "unconfigured.invalid", "RELEASE_SHA": "UNCONFIGURED" },
   "durable_objects": { "bindings": [

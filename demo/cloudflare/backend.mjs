@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import { createInterface } from 'node:readline'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { duplicateHold } from './duplicate-hold.mjs'
 import { startDemo } from '../live-hold.mjs'
 
 function csharp() {
@@ -26,24 +27,33 @@ export async function serveBackend(backend, revision, { host = '0.0.0.0', port =
   if (!['node', 'dotnet'].includes(backend) || !/^[0-9a-f]{40}$/.test(revision)) throw new Error('Invalid release or backend')
   const dotnet = backend === 'dotnet' && !dotnetOrigin ? csharp() : null
   let demo
-  try { demo = await startDemo(dotnet ? await dotnet.origin : dotnetOrigin) }
+  let csharpOrigin
+  try { csharpOrigin = dotnet ? await dotnet.origin : dotnetOrigin; demo = await startDemo(csharpOrigin) }
   catch (error) { dotnet?.child.kill(); throw error }
   let healthy = true
   dotnet?.child.on('exit', () => { healthy = false })
   const server = createServer(async (req, res) => {
     res.setHeader('cache-control', 'no-store')
+    res.setHeader('x-library-release', revision)
     const path = req.url
     if (path === '/health' && req.method === 'GET') {
-      res.setHeader('x-library-release', revision)
       res.writeHead(healthy ? 204 : 503).end(); return
     }
-    if (!/^(\/demo\/(sample|sheet|events|books|copies|patrons)|\/profiles\/[a-zA-Z0-9_-]{1,80}\/holds)$/.test(path) || !['GET', 'POST'].includes(req.method)) { res.writeHead(404).end(); return }
+    if (!/^(\/demo\/(sample|sheet|events|books|copies|patrons|duplicate-hold)|\/profiles\/[a-zA-Z0-9_-]{1,80}\/holds)$/.test(path) || !['GET', 'POST'].includes(req.method)) { res.writeHead(404).end(); return }
     const abort = new AbortController()
     res.once('close', () => abort.abort())
     try {
-      const headers = { origin: demo.origin, 'content-type': 'application/json' }
+      if (path === '/demo/duplicate-hold' && req.method !== 'POST') { res.writeHead(404).end(); return }
+      if (path === '/demo/duplicate-hold' && backend === 'node') {
+        res.setHeader('content-type', 'application/json')
+        res.end(JSON.stringify(duplicateHold()))
+        return
+      }
+      const origin = path === '/demo/duplicate-hold' ? csharpOrigin : demo.origin
+      const route = path === '/demo/duplicate-hold' ? path : '/api/' + backend + path
+      const headers = { origin, 'content-type': 'application/json' }
       if (req.headers['last-event-id']) headers['last-event-id'] = req.headers['last-event-id']
-      const reply = await fetch(demo.origin + '/api/' + backend + path, { method: req.method, headers, body: req.method === 'POST' ? req : undefined, duplex: 'half', signal: abort.signal, redirect: 'error' })
+      const reply = await fetch(origin + route, { method: req.method, headers, body: req.method === 'POST' ? req : undefined, duplex: 'half', signal: abort.signal, redirect: 'error' })
       res.statusCode = reply.status
       if (reply.headers.has('content-type')) res.setHeader('content-type', reply.headers.get('content-type'))
       if (path === '/demo/sample' && reply.ok && backend === 'node') {

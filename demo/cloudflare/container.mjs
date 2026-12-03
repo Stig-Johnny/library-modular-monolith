@@ -2,14 +2,21 @@ import { idleDuration } from './admission.mjs'
 import { problem } from './gateway.mjs'
 
 export class SampleContainer {
-  constructor(ctx, revision) { this.ctx = ctx; this.revision = revision }
+  constructor(ctx, revision) {
+    this.ctx = ctx
+    this.revision = revision
+    if (ctx.container.running) ctx.blockConcurrencyWhile(() => ctx.container.setInactivityTimeout(idleDuration))
+  }
   starting = null
   streamOpen = false
 
   async ready() {
     const container = this.ctx.container
-    await container.setInactivityTimeout(idleDuration)
-    if (!container.running) container.start({ enableInternet: false })
+    if (!container.running) {
+      // Default scheduling uses the image and size from config. Native start() defaults Internet access to false.
+      container.start()
+      await container.setInactivityTimeout(idleDuration)
+    }
     const port = container.getTcpPort(8080)
     for (let attempt = 0; attempt < 30; attempt++) {
       let respondingRevision
@@ -23,6 +30,12 @@ export class SampleContainer {
       await new Promise(resolve => setTimeout(resolve, 200))
     }
     throw new Error('Backend is unavailable at the requested revision')
+  }
+
+  async extend(until) {
+    if (!this.ctx.container.running || !Number.isSafeInteger(until) || until <= Date.now()) return
+    const existing = await this.ctx.storage.getAlarm()
+    if (!existing || until > existing) await this.ctx.storage.setAlarm(until)
   }
 
   async alarm() {
@@ -49,9 +62,12 @@ export class SampleContainer {
       const headers = new Headers(request.headers)
       headers.delete('x-lease-until')
       const reply = await port.fetch(request.url, { method: request.method, headers, body: request.body, redirect: 'manual', signal })
-      if (reply.status >= 300 && reply.status < 400) return problem(503)
+      if (reply.headers.get('x-library-release') !== this.revision || (reply.status >= 300 && reply.status < 400)) {
+        await reply.body?.cancel()
+        return problem(503)
+      }
       const safe = new Headers({ 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' })
-      safe.set('x-library-release', this.revision)
+      safe.set('x-library-release', reply.headers.get('x-library-release'))
       safe.set('content-type', stream && reply.ok ? 'text/event-stream; charset=utf-8' : 'application/json; charset=utf-8')
       if (stream && reply.ok && reply.body) {
         // Propagate browser cancellation, timeout, and EOF to the backend subscription.

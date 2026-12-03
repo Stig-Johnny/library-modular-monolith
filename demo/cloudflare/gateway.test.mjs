@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import { admit } from './admission.mjs'
 import { gateway } from './gateway.mjs'
 
@@ -8,7 +9,7 @@ function setup() {
   const state = {}
   const seen = []
   function namespace(backend) {
-    return { getByName(key) { return { fetch(request) {
+    return { getByName(key) { return { async extend() {}, fetch(request) {
       seen.push({ backend, key, request })
       return new Response('ok')
     } } } }
@@ -61,4 +62,23 @@ test('closed pilot, foreign origins, missing or duplicate cookies, invalid route
   env.PILOT_OPEN = 'no'
   assert.equal((await get('/api/node/demo/sample', { cookie })).status, 503)
   assert.equal(seen.length, 0)
+})
+
+test('the public asset aliases serve the two staged HTML files with no canonical redirect', async () => {
+  const { env, get } = setup()
+  const config = JSON.parse(readFileSync(new URL('./wrangler.example.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
+  assert.equal(config.assets.html_handling, 'none')
+  const seen = []
+  env.ASSETS = { async fetch(input) {
+    const file = new URL(input).pathname.slice(1)
+    seen.push(file)
+    return new Response(readFileSync(new URL('../' + file, import.meta.url)), { headers: { 'content-type': 'text/html' } })
+  } }
+  for (const [path, title] of [['/library', /Library/], ['/replay', /hold/i]]) {
+    const page = await get(path)
+    assert.equal(page.status, 200)
+    assert.equal(page.headers.get('content-type'), 'text/html')
+    assert.match(await page.text(), title)
+  }
+  assert.deepEqual(seen, ['live-hold.html', 'duplicate-hold.html'])
 })
