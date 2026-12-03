@@ -6,13 +6,16 @@ import path from 'node:path'
 import { createLibrary } from '../apps/node/src/main.ts'
 import { serveHttp } from '../apps/node/src/lending/patronprofile/index.ts'
 import { compareFlow, loadFlows, readFlowLog } from '../tools/verify/flows.ts'
+import { eventStream, relayEvents } from './event-stream.mjs'
+import { json, libraryAction } from './library-actions.mjs'
 
 const flow = 'place-on-hold'
-const contract = loadFlows(path.resolve(import.meta.dirname, '../docs/architecture'))
-  .find(item => item.contract.flow === flow)?.contract
-if (!contract) throw new Error('Missing place-on-hold diagram')
+const contracts = new Map(loadFlows(path.resolve(import.meta.dirname, '../docs/architecture'))
+  .map(item => [item.contract.flow, item.contract]))
+const contract = contracts.get(flow)
+const copyContract = contracts.get('add-book-instance')
+if (!contract || !copyContract) throw new Error('Missing demo flow diagram')
 const page = readFileSync(new URL('./live-hold.html', import.meta.url), 'utf8')
-const json = (value, status = 200) => ({ status, body: JSON.stringify(value) })
 
 function newSample(dir) {
   const library = createLibrary({
@@ -29,7 +32,8 @@ function newSample(dir) {
     library.drain()
     const { patronId } = library.lending.createPatron({ patronType: 'Regular' })
     const bookId = copy.value.id
-    return { library, patronId, bookId, libraryBranchId, receipt: null }
+    return { library, patronId, bookId, libraryBranchId, title: book.value.title,
+      titles: new Map([[isbn, book.value.title]]), receipt: null, copyReceipt: null }
   } catch (error) {
     library.close()
     throw error
@@ -40,7 +44,7 @@ function snapshot(sample) {
   const { library, patronId, bookId, libraryBranchId, receipt } = sample
   const lending = library.lending
   return {
-    backend: 'Node', patronId, bookId, libraryBranchId, receipt,
+    backend: 'Node', patronId, bookId, libraryBranchId, receipt, title: sample.title, copyReceipt: sample.copyReceipt,
     state: {
       patronHolds: lending.patronHolds(patronId).length,
       available: lending.findAvailableBook(bookId) !== null,
@@ -57,13 +61,15 @@ function sampleResponse(sample, hasDotnet) {
   if (receipt !== null) {
     receipt.differences = receipt.status === 200 ? compareFlow(contract, receipt.messages, 'full') : null
   }
+  if (sample.copyReceipt) sample.copyReceipt.differences = compareFlow(copyContract, sample.copyReceipt.messages, 'full')
   return json({ ...sample, diagram, hasDotnet })
 }
 
 async function dotnetResponse(origin, path, request) {
   const sampleRoute = path === '/demo/sample'
   const holdRoute = /^\/profiles\/[a-zA-Z0-9_-]+\/holds$/.test(path)
-  if (!(sampleRoute || (holdRoute && request.method === 'POST'))) return json({ reason: 'No such route' }, 404)
+  const action = ['/demo/books', '/demo/copies', '/demo/patrons'].includes(path) || holdRoute
+  if (!(sampleRoute || (path === '/demo/sheet' && request.method === 'GET') || (action && request.method === 'POST'))) return json({ reason: 'No such route' }, 404)
   try {
     const response = await fetch(origin + path, {
       method: request.method, redirect: 'error', signal: AbortSignal.timeout(5000),
@@ -72,9 +78,10 @@ async function dotnetResponse(origin, path, request) {
     })
     if (!sampleRoute || !response.ok) return { status: response.status, body: await response.text() }
     const sample = await response.json()
-    if (sample.receipt !== null) {
-      const lines = sample.receipt.messages.map(message => JSON.stringify(message)).join('\n')
-      sample.receipt.messages = readFlowLog(lines + '\n', flow + '.jsonl')
+    for (const [receipt, name] of [[sample.receipt, flow], [sample.copyReceipt, 'add-book-instance']]) {
+      if (!receipt) continue
+      const lines = receipt.messages.map(message => JSON.stringify(message) + '\n').join('')
+      receipt.messages = readFlowLog(lines, name + '.jsonl')
     }
     return sampleResponse(sample, true)
   } catch {
@@ -90,6 +97,8 @@ export async function startDemo(dotnetOrigin) {
     }
   }
   const dir = mkdtempSync(path.join(tmpdir(), 'library-live-hold-'))
+  const events = eventStream()
+  const relays = new Set()
   let sample
   let authority
   try {
@@ -101,27 +110,43 @@ export async function startDemo(dotnetOrigin) {
       }
       if (request.method !== 'POST' && request.method !== 'GET') return json({ reason: 'No such route' }, 404)
       if (request.method === 'POST' && request.origin !== 'http://' + authority) return json({ reason: 'Unexpected origin' }, 403)
-      if (dotnetOrigin && request.path.startsWith('/api/dotnet/')) {
-        return dotnetResponse(dotnetOrigin, request.path.slice('/api/dotnet'.length), request)
+      const dotnet = !!dotnetOrigin && request.path.startsWith('/api/dotnet/')
+      const route = dotnet ? request.path.slice('/api/dotnet'.length) : request.path.replace(/^\/api\/node\//, '/')
+      if (request.method === 'GET' && route === '/demo/events') {
+        const cursor = request.lastEventId ?? '0'
+        if (!/^\d{1,15}$/.test(cursor)) return json({ reason: 'Invalid event cursor' }, 400)
+        return dotnet ? relayEvents(dotnetOrigin, Number(cursor), relays) : events.response(Number(cursor))
       }
-      const route = request.path.replace(/^\/api\/node\//, '/')
+      if (dotnet) return dotnetResponse(dotnetOrigin, route, request)
       if (request.method === 'GET') {
+        if (route === '/demo/sheet') {
+          const rows = sample.library.lending.sheetHolds().map(({ bookId, patronId, libraryBranchId, status }) => ({ bookId, patronId, libraryBranchId, status }))
+          return json({ rows })
+        }
         return route === '/demo/sample' ? sampleResponse(snapshot(sample), !!dotnetOrigin) : json({ reason: 'No such route' }, 404)
       }
       if (route === '/demo/sample') {
         const previous = sample
         sample = newSample(dir)
+        events.clear()
         previous.library.close()
         return sampleResponse(snapshot(sample), !!dotnetOrigin)
       }
-      if (route !== '/profiles/' + sample.patronId + '/holds') return json({ reason: 'Unknown sample' }, 404)
       const { library } = sample
+      const record = (name, action) => {
+        library.recordFlow(name)
+        const result = action()
+        library.drain()
+        const file = path.join(dir, 'node', name + '.jsonl')
+        const messages = readFlowLog(readFileSync(file, 'utf8'), file)
+        events.publish(messages)
+        return { result, messages }
+      }
+      const action = libraryAction(sample, route, request.body, record)
+      if (action) return action
+      if (route !== '/profiles/' + sample.patronId + '/holds') return json({ reason: 'Unknown sample' }, 404)
       sample.receipt = null
-      library.recordFlow(flow)
-      const result = library.http({ ...request, path: route })
-      library.drain()
-      const file = path.join(dir, 'node', flow + '.jsonl')
-      const messages = readFlowLog(readFileSync(file, 'utf8'), file)
+      const { result, messages } = record(flow, () => library.http({ ...request, path: route }))
       sample.receipt = { status: result.status, messages }
       return result
     }, { host: '127.0.0.1', port: 0 })
@@ -129,6 +154,8 @@ export async function startDemo(dotnetOrigin) {
     return {
       origin: 'http://' + authority,
       async close() {
+        events.close()
+        for (const close of relays) close()
         try { await listener.close() } finally {
           sample.library.close()
           rmSync(dir, { recursive: true, force: true })

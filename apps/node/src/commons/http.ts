@@ -3,6 +3,7 @@
 export type HttpRequest = {
   host?: string | undefined
   origin?: string | undefined
+  lastEventId?: string | undefined
   method: string
   path: string
   body: string

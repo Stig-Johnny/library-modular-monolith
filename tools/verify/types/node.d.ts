@@ -115,7 +115,7 @@ declare module 'node:util' {
 // J07-3: the patron-profile web layer serves its routes (G2 allows node:http in web/ only).
 declare module 'node:http' {
   interface IncomingMessage {
-    readonly headers: { host?: string; origin?: string }
+    readonly headers: { host?: string; origin?: string; 'last-event-id'?: string }
     readonly method: string | undefined
     readonly url: string | undefined
     setEncoding(encoding: 'utf8'): void
@@ -124,6 +124,10 @@ declare module 'node:http' {
     on(event: 'error', listener: (error: Error) => void): void
   }
   interface ServerResponse {
+    readonly destroyed: boolean
+    readonly headersSent: boolean
+    once(event: 'close', listener: () => void): void
+    write(chunk: string): boolean
     writeHead(status: number, headers: Record<string, string>): void
     end(body: string): void
   }
