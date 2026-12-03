@@ -131,6 +131,18 @@ test('S2: adding an instance stores it with its type and branch', () => {
   opened.close()
 })
 
+test('S2: an unknown copy type is rejected without adding an instance', () => {
+  const { app, opened } = createApp()
+  addSampleBook(app)
+  const result = app.addBookInstance({ isbn: '123456789X', bookType: 'Rare', libraryBranchId: 'branch-1' })
+  if (result.ok) assert.fail('expected a book type rejection')
+  assert.ok(result.error instanceof ValidationError)
+  assert.equal(result.error.field, 'bookType')
+  assert.equal(opened.capability.sql`SELECT id FROM catalogue_book_instance`.rows.length, 0)
+  assert.equal(opened.ports.outbox.due(0).length, 0)
+  opened.close()
+})
+
 test('S2: an instance for an unknown ISBN is rejected', () => {
   const { app, opened } = createApp()
   const result = app.addBookInstance({
