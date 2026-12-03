@@ -36,3 +36,38 @@ node demo/live-hold.mjs --dotnet http://127.0.0.1:PORT
 ```
 
 Open the page URL printed by Node. Select a backend, choose **Place hold**, then check the five recorded messages and the daily sheet. **New sample** resets only the selected backend.
+
+## Catalogue to daily sheet
+
+The next live scenario starts with a title the reader chooses. The selected backend owns the catalogue, patrons, copies and daily sheet for that sample.
+
+```mermaid
+sequenceDiagram
+  actor Reader
+  participant Page
+  participant API as Selected demo adapter
+  participant Catalogue
+  participant Lending
+  Reader->>Page: Enter a title and author
+  Page->>API: Add title, then add a circulating copy
+  API->>Catalogue: AddBook, AddBookInstance
+  Catalogue-->>Lending: BookInstanceAddedToCatalogue
+  Page->>API: Register a patron
+  API->>Lending: CreatePatron
+  Page->>API: Place a hold for that patron and copy
+  API->>Lending: Handle hold and drain the outbox
+  API-->>Page: Stream recorded messages
+  Page->>API: Read the daily sheet
+  API-->>Page: Holds from lending
+```
+
+| HTTP request | Result from the selected backend |
+|---|---|
+| POST `/demo/books` with `isbn`, `title`, `author` | Adds a title through the catalogue |
+| POST `/demo/copies` with `isbn`, `libraryBranchId` | Adds a circulating copy, drains deliveries, returns its ID and selects it |
+| POST `/demo/patrons` with `patronType` | Registers and selects the new patron |
+| POST `/profiles/{patronId}/holds` | Places a hold through the existing library route |
+| GET `/demo/sheet` | Reads the daily-sheet rows from lending |
+| GET `/demo/events` | Opens a server-sent event stream for the selected backend |
+
+The page can compare the copy and hold recordings with the [add-copy](flows/add-book-instance.md) and [hold](flows/place-on-hold.md) diagrams. The demo adapter owns browser selection and stream connections. The library owns the state and emits the messages.
