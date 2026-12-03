@@ -2,7 +2,7 @@
 
 The demo uses the ASP.NET Core 10.0.15 shared framework included in the [reviewed SDK 10.0.404](dotnet-sdk-review.md). The host binds one ephemeral IPv4 loopback port. Its two routes expose a disposable sample and the existing patron-profile hold command. It accepts writes from the listener’s own origin and limits request bodies to 65,536 bytes.
 
-An isolated compilation of the adapter found 23 direct assembly references in `Library.Demo`. Twelve require an addition to the worker’s existing list. The worker grants them by the exact project path in its root-owned build pins. The build policy admits one framework reference in that project. The other five compiled projects retained their existing permissions.
+The isolated compilation identified twelve additional direct assembly references in `Library.Demo`. A dedicated thread opens, uses and closes the sample’s SQLite connections. The worker already permits the base runtime assemblies for that thread and its request queue. The worker grants them by the exact project path in its root-owned build pins. The build policy admits one framework reference in that project. The other five compiled projects retained their existing permissions.
 
 | What the host uses | Additional assembly references |
 |---|---|
