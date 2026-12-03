@@ -616,7 +616,7 @@ test('#99: inferring the database type still requires naming its factory', () =>
   const file = 'Library.Lending/Book/Infrastructure/Probe.cs'
   const result = extractTree({ ...GOOD,
     'Library.Catalogue/CatalogueDatabase.cs': lines('namespace Library.Catalogue;',
-      'public class CatalogueDatabase { public static CatalogueDatabase OpenCatalogue(string path) => new(); }'),
+      'public class CatalogueDatabase { public static CatalogueDatabase OpenCatalogue(string path) => new CatalogueDatabase(); }'),
     [file]: lines('using Library.Catalogue;', 'namespace Library.Lending.Book;', 'internal class Probe {',
       'void Read(string path) { var handle = CatalogueDatabase.OpenCatalogue(path); }', '}'),
   })

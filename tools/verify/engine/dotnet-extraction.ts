@@ -419,7 +419,7 @@ function references(layout: DotnetLayout, source: Source, names: Names, violatio
           if (isIdentifier(previous) && ['{', ';', ')', ',', '=', '=>'].includes(next) &&
               !['as', 'is', 'not', 'or', 'and'].includes(previous.value)) continue
           if (previous?.value === '=>' && next === ';') continue
-          if (next === '(' && !['new', 'is', 'case'].includes(previous?.value ?? '') &&
+          if (next === '(' && !['new', 'is', 'case', 'operator'].includes(previous?.value ?? '') &&
               !type.endsWith('Attribute')) continue
           found.push({ namespace: space, type, member: segments.length > 1, offset: token.offset,
             value: segments.length > 1 || source.tokens[index - 1]?.value === 'new' })
