@@ -1,6 +1,7 @@
 ---
 title: "ADR 0007: One app per language, one set of contracts"
-status: accepted (owner, 2026-11-28: "apps/node, apps/dotnet, apps/java (Recommended)")
+status: superseded in part by D54 (no Java app); accepted (owner, 2026-11-28: "apps/node, apps/dotnet, apps/java (Recommended)")
+superseded_by: D54
 date: 2026-11-28
 ---
 

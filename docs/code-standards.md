@@ -37,6 +37,7 @@ summary and motivation; `node tools/verify/all.ts --without worker` leaves out o
 | Strict C# (D30) and the C# placement rules: nothing the VM's assembly scan refuses (unsafe memory, collection expressions, params spans), no SQLite extension, no code the gates could misread, internals only to the tests, no deferred work, no reflection, SQL only through the capability | .NET build files (`dotnet-build-files.ts`) | design | `CS-unsafe`, `CS-collection-expressions`, `CS-params-span`, `CS-sqlite-extension`, `CS-unreadable-code`, `CS-internals`, `CS-synchronous`, `CS-reflection`, `CS-sql-placement` |
 | Markdown pages under `docs/` have non-empty `title` and `status` front matter | DOCS (`tools/verify/frontmatter.ts`, report-only) | design | `DOCS-frontmatter` |
 | Relative Markdown links in `docs/` and the root README resolve to repository paths and Markdown anchors | DOCS (`tools/verify/links.ts`, report-only) | design | `DOCS-links` |
+| Decision IDs are unique, supersession references agree at both ends, and superseded ADRs have a matching status | DOCS (`tools/verify/decisions.ts`, report-only) | design | `DOCS-decisions` |
 
 ## What every review checks
 
