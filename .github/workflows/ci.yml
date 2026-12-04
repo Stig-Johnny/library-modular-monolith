@@ -144,6 +144,10 @@ jobs:
       - name: Docs front matter (report-only, issue #195)
         run: node --disallow-code-generation-from-strings tools/verify/frontmatter.ts
 
+      # Findings are report-only until this command runs with --fail.
+      - name: Docs links and anchors (report-only, issue #196)
+        run: node --disallow-code-generation-from-strings tools/verify/links.ts
+
       - name: Types (tsc --strict)
         env:
           NODE_DISABLE_COMPILE_CACHE: '1'
