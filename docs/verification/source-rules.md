@@ -43,7 +43,7 @@ conditions 6.11-6.14) and reads the imports, the SQL templates and the database 
 parse diagnostic fails the file ("cannot analyse file", at the diagnostic's line), so a recovered parse is never
 read. The token stream G3, G6, G8 and the parity gate read comes from the parser's own scanner, guided by the tree
 (so regular expression or division is the parser's decision, not a guess), in the shape the hand lexer gave it.
-Three text checks stay as defence in depth (D37): files under `src/` are printable ASCII with LF line ends, checked
+Text checks stay as defence in depth (D37): files under `src/` are printable ASCII with LF line ends, checked
 before the parser runs (a lone CR, U+2028 or U+2029 ends a `//` comment for JavaScript; a non-ASCII letter or space
 could split or disguise a name); a keyword tripwire, by which every `import` token must be one the tree accepted,
 every `from '<spec>'` must belong to an accepted import or export and `require(` fails wherever it is written; and

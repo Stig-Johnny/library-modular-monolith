@@ -152,6 +152,10 @@ jobs:
       - name: Docs decision records (report-only, issue #197)
         run: node --disallow-code-generation-from-strings tools/verify/decisions.ts
 
+      # Findings are report-only until this command runs with --fail.
+      - name: Docs generated blocks and prose line numbers (report-only, issue #198)
+        run: node --disallow-code-generation-from-strings tools/verify/generated-blocks.ts --check
+
       - name: Types (tsc --strict)
         env:
           NODE_DISABLE_COMPILE_CACHE: '1'

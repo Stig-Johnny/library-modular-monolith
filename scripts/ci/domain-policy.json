@@ -1,0 +1,29 @@
+{
+  "minimumCoverage": 90,
+  "mutations": [
+    {
+      "scenario": "S4/F1:",
+      "label": "restricted-book",
+      "before": "book.bookType === 'Restricted'",
+      "after": "book.bookType === 'Circulating'"
+    },
+    {
+      "scenario": "S6:",
+      "label": "five-hold",
+      "before": "patron.holds.length >= MAXIMUM_HOLDS",
+      "after": "patron.holds.length > MAXIMUM_HOLDS"
+    },
+    {
+      "scenario": "S7:",
+      "label": "overdue-at-branch",
+      "before": "atBranch.length >= 2",
+      "after": "atBranch.length > 2"
+    },
+    {
+      "scenario": "S9:",
+      "label": "open-ended-hold",
+      "before": "patron.patronType === 'Regular' && till === null",
+      "after": "patron.patronType === 'Regular' && till !== null"
+    }
+  ]
+}

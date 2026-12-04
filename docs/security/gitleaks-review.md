@@ -19,8 +19,8 @@ Recommend **v8.30.1**, linux_x64 sha256 `551f6fc83ea457d62a0d98237cbad105af8d557
 | Go toolchain in the binary (`strings`) | go1.22.1 | go1.24.11 (go.mod `go 1.24.11`) |
 | Go stdlib advisories matching that toolchain (vulndb.zip from vuln.go.dev, 2026-11-30; naive version-range match, not govulncheck reachability) | 78 | 48 |
 | Default rules (`[[rules]]` in config/gitleaks.toml) | 173 | 222 |
-| Command for a commit range | `gitleaks detect --source . --log-opts=<range>` | `gitleaks git . --log-opts=<range>`. `detect` has been deprecated since v8.19.0 (README.md:168 on master, and the v8.19.0 notes, #1504). |
-| Exit code when `git log` fails (bad range, stderr) | **0, "no leaks found"**. The `err` shadowing at cmd/detect.go:88 means `findingSummaryAndExit` (cmd/detect.go:99) always gets nil. Upstream issue #1450 reported it; PR #1461 fixed it in v8.19.0. | **0, "no leaks found"**. sources/git.go:420 passes the git error to `yield`, and detect/detect.go:228-231 logs it and returns nil. This is a regression suspected to come from #1872 (v8.27.0). Issues #1981 and #2129 are OPEN, and fix PR #2203 is OPEN (checked 2026-11-30). |
+| Command for a commit range | `gitleaks detect --source . --log-opts=<range>` | `gitleaks git . --log-opts=<range>`. `detect` has been deprecated since v8.19.0 (README.md:168 on master, and the v8.19.0 notes, #1504). <!-- allow-line-number: location in the reviewed upstream revision --> |
+| Exit code when `git log` fails (bad range, stderr) | **0, "no leaks found"**. The `err` shadowing at cmd/detect.go:88 means `findingSummaryAndExit` (cmd/detect.go:99) always gets nil. Upstream issue #1450 reported it; PR #1461 fixed it in v8.19.0. | **0, "no leaks found"**. sources/git.go:420 passes the git error to `yield`, and detect/detect.go:228-231 logs it and returns nil. This is a regression suspected to come from #1872 (v8.27.0). Issues #1981 and #2129 are OPEN, and fix PR #2203 is OPEN (checked 2026-11-30). <!-- allow-line-number: location in the reviewed upstream revision --> |
 | Release signing or provenance | none | none (same, see section 2) |
 | Independent hash source | checksums.txt only (same release). It is also corroborated by cashapp/hermit-packages `gitleaks.hcl`. | checksums.txt **plus** the GitHub-computed asset `digest` field in the releases API, which matches. It is also corroborated by public pins such as Tencent/LoopForge `scripts/scan-secrets.sh`. |
 
@@ -30,17 +30,17 @@ Why v8.30.1:
 2. v8.30.1 has a newer toolchain and dependency set, with fewer stdlib advisories (48 against 78). Upstream release notes record these security fixes in between:
    - #1868, "Fix: CVEs on go and go crypto" (v8.28.0).
    - #2002, "switch to Go 1.24" (v8.30.1).
-   - #2040, which removes `env`, `expandenv` and `getHostByName` from report templates (v8.30.1; report/template.go:33-36).
+   - #2040, which removes `env`, `expandenv` and `getHostByName` from report templates (v8.30.1; report/template.go:33-36). <!-- allow-line-number: location in the reviewed upstream revision -->
 3. v8.30.1 has 49 more default rules, and its AWS rule is better (`[A-Z2-7]{16}` with an entropy floor). Coverage is the point of the control.
 4. The pin has a second, GitHub-side digest (section 2).
 
 Costs and caveats of v8.30.1:
 
 - The binary is 3x larger (21.9 MB against 7.0 MB).
-- It has more dependencies, including archive codecs (brotli, klauspost/compress, rardecode, xz) with open advisories. They are reached only when `--max-archive-depth` is greater than 0; the default is 0 (cmd/root.go:92, sources/file.go:59-75). We leave it at 0.
+- It has more dependencies, including archive codecs (brotli, klauspost/compress, rardecode, xz) with open advisories. They are reached only when `--max-archive-depth` is greater than 0; the default is 0 (cmd/root.go:92, sources/file.go:59-75). We leave it at 0. <!-- allow-line-number: location in the reviewed upstream revision -->
 - golang.org/x/crypto v0.35.0 has 19 advisories, all in ssh, ssh/agent or openpgp. Claude's reading: they are not reachable from a git scan, because no ssh or network code is in the scan path (section 3).
 - The toolchain is old: go1.24.11 still matches 48 stdlib advisories, mostly net/http, crypto/tls and html/template, which are not used by a git scan. Claude's inference from Go's two-release support policy is that Go 1.24 is out of upstream support by now.
-- Upstream is in maintenance mode. master README.md:12 says: "Gitleaks is feature complete. I'm not merging new features into Gitleaks. Future releases will be security patches only. I'm shifting my focus to Betterleaks". There has been no release since 2026-03-21; master is 8 months of docs, CI and dependabot commits (`compare v8.30.1...master`).
+- Upstream is in maintenance mode. master README.md:12 says: "Gitleaks is feature complete. I'm not merging new features into Gitleaks. Future releases will be security patches only. I'm shifting my focus to Betterleaks". There has been no release since 2026-03-21; master is 8 months of docs, CI and dependabot commits (`compare v8.30.1...master`). <!-- allow-line-number: location in the reviewed upstream revision -->
 - The organisation's other CI and the lead's pre-push habit use 8.18.4. If this repo's CI runs 8.30.1, run the **same** 8.30.1 binary for the local pre-push scan of this repo, or a local "clean" can still fail CI.
 
 ## 1. Author trust
@@ -54,7 +54,7 @@ All values come from `gh api repos/gitleaks/gitleaks` and related endpoints, che
   - `repos/gitleaks/gitleaks/security-advisories`: 0.
   - GitHub Advisory DB `advisories?ecosystem=go&affects=github.com/zricethezav/gitleaks/v8`: 0, and for `…/gitleaks/gitleaks/v8`: 0. The negative control, `affects=golang.org/x/crypto`, returns 26, so the query works.
   - The Go vulnerability DB (`https://vuln.go.dev/index/modules.json`, modified up to 2026-11-24) has no gitleaks entry. The control: `golang.org/x/crypto` is present.
-  - The module path is `github.com/zricethezav/gitleaks/v8` (go.mod:1 at both tags).
+  - The module path is `github.com/zricethezav/gitleaks/v8` (go.mod:1 at both tags). <!-- allow-line-number: location in the reviewed upstream revision -->
 - **Security policy.** There is no SECURITY.md at v8.30.1. One was added on master in commit 1207d58159 ("chore: supply-chain hardening", 2026-05-30, together with CODEOWNERS and dependabot), and it is unreleased.
 
 ## 2. The release artefacts
@@ -96,34 +96,34 @@ The tags were cloned with `--depth 1`: v8.18.4 resolves to commit 02808f45d03852
 
 - A grep of all non-test `.go` files for `net/http`, `net.Dial`, `http.Get/Post/Client/NewRequest`, `api.github.com`, `releases/latest`, `telemetry` and `viper/remote` found:
   - v8.18.4: no hits.
-  - v8.30.1: the only hit is cmd/diagnostics.go, which imports `net/http/pprof` and calls `http.ListenAndServe("localhost:6060")` (line 142). That runs only with `--diagnostics=http`, which is opt-in (cmd/root.go:96). We do not pass it.
+  - v8.30.1: the only hit is cmd/diagnostics.go, which imports `net/http/pprof` and calls `http.ListenAndServe("localhost:6060")` (line 142). That runs only with `--diagnostics=http`, which is opt-in (cmd/root.go:96). We do not pass it. <!-- allow-line-number: location in the reviewed upstream revision -->
 - There is no update check, no telemetry, and no remote config. Viper is used without its remote provider.
-- Sprig's `getHostByName` could make a DNS lookup from a report *template*. v8.30.1 deletes it (report/template.go:36), and we do not use `--report-format template`.
+- Sprig's `getHostByName` could make a DNS lookup from a report *template*. v8.30.1 deletes it (report/template.go:36), and we do not use `--report-format template`. <!-- allow-line-number: location in the reviewed upstream revision -->
 
 **Subprocesses: only `git`.**
 
-- `git -C <src> log -p -U0 <log-opts>` (v8.30.1 sources/git.go:91; v8.18.4 sources/git.go:48).
-- `git -C <src> cat-file blob <c>:<path>`, only for archive blobs (v8.30.1 sources/git.go:209).
-- `git ls-remote --quiet --get-url` (v8.30.1 sources/git.go:485), to build finding links. git's documentation says `--get-url` expands the URL "and exit[s] without talking to the remote", so it makes no network call.
+- `git -C <src> log -p -U0 <log-opts>` (v8.30.1 sources/git.go:91; v8.18.4 sources/git.go:48). <!-- allow-line-number: location in the reviewed upstream revision -->
+- `git -C <src> cat-file blob <c>:<path>`, only for archive blobs (v8.30.1 sources/git.go:209). <!-- allow-line-number: location in the reviewed upstream revision -->
+- `git ls-remote --quiet --get-url` (v8.30.1 sources/git.go:485), to build finding links. git's documentation says `--get-url` expands the URL "and exit[s] without talking to the remote", so it makes no network call. <!-- allow-line-number: location in the reviewed upstream revision -->
 - `git log` does not run external diff drivers unless `--ext-diff` is given. Textconv drivers need local git config, which a fresh runner does not have.
 
 **What gitleaks reads:**
 
 - The git history through `git log`.
-- Its config, in this order (v8.30.1 cmd/root.go:145-189):
+- Its config, in this order (v8.30.1 cmd/root.go:145-189): <!-- allow-line-number: location in the reviewed upstream revision -->
   1. `--config`
   2. `$GITLEAKS_CONFIG`
   3. `$GITLEAKS_CONFIG_TOML`
   4. `<source>/.gitleaks.toml`
-  5. the embedded default (config/config.go:19, `//go:embed gitleaks.toml`)
-- `.gitleaksignore` from the `--gitleaks-ignore-path` (default `.`) **and always** from `<source>/.gitleaksignore` (cmd/root.go:300-320).
+  5. the embedded default (config/config.go:19, `//go:embed gitleaks.toml`) <!-- allow-line-number: location in the reviewed upstream revision -->
+- `.gitleaksignore` from the `--gitleaks-ignore-path` (default `.`) **and always** from `<source>/.gitleaksignore` (cmd/root.go:300-320). <!-- allow-line-number: location in the reviewed upstream revision -->
 - Inline `gitleaks:allow` comments, unless `--ignore-gitleaks-allow` is set.
 
 Points 4 and the two ignore sources mean **the scanned repository itself can weaken the scan**: a PR can add `.gitleaks.toml` or `.gitleaksignore` (section 5 refuses both).
 
 **What gitleaks writes:**
 
-- Logs and the banner go to stderr (zerolog ConsoleWriter, logging/log.go:13).
+- Logs and the banner go to stderr (zerolog ConsoleWriter, logging/log.go:13). <!-- allow-line-number: location in the reviewed upstream revision -->
 - The `--report-path` file, if one is given.
 - `--diagnostics` files, only if that flag is given.
 - Nothing else.
@@ -133,9 +133,9 @@ Points 4 and the two ignore sources mean **the scanned repository itself can wea
 | Exit | Cause |
 |---|---|
 | 0 | No findings. **Also 0 when `git log` failed** (the bug above). |
-| `--exit-code` (default 1) | Leaks found (line 498). |
-| 1 | Scan error that propagates (line 494), and every `logging.Fatal()`. |
-| 126 | Unknown flag (line 228). |
+| `--exit-code` (default 1) | Leaks found (line 498). <!-- allow-line-number: location in the reviewed upstream revision --> |
+| 1 | Scan error that propagates (line 494), and every `logging.Fatal()`. <!-- allow-line-number: location in the reviewed upstream revision --> |
+| 126 | Unknown flag (line 228). <!-- allow-line-number: location in the reviewed upstream revision --> |
 | 2 | A Go runtime panic. |
 
 v8.18.4 behaves the same, except that the git-error path also exits 0, through the shadowing bug.
@@ -146,8 +146,8 @@ v8.18.4 behaves the same, except that the git-error path also exits 0, through t
 **Exact range scan:**
 
 - Use `gitleaks git . --log-opts="<A>..<B>"`. It runs `git -C . log -p -U0 <A>..<B>`.
-- gitleaks splits `--log-opts` on single spaces (sources/git.go:78) and warns on quoted values (#1153). So pass a bare `A..B` with no quotes inside.
-- Without `--log-opts` it scans `--full-history --all` (sources/git.go:93).
+- gitleaks splits `--log-opts` on single spaces (sources/git.go:78) and warns on quoted values (#1153). So pass a bare `A..B` with no quotes inside. <!-- allow-line-number: location in the reviewed upstream revision -->
+- Without `--log-opts` it scans `--full-history --all` (sources/git.go:93). <!-- allow-line-number: location in the reviewed upstream revision -->
 
 **Fail closed.** Every one of these is required:
 
@@ -274,7 +274,7 @@ How the ranges behave:
   - On a deletion it exits 0.
   - When `after` is an ancestor of `before` (a branch rewound), the range is empty and the job fails closed.
 
-The ubuntu-24.04 image ships git 2.56.1, jq 1.7 and coreutils 9.4 (actions/runner-images `images/ubuntu/Ubuntu2404-Readme.md`, lines 79, 83 and 267).
+The ubuntu-24.04 image ships git 2.56.1, jq 1.7 and coreutils 9.4 (actions/runner-images `images/ubuntu/Ubuntu2404-Readme.md`, lines 79, 83 and 267). <!-- allow-line-number: location in the reviewed upstream revision -->
 
 Residual limits, which the lead should state in the PR:
 
@@ -290,15 +290,15 @@ Optional variant: move steps 3 to 5 into a repo script (for example `scripts/ci/
 
 **Test string:** `<the fixture key at that line>`. Where it comes from:
 
-- It is gitleaks' own test fixture at both tags: testdata/repos/small/api/ignoreCommit.go:20, testdata/repos/nogit/main.go:20, and testdata/archives/files/api.go:20 at v8.30.1.
-- The expected scan output lists it as a finding (testdata/expected/git/small.txt:15, `aws_token := "<the fixture key at that line>"`).
+- It is gitleaks' own test fixture at both tags: testdata/repos/small/api/ignoreCommit.go:20, testdata/repos/nogit/main.go:20, and testdata/archives/files/api.go:20 at v8.30.1. <!-- allow-line-number: location in the reviewed upstream revision -->
+- The expected scan output lists it as a finding (testdata/expected/git/small.txt:15, `aws_token := "<the fixture key at that line>"`). <!-- allow-line-number: location in the reviewed upstream revision -->
 
 Why it is caught by the default `aws-access-token` rule in both versions:
 
-- It matches v8.30.1's `\b((?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16})\b` (config/gitleaks.toml:208).
+- It matches v8.30.1's `\b((?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16})\b` (config/gitleaks.toml:208). <!-- allow-line-number: location in the reviewed upstream revision -->
 - Its Shannon entropy is 3.084, above the rule's floor of 3.
 - It does not end in `EXAMPLE`.
-- Do **not** use `<the AWS documentation example key>`. v8.30.1 allowlists `.+EXAMPLE$` (config/gitleaks.toml:217-220), and the rule's own false-positive list names it a placeholder (cmd/generate/config/rules/aws.go:43).
+- Do **not** use `<the AWS documentation example key>`. v8.30.1 allowlists `.+EXAMPLE$` (config/gitleaks.toml:217-220), and the rule's own false-positive list names it a placeholder (cmd/generate/config/rules/aws.go:43). <!-- allow-line-number: location in the reviewed upstream revision -->
 
 **Where to run.** Use a throwaway repository, not the real one, and never push it.
 
