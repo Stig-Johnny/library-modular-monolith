@@ -7,6 +7,7 @@ const TITLE = 'Docs past their review date'
 const overdue = [
   { file: 'AGENTS.md', reviewBy: '2027-01-01' },
   { file: 'docs/00-plan.md', reviewBy: '2026-12-26' },
+  { file: 'docs/architecture/demo.md', line: 7, reviewBy: '2027-03-04' },
 ]
 
 function mockApi(...lists) {
@@ -30,7 +31,7 @@ function mockApi(...lists) {
 const FIRST_PAGE = ['GET', '?state=open&per_page=100&page=1']
 const report = (number, body) => ({ number, title: TITLE, body, user: { login: 'github-actions[bot]' } })
 
-test('creates a report with all overdue pages and ignores other uses of the same title', async () => {
+test('creates a report with overdue pages and diagrams and ignores other uses of the same title', async () => {
   const { calls, sync } = mockApi([
     { ...report(7), pull_request: {} },
     { ...report(8), user: { login: 'example' } },
@@ -42,6 +43,7 @@ test('creates a report with all overdue pages and ignores other uses of the same
   assert.deepEqual([method, endpoint, issue.title], ['POST', '', TITLE])
   assert.match(issue.body, /AGENTS\.md` \(due 2027-01-01\)/)
   assert.match(issue.body, /docs\/00-plan\.md` \(due 2026-12-26\)/)
+  assert.match(issue.body, /docs\/architecture\/demo\.md:7` \(due 2027-03-04\)/)
 })
 
 test('edits the existing report across pages and leaves an identical body alone', async () => {
@@ -65,7 +67,7 @@ test('comments and closes a resolved report, and opens no issue when the list is
   await sync([])
   assert.deepEqual(calls, [
     FIRST_PAGE,
-    ['POST', '/12/comments', { body: 'No pages are past their review date. Closing this report.' }],
+    ['POST', '/12/comments', { body: 'No pages or diagrams are past their review date. Closing this report.' }],
     ['PATCH', '/12', { state: 'closed', state_reason: 'completed' }],
     FIRST_PAGE,
   ])

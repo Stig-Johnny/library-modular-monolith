@@ -23,6 +23,10 @@ Architecture diagrams usually go stale, because nothing connects them to the cod
 
 ## Consequences
 
+Diagrams outside the code gates carry an `illustrative` comment with an owner and review dates.
+The [verification guide](../verification/README.md#diagram-markers) defines the marker and how
+overdue reviews are reported.
+
 - A stale diagram fails CI.
 - We support a small Mermaid subset (flowchart edges, sequence messages, class tags). The parser
   rejects anything else rather than guessing.

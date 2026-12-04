@@ -11,6 +11,7 @@ Start with the system context, then the two ways to run the library. CI checks t
 
 ```mermaid
 flowchart TB
+  %% illustrative: owner=lead; checked_on=2026-11-26; review_by=2027-02-24
   regular([Regular patron]) -- "places and cancels holds, checks out, views profile" --> app
   researcher([Researcher patron]) -- "same, plus restricted books and open-ended holds" --> app
   librarian([Librarian]) -- "adds books and book instances" --> app

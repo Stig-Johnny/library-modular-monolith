@@ -4,6 +4,7 @@ The sample has one circulating copy and one regular patron. The page places a th
 
 ```mermaid
 sequenceDiagram
+  %% illustrative: owner=lead; checked_on=2026-12-04; review_by=2027-03-04
   actor Reader
   participant Page
   participant Adapter as Local demo server
@@ -45,6 +46,7 @@ The catalogue scenario starts with a title the reader chooses. The selected back
 
 ```mermaid
 sequenceDiagram
+  %% illustrative: owner=lead; checked_on=2026-12-04; review_by=2027-03-04
   actor Reader
   participant Page
   participant API as Selected demo adapter

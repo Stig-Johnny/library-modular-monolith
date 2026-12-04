@@ -31,7 +31,7 @@ test('FRESHNESS --fail fails for structural problems and passes for overdue page
     cpSync(fixture, root, { recursive: true })
     const verifier = path.join(root, 'tools/verify')
     mkdirSync(verifier, { recursive: true })
-    for (const file of ['freshness.ts', 'docs-check.ts']) {
+    for (const file of ['freshness.ts', 'docs-check.ts', 'diagrams.ts', 'review-dates.ts', 'contracts.ts', 'checked.ts']) {
       cpSync(path.join(import.meta.dirname, file), path.join(verifier, file), { recursive: false })
     }
 
