@@ -330,6 +330,11 @@
       "id": "CS-sql-placement",
       "summary": "The SQLite driver only in SqliteDatabase.cs, SqlText only in its files, Exec, Prepare and Open only in a module's factory, each with one plain literal",
       "motivatedBy": "P9-2 reviews D3, D5, S3, S4 (the SQL capability for C#)"
+    },
+    {
+      "id": "DOCS-frontmatter",
+      "summary": "Every Markdown page under docs/ has non-empty title and status front matter",
+      "motivatedBy": "issue #195; report-only first"
     }
   ]
 }

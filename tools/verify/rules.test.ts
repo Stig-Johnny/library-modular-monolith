@@ -11,9 +11,9 @@ const verifyDir = import.meta.dirname
 const repo = path.resolve(verifyDir, '../..')
 
 /** A rule id as a gate writes it: a quoted literal such as 'G8-cast-reason'. */
-const RULE_LITERAL = /'((?:G[1-8]|CS|NET|PARITY)-[a-z][a-z0-9-]*)'/g
+const RULE_LITERAL = /'((?:G[1-8]|CS|NET|PARITY|DOCS)-[a-z][a-z0-9-]*)'/g
 /** A rule id as the docs write it: in backticks. */
-const RULE_IN_DOCS = /`((?:G[1-8]|CS|NET|PARITY)-[a-z][a-z0-9-]*)`/g
+const RULE_IN_DOCS = /`((?:G[1-8]|CS|NET|PARITY|DOCS)-[a-z][a-z0-9-]*)`/g
 
 /** Every rule id the gates' source emits, read from tools/verify/*.ts (not the tests, not the register). */
 function emittedIds(): Set<string> {
