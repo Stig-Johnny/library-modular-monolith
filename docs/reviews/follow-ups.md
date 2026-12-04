@@ -1,6 +1,9 @@
 ---
 title: Open review follow-ups
 status: updated by hand 2026-12-02 by the lead (Claude), at the handover to Codex; gathered from the pull request bodies of #127 to #149
+owner: lead
+checked_on: 2026-12-02
+review_by: 2027-01-01
 ---
 
 # Open review follow-ups
@@ -20,14 +23,14 @@ was about was removed). Fix one, then mark it done with the pull request that fi
 | 127-R3 | CI's `git status` proof does not show ignored files and shows an untracked folder as one line | open (harmless today) |
 | 127-R4 | In the VM, the dotnet test stage can reach the Node logs in the shared directory (since r9) | open |
 | 127-F3 | A test could append to `$GITHUB_ENV` to influence the later Flows step (needs a writer the rules refuse) | open |
-| 127-F4 | Microsoft.Data.Sqlite in tests can write SQLite-format files only, which the comparer refuses at line 1 | open (noted, no fix planned) |
+| 127-F4 | Microsoft.Data.Sqlite in tests can write SQLite-format files only, which the comparer refuses on the first log record | open (noted, no fix planned) |
 | 127-N1 | The comment above `SwitchingFlowRecorder` cites `flow-recorder.ts`; the Node twin is `main.ts` | open |
 
 ## Secret scan (V-5, #134)
 
 | # | Finding | State |
 |---|---|---|
-| 134-1 | `scripts/ci/secret-scan.sh` line 5 says "controls A-E"; it should say A to F2. The script is hash-pinned in `ci.yml`, so the pin changes with it | open (checked) |
+| 134-1 | The opening comment in `scripts/ci/secret-scan.sh` says "controls A-E"; it should say A to F2. The script is hash-pinned in `ci.yml`, so the pin changes with it | open (checked) |
 | 134-2 | Optional: `--log-opts="--text --no-textconv <range>"` | open |
 | 134-3 | `--text` can raise false positives on binary files (fails closed) | open (noted) |
 | 134-4 | Section 5 of `docs/security/gitleaks-review.md` shows the pre-fix step; point to the shipped files | open |
@@ -80,10 +83,10 @@ was about was removed). Fix one, then mark it done with the pull request that fi
 | 143-4 | Equivalence-test gaps (G8 and parity outputs, DIVERGENCES rows, the inline-source count) | gone (the equivalence test was retired in #147) |
 | 145-1 | A decorated import or export declaration could hide a reference from the tree reader | done (#146) |
 | 145-2 | #144's `require` half: change `refsOf`'s dot rule | done (#146) |
-| 145-3 | A duplicated orphan doc comment above `TRANSACTION_CONTROLS` in `g4-data.ts` (line 419) | open (checked) |
+| 145-3 | A duplicated orphan doc comment above `TRANSACTION_CONTROLS` in `g4-data.ts` | open (checked) |
 | 145-4 | The gate-level negative control also asserts `gateDifferences(blind)` is non-empty | done (#146), then gone (#147) |
 | 146-1 | `typeof import('./db.ts').prepare` (`.exec`, `.sql`) no longer trips G4 | done: accepted, a type position with no runtime path to SQL; the README names it (#149) |
-| 146-2 | `docs/verification/README.md` (lines 92-93) overclaims "every `import` token" and "`require(` fails wherever it is written" | open (checked) |
+| 146-2 | [Source layout](../verification/source-rules.md#source-layout-what-g1-and-g2-read) overclaims "every `import` token" and "`require(` fails wherever it is written" | open (checked) |
 | 146-3 | The legacy-import test and `GATE_DIVERGENCES` | gone (#147) |
 | 147-1 to 147-4 | Plan and README wording, the `readManifest` comment | done (#149) |
 

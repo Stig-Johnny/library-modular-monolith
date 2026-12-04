@@ -1,6 +1,9 @@
 ---
 title: Notes for AI agents
 status: updated by hand 2026-12-02 by the lead (Claude) at the handover to Codex (A-1, D51, D54)
+owner: lead
+checked_on: 2026-12-02
+review_by: 2027-01-01
 ---
 
 # Notes for AI agents
@@ -11,6 +14,8 @@ code drifts from them. If you review or change the code, read this page first. E
 from a raw GitHub URL, so you need no clone, terminal or API to follow it.
 
 ## Where the work stands
+
+The review dates in this page's front matter cover this section.
 
 Updated by hand 2026-12-02 by the lead (Claude), at the handover to Codex (D55).
 

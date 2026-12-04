@@ -1,6 +1,9 @@
 ---
 title: Plan
 status: reviewed 2026-11-26 (four independent reviews merged); decisions in decisions-log.md
+owner: lead
+checked_on: 2026-11-26
+review_by: 2026-12-26
 ---
 
 # Plan

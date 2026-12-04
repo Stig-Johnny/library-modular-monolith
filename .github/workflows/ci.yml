@@ -140,6 +140,33 @@ jobs:
       - name: Check the repository map
         run: node --disallow-code-generation-from-strings tools/verify/repo-map.ts --check
 
+      - name: Check the generated starter docs kit
+        run: node --disallow-code-generation-from-strings tools/verify/starter-docs.ts --check
+
+      # Findings are report-only until this command runs with --fail.
+      - name: Docs front matter (report-only, issue #195)
+        run: node --disallow-code-generation-from-strings tools/verify/frontmatter.ts
+
+      # Findings are report-only until this command runs with --fail.
+      - name: Docs links and anchors (report-only, issue #196)
+        run: node --disallow-code-generation-from-strings tools/verify/links.ts
+
+      # Findings are report-only until this command runs with --fail.
+      - name: Docs decision records (report-only, issue #197)
+        run: node --disallow-code-generation-from-strings tools/verify/decisions.ts
+
+      # Findings are report-only until this command runs with --fail.
+      - name: Docs generated blocks and prose line numbers (report-only, issue #198)
+        run: node --disallow-code-generation-from-strings tools/verify/generated-blocks.ts --check
+
+      # After a month, switch to --fail (structural problems only) in a separate pull request.
+      - name: Docs freshness (report-only, issue #199)
+        run: node --disallow-code-generation-from-strings tools/verify/freshness.ts
+
+      # After a month, switch to --fail for structural problems in a separate pull request.
+      - name: Docs diagrams (report-only, issue #200)
+        run: node --disallow-code-generation-from-strings tools/verify/diagrams.ts
+
       - name: Types (tsc --strict)
         env:
           NODE_DISABLE_COMPILE_CACHE: '1'

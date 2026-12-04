@@ -183,7 +183,7 @@
     },
     {
       "id": "CS-module-edge",
-      "summary": "A C# reference between modules follows the modules diagram. Only the application entry may name a foreign module’s database factory",
+      "summary": "A C# reference between modules follows the modules diagram. Only the application entry may name a foreign module\u2019s database factory",
       "motivatedBy": "modules.md contract (D39)"
     },
     {
@@ -330,6 +330,41 @@
       "id": "CS-sql-placement",
       "summary": "The SQLite driver only in SqliteDatabase.cs, SqlText only in its files, Exec, Prepare and Open only in a module's factory, each with one plain literal",
       "motivatedBy": "P9-2 reviews D3, D5, S3, S4 (the SQL capability for C#)"
+    },
+    {
+      "id": "DOCS-frontmatter",
+      "summary": "Every Markdown page under docs/ has non-empty title and status front matter",
+      "motivatedBy": "issue #195; report-only first"
+    },
+    {
+      "id": "DOCS-links",
+      "summary": "Relative Markdown links in docs/ and the root README resolve to repository paths and Markdown anchors",
+      "motivatedBy": "issue #196; report-only first"
+    },
+    {
+      "id": "DOCS-decisions",
+      "summary": "Decision records have unique IDs and reciprocal supersession references, with a matching status on superseded ADRs",
+      "motivatedBy": "issue #197; report-only first"
+    },
+    {
+      "id": "DOCS-generated",
+      "summary": "Generated Markdown blocks match the current output of their named generators",
+      "motivatedBy": "issue #198; report-only first"
+    },
+    {
+      "id": "DOCS-line-numbers",
+      "summary": "Markdown prose uses symbols or headings to refer to repository source",
+      "motivatedBy": "issue #198; report-only first"
+    },
+    {
+      "id": "DOCS-freshness",
+      "summary": "Hand-maintained review metadata has an owner and valid review dates in order. Overdue pages are report-only",
+      "motivatedBy": "issue #199; report-only first"
+    },
+    {
+      "id": "DOCS-diagrams",
+      "summary": "Every fenced diagram has a code gate or an illustrative marker with valid review metadata. Overdue reviews are report-only",
+      "motivatedBy": "issue #200; report-only first"
     }
   ]
 }

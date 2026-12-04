@@ -1,0 +1,7 @@
+{
+  "minimumCoverage": 85,
+  "mutations": [
+    { "scenario": "S4/F1:", "label": "restricted-book", "before": "old", "after": "new" },
+    { "scenario": "S6:", "label": "five-hold", "before": "old", "after": "new" }
+  ]
+}

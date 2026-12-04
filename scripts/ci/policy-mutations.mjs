@@ -1,15 +1,9 @@
-// Exercise the four patron policies against their own production tests in a disposable copy.
+// Exercise the patron policies against their own production tests in a disposable copy.
 import { chmodSync, cpSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { run } from 'node:test'
-
-const mutations = [
-  ['S4/F1:', "book.bookType === 'Restricted'", "book.bookType === 'Circulating'"],
-  ['S6:', 'patron.holds.length >= MAXIMUM_HOLDS', 'patron.holds.length > MAXIMUM_HOLDS'],
-  ['S7:', 'atBranch.length >= 2', 'atBranch.length > 2'],
-  ['S9:', "patron.patronType === 'Regular' && till === null", "patron.patronType === 'Regular' && till !== null"],
-]
+import policy from './domain-policy.json' with { type: 'json' }
 
 export async function checkPolicyResult(events, scenario, mutant) {
   let matches = 0
@@ -43,7 +37,7 @@ if (import.meta.main) {
     const suite = path.join(scratch, 'test/lending/patron.test.ts')
     chmodSync(domain, 0o600)
     const original = readFileSync(domain, 'utf8')
-    for (const [scenario, before, after] of mutations) {
+    for (const { scenario, before, after } of policy.mutations) {
       if (original.split(before).length !== 2) throw new Error('G7: expected one mutation site for ' + scenario)
       writeFileSync(domain, original)
       await runPolicyTest(suite, scenario, false)

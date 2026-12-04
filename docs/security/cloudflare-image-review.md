@@ -1,3 +1,8 @@
+---
+title: Cloudflare demo image review
+status: Approved for isolated CI testing
+---
+
 # Pilot image and artifact review, 3 December 2026
 
 **Approve the credential-free Linux/amd64 smoke test. Hold public admissions.** Both backends run Node 24.22.3. On 2 December the Node project announced a HIGH security issue in 24.x. Its impact on this service cannot be determined until disclosure. Before opening the pilot, review the security release planned on or after 9 December, update the donor digest, and rerun both image tests and the deployed observation under the approved release procedure. [Node security announcement](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
