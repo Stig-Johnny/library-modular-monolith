@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs'
+import { lstatSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 export function markdownPages(repo: string, dir: string): string[] {
@@ -12,26 +12,105 @@ export function markdownPages(repo: string, dir: string): string[] {
   return pages
 }
 
+export function entryAt(file: string) {
+  try {
+    return lstatSync(file)
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
+      return undefined
+    }
+    throw error
+  }
+}
+
+export function markdownBody(text: string): string[] {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/)
+  const frontmatterEnd = lines[0]?.trimEnd() === '---' ? lines.findIndex((line, i) => i > 0 && /^---[ \t]*$/.test(line)) : -1
+  let fence: { marker: string; quoteDepth: number } | undefined
+  // Keep the blank lines left by skipped blocks so findings use the original line numbers.
+  return lines.map((line, index) => {
+    if (index <= frontmatterEnd || !line.trim()) return ''
+    const quote = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0] ?? ''
+    const quoteDepth = quote.split('>').length - 1
+    const content = line.slice(quote.length)
+    if (fence && quoteDepth < fence.quoteDepth) fence = undefined
+    if (fence) {
+      const end = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(content)?.[1]
+      if (quoteDepth === fence.quoteDepth && end?.startsWith(fence.marker)) fence = undefined
+      return ''
+    }
+    const start = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(content)
+    if (start?.[1] && (!start[1].startsWith('`') || !start[2]?.includes('`'))) {
+      fence = { marker: start[1], quoteDepth }
+      return ''
+    }
+    return line
+  })
+}
+
+export function escaped(text: string, index: number): boolean {
+  let start = index
+  while (text[start - 1] === '\\') start--
+  return (index - start) % 2 === 1
+}
+
+export function maskCodeSpans(text: string): string {
+  return text.replace(/[^\n]+(?:\n[^\n]+)*/g, paragraph => {
+    const ticks = [...paragraph.matchAll(/`+/g)]
+    const nextByLength = new Map<number, number>()
+    const closing: (number | undefined)[] = []
+    for (let i = ticks.length - 1; i >= 0; i--) {
+      const length = ticks[i]?.[0].length ?? 0
+      closing[i] = nextByLength.get(length)
+      nextByLength.set(length, i)
+    }
+    let result = ''
+    let offset = 0
+    for (let i = 0; i < ticks.length; i++) {
+      const open = ticks[i]
+      const closeIndex = closing[i]
+      if (!open || closeIndex === undefined || escaped(paragraph, open.index)) continue
+      const close = ticks[closeIndex]
+      if (!close) continue
+      const end = close.index + close[0].length
+      result += paragraph.slice(offset, open.index) + paragraph.slice(open.index, end).replace(/[^\n]/g, ' ')
+      offset = end
+      i = closeIndex
+    }
+    return result + paragraph.slice(offset)
+  })
+}
+
+export function docsPages(repo: string): string[] {
+  const pages = entryAt(path.join(repo, 'docs'))?.isDirectory() ? markdownPages(repo, 'docs') : []
+  if (entryAt(path.join(repo, 'README.md'))?.isFile()) pages.push('README.md')
+  return pages.sort()
+}
+
 type DocsCheck = {
   file: string
   label: string
-  rule: string
+  rule?: string
   summary: string
-  check: (repo: string) => string[]
+  writable?: true
+  check: (repo: string, write: boolean) => string[]
 }
 
-export function runDocsCheck({ file, label, rule, summary, check }: DocsCheck): void {
+export function runDocsCheck({ file, label, rule, summary, writable, check }: DocsCheck): void {
   const args = process.argv.slice(2)
   const fail = args.length === 1 && args[0] === '--fail'
-  if (args.length > 0 && !fail) {
+  const write = writable === true && args.length === 1 && args[0] === '--write'
+  const report = args.length === 0 || (writable === true && args.length === 1 && args[0] === '--check')
+  if (!report && !fail && !write) {
     // Exit 2 distinguishes command misuse from findings.
-    console.log(`Usage: node tools/verify/${file} [--fail]`)
+    console.log(`Usage: node tools/verify/${file} ${writable ? '[--check | --fail | --write]' : '[--fail]'}`)
     process.exitCode = 2
     return
   }
 
-  const problems = check(path.resolve(import.meta.dirname, '../..'))
-  for (const problem of problems) console.log(`${label} [${rule}] ${problem}`)
-  console.log(`${label}: ${problems.length} ${summary}${fail ? '' : ' (report-only)'}`)
-  process.exitCode = fail && problems.length > 0 ? 1 : 0
+  const problems = check(path.resolve(import.meta.dirname, '../..'), write)
+  const prefix = rule ? `${label} [${rule}]` : label
+  for (const problem of problems) console.log(`${prefix} ${problem}`)
+  console.log(`${label}: ${problems.length} ${summary}${report ? ' (report-only)' : ''}`)
+  process.exitCode = !report && problems.length > 0 ? 1 : 0
 }

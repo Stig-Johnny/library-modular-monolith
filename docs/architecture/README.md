@@ -38,9 +38,14 @@ Open [`createLibrary`](../../apps/node/src/main.ts) or [`LibraryMain.CreateLibra
 
 ## C4 level 3: the contracts
 
-Five diagrams, each enforced by a gate ([Verification](../verification/README.md)):
-[modules and components](modules.md) (G1), [layers](layers.md) (G2), [event flow](events.md) (G3),
-[data ownership](data.md) (G4) and seven [flows](flows/) (G5); three flows are in the pilot.
+Each contract has a gate. G1 checks [modules and components](modules.md), G2 checks [layers](layers.md),
+G3 checks [event flow](events.md), and G4 checks [data ownership](data.md).
+
+<!-- generated:architecture-flows -->
+[Flows](flows/) (G5) has 7 sequence diagrams. The pilot covers 3 of them.
+<!-- /generated:architecture-flows -->
+
+See the [verification guide](../verification/README.md) for what each gate reads.
 
 ## Source layout this implies
 

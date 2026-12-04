@@ -1,79 +1,10 @@
 // Issue #196: CI can check local Markdown destinations without making network requests (ADR 0002).
-import { lstatSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { markdownPages, runDocsCheck } from './docs-check.ts'
+import { docsPages, entryAt, escaped, markdownBody, maskCodeSpans, runDocsCheck } from './docs-check.ts'
 
 const RULE = 'DOCS-links'
-
-function entryAt(file: string) {
-  try {
-    return lstatSync(file)
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
-      return undefined
-    }
-    throw error
-  }
-}
-
-function markdownBody(text: string): string[] {
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/)
-  const frontmatterEnd = lines[0]?.trimEnd() === '---' ? lines.findIndex((line, i) => i > 0 && /^---[ \t]*$/.test(line)) : -1
-  let fence: { marker: string; quoteDepth: number } | undefined
-  // Keep the blank lines left by skipped blocks so findings use the original line numbers.
-  return lines.map((line, index) => {
-    if (index <= frontmatterEnd || !line.trim()) return ''
-    const quote = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0] ?? ''
-    const quoteDepth = quote.split('>').length - 1
-    const content = line.slice(quote.length)
-    if (fence && quoteDepth < fence.quoteDepth) fence = undefined
-    if (fence) {
-      const end = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(content)?.[1]
-      if (quoteDepth === fence.quoteDepth && end?.startsWith(fence.marker)) fence = undefined
-      return ''
-    }
-    const start = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(content)
-    if (start?.[1] && (!start[1].startsWith('`') || !start[2]?.includes('`'))) {
-      fence = { marker: start[1], quoteDepth }
-      return ''
-    }
-    return line
-  })
-}
-
-function escaped(text: string, index: number): boolean {
-  let start = index
-  while (text[start - 1] === '\\') start--
-  return (index - start) % 2 === 1
-}
-
-function maskCodeSpans(text: string): string {
-  return text.replace(/[^\n]+(?:\n[^\n]+)*/g, paragraph => {
-    const ticks = [...paragraph.matchAll(/`+/g)]
-    const nextByLength = new Map<number, number>()
-    const closing: (number | undefined)[] = []
-    for (let i = ticks.length - 1; i >= 0; i--) {
-      const length = ticks[i]?.[0].length ?? 0
-      closing[i] = nextByLength.get(length)
-      nextByLength.set(length, i)
-    }
-    let result = ''
-    let offset = 0
-    for (let i = 0; i < ticks.length; i++) {
-      const open = ticks[i]
-      const closeIndex = closing[i]
-      if (!open || closeIndex === undefined || escaped(paragraph, open.index)) continue
-      const close = ticks[closeIndex]
-      if (!close) continue
-      const end = close.index + close[0].length
-      result += paragraph.slice(offset, open.index) + paragraph.slice(open.index, end).replace(/[^\n]/g, ' ')
-      offset = end
-      i = closeIndex
-    }
-    return result + paragraph.slice(offset)
-  })
-}
 
 function headingSlug(heading: string): string {
   return heading.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-')
@@ -173,12 +104,10 @@ function targetEntry(repo: string, relative: string) {
 
 /** Local destinations in docs/ and the root README, reported in path and source order. */
 export function checkLinks(repo: string): string[] {
-  const pages = entryAt(path.join(repo, 'docs'))?.isDirectory() ? markdownPages(repo, 'docs') : []
-  if (entryAt(path.join(repo, 'README.md'))?.isFile()) pages.push('README.md')
   const anchorCache = new Map<string, Set<string>>()
   const problems: string[] = []
 
-  for (const page of pages.sort()) {
+  for (const page of docsPages(repo)) {
     const source = path.resolve(repo, page)
     const lines = markdownBody(readFileSync(source, 'utf8'))
     const visible = maskCodeSpans(lines.join('\n'))

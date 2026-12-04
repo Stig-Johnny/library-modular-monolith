@@ -29,7 +29,7 @@ Everything is on `main`; work arrives through reviewed pull requests, and no oth
 | C#/.NET app | [`apps/dotnet/src`](apps/dotnet/src): projects `Library.Commons`, `Library.Catalogue`, `Library.Lending`, `Library` | [`Library/Main.cs`](apps/dotnet/src/Library/Main.cs): `LibraryMain.CreateLibrary(LibraryDependencies)` returns a `LibraryApp` (`Catalogue`, `Lending`, `Drain`, `Dispose`) |
 | C# tests | [`apps/dotnet/tests/Library.Tests`](apps/dotnet/tests/Library.Tests) (MSTest on Microsoft.Testing.Platform) | [`Flows/`](apps/dotnet/tests/Library.Tests/Flows) and [`Scenarios/`](apps/dotnet/tests/Library.Tests/Scenarios), named after the Node tests |
 | Contracts (diagrams) | [`docs/architecture`](docs/architecture) | [`modules.md`](docs/architecture/modules.md), `layers.md`, `events.md`, `data.md`, [`flows/`](docs/architecture/flows) |
-| Gates | [`tools/verify`](tools/verify) | [`all.ts`](tools/verify/all.ts) runs every gate and the C# extractor |
+| Gates | [`tools/verify`](tools/verify) | [`all.ts`](tools/verify/all.ts) runs the source checks. The [verification guide](docs/verification/README.md#gates) also lists the separate checks |
 
 ## Why this exists
 
@@ -53,12 +53,12 @@ and every job are in [the worker page](docs/experiments/worker.md#summary-per-ph
 | [Plan](docs/00-plan.md) | Phases, the pilot slice and how it is measured |
 | [Engineering approach](docs/engineering-approach.md) | Each principle, and the gate or review that holds the code to it |
 | [Event Storming](docs/domain/event-storming.md) | What happens in a library; where the boundary is |
-| [Architecture](docs/architecture/README.md) | C4 views and the five contracts |
-| [Verification](docs/verification/README.md) | Gates G1–G8, how each can fail, the test layers |
+| [Architecture](docs/architecture/README.md) | C4 views and the architecture contracts |
+| [Verification](docs/verification/README.md) | Gates, how each can fail, the test layers |
 | [Code standards](docs/code-standards.md) | What every change is held to, by the gates and by review |
 | [Java reference](docs/java-reference/README.md) | Scenarios to reproduce, and findings in the original |
 | [Experiments](docs/experiments/README.md) | Worker VM, model costs and verifier budget |
-| [Decisions](docs/adr/) and [log](docs/decisions-log.md) | ADRs 0001–0008, and who decided what |
+| [Decisions](docs/adr/) and [log](docs/decisions-log.md) | Architecture decisions and who made them |
 
 ## Commands
 

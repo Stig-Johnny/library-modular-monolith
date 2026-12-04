@@ -206,13 +206,13 @@ malicious jar with the same key. The hash pin, not the key, is the approval.
 - **`OpenTestReportGeneratingListener` (CVE-2025-53103).** It is in 6.1.3. Source at the tag
   (`junit-platform-reporting/.../OpenTestReportGeneratingListener.java`):
   - `isEnabled` is `config.getBoolean("junit.platform.reporting.open.xml.enabled").orElse(false)`
-    (line 173). Off by default.
-  - When enabled, it writes `open-test-report.xml` to the reporting output dir (line 163). If
+    (line 173). Off by default. <!-- allow-line-number: location in the reviewed upstream revision -->
+  - When enabled, it writes `open-test-report.xml` to the reporting output dir (line 163). If <!-- allow-line-number: location in the reviewed upstream revision -->
     `junit.platform.reporting.open.xml.socket` is set, it instead connects to a **TCP socket on the
-    loopback address** (lines 153-154).
-  - It records the host name, `user.name`, OS, Java version and file encoding (lines 184-194).
+    loopback address** (lines 153-154). <!-- allow-line-number: location in the reviewed upstream revision -->
+  - It records the host name, `user.name`, OS, Java version and file encoding (lines 184-194). <!-- allow-line-number: location in the reviewed upstream revision -->
   - **The Git data that leaked credentials is now a second opt-in**:
-    `junit.platform.reporting.open.xml.git.enabled`, default `false` (lines 108, 177). With it on,
+    `junit.platform.reporting.open.xml.git.enabled`, default `false` (lines 108, 177). With it on, <!-- allow-line-number: location in the reviewed upstream revision -->
     `GitInfoCollector` runs `git` as a subprocess (`GitInfoCollector$ProcessExecutor`).
   - The advisory's affected range is 5.12.0 to 5.13.1, patched in 5.13.2. 6.1.3 is not affected,
     and OSV and GitHub return nothing for 6.1.3.
@@ -234,7 +234,7 @@ malicious jar with the same key. The hash pin, not the key, is the approval.
 
 ### 3.3 Configuration sources
 
-`LauncherConfigurationParameters.build()` (lines 133-147) consults, in this order:
+`LauncherConfigurationParameters.build()` (lines 133-147) consults, in this order: <!-- allow-line-number: location in the reviewed upstream revision -->
 
 1. explicit parameters (`--config KEY=VALUE`);
 2. `--config-resource` files;
@@ -291,7 +291,7 @@ The two that matter here:
 
 - The source id equals the one on `sqlite.org/releaselog/3_54_1.html` (SHA3-256 of `sqlite3.c`
   there: `e2b869d3...ee81`). The binary is **not** pristine SQLite, though: the `Makefile`
-  (lines 96-109) runs `perl` over the amalgamation to call `RegisterExtensionFunctions(db)` in every
+  (lines 96-109) runs `perl` over the amalgamation to call `RegisterExtensionFunctions(db)` in every <!-- allow-line-number: location in the reviewed upstream revision -->
   open, registers the `JDBC_EXTENSIONS` compile option and appends `src/main/ext/*.c`. These 19
   extra C function names were found in both binaries' strings: `rightstr`, `leftstr`, `charindex`,
   `strfilter`, `padl`, `padr`, `padc`, `replicate`, `reverse`, `proper`, `difference`, `square`,
@@ -314,7 +314,7 @@ The two that matter here:
 
 ### 4.2 Where and how it loads the library
 
-`SQLiteJDBCLoader.loadSQLiteNativeLibrary()` (lines 326-389 at the tag) tries, in order:
+`SQLiteJDBCLoader.loadSQLiteNativeLibrary()` (lines 326-389 at the tag) tries, in order: <!-- allow-line-number: location in the reviewed upstream revision -->
 
 1. **`org.sqlite.lib.path` + `org.sqlite.lib.name`** (default name
    `System.mapLibraryName("sqlitejdbc")` = `libsqlitejdbc.so`): `System.load` of that file. **If
@@ -357,10 +357,10 @@ deleted if permissions allow. A per-check private temp dir makes it moot.
 
 ### 4.4 Network, files and SQL surface
 
-- **Network**: none by default. `SQLiteConnection.open` (lines 234-251) accepts
+- **Network**: none by default. `SQLiteConnection.open` (lines 234-251) accepts <!-- allow-line-number: location in the reviewed upstream revision -->
   `jdbc:sqlite::resource:<name>`. If the name is not a class-path resource, it is tried as a
   `java.net.URL`, so `http:` and `jar:` work, and it is downloaded to `java.io.tmpdir`
-  (`extractResource`, lines 279-330). This is the mechanism behind **CVE-2023-32697** (RCE when the
+  (`extractResource`, lines 279-330). This is the mechanism behind **CVE-2023-32697** (RCE when the <!-- allow-line-number: location in the reviewed upstream revision -->
   JDBC URL is attacker controlled; fixed in 3.41.2.2). Condition: the URL is fixed by our code.
 - **Extension loading**: `ENABLE_LOAD_EXTENSION` is compiled in, but `enable_load_extension`
   defaults to `false` (`SQLiteConfig.java`:295) and is the only route to
@@ -611,7 +611,7 @@ env -i PATH=/usr/bin:/bin HOME="$T" TMPDIR="$T" LANG=C.UTF-8 \
   and `.../org/xerial/sqlite-jdbc/` (metadata, jar, pom, asc, checksums, `.module`); the module
   files of `junit-platform-console`, `junit-jupiter-params` and `junit-platform-reporting` 6.1.3.
 - `keyserver.ubuntu.com`, `keys.openpgp.org`; `junit-team/junit-framework` `KEYS`;
-  `androidx/androidx` `gradle/verification-metadata.xml` (lines 569, 697-700).
+  `androidx/androidx` `gradle/verification-metadata.xml` (lines 569, 697-700). <!-- allow-line-number: location in the reviewed upstream revision -->
 - GitHub API: both repositories, releases, tags, workflows, `build-native.yml` run 40820302094
   and its artifacts, `ci.yml` run 40823754814, compare `3.54.1.0...master`, open PRs; attestations
   API.

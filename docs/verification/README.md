@@ -10,7 +10,7 @@ Here is a real finding from a deliberately broken test project:
 G2 src/catalogue/domain/a.ts:1: built-in not allowed in domain: node:fs
 ```
 
-Open the file at line 1. `G2` means a layer broke an import rule. The domain layer holds business rules and cannot read the filesystem. If the code needs file contents, read them at an allowed entry point and pass the data to the domain. The [layer contract](../architecture/layers.md) lists the permitted dependencies. The [broken fixture](../../tools/verify/fixtures/g2/domain-uses-fs/src/catalogue/domain/a.ts) shows the import that triggers this finding.
+Look for the `node:fs` import. `G2` means a layer broke an import rule. The domain layer holds business rules and cannot read the filesystem. If the code needs file contents, read them at an allowed entry point and pass the data to the domain. The [layer contract](../architecture/layers.md) lists the permitted dependencies. The [broken fixture](../../tools/verify/fixtures/g2/domain-uses-fs/src/catalogue/domain/a.ts) shows the import that triggers this finding.
 
 ## Gates
 
@@ -23,13 +23,42 @@ Open the file at line 1. `G2` means a layer broke an import rule. The domain lay
 | G4 · Data | SQL uses a table owned by another component, or the gate cannot read the statement. Check the [table owners](../architecture/data.md). |
 | G5 · Flows | A pilot recording is missing or its first differing message identifies where execution diverged. Open the corresponding [sequence diagram](../architecture/flows/). |
 | G6 · Clones | Two source locations repeat 60 or more normalized tokens. The finding points to the pair. Check the [existing waivers](../../tools/verify/duplicates-baseline.json) for scope and expiry. |
-| G7 · Types and tests | Read the strict TypeScript error, C# build diagnostic or failing test assertion. Each Node domain file needs 90% line coverage. Four patron policy checks must reject their corresponding mutants. |
+| G7 · Types and tests | Read the strict TypeScript error, C# build diagnostic or failing test assertion. See the [domain policy checks](#g7-domain-policy-checks) for coverage and mutation findings. |
 | G8 · Code standards | The report gives the file, line and message. Match the message to a G8 row in the [standards table](../code-standards.md#what-the-gates-check) to find the rule ID and its classification. |
 | DOCS · Front matter | Every Markdown page under `docs/` needs non-empty, top-level `title` and `status` keys, the two keys the existing pages already use. Run `node tools/verify/frontmatter.ts` to list the pages without them. Report-only for now (issue #195): the CI step lists them and passes; after the first month it runs with `--fail`, which fails on any listed page. |
 | DOCS · Links and anchors | Run `node tools/verify/links.ts` to check relative links, images and reference definitions in `docs/` and the root README. The offline check verifies paths and Markdown anchors and skips external URLs. CI reports findings for the first month (issue #196). Switch to `--fail` after that to fail on any finding. |
 | DOCS · Decision records | Run `node tools/verify/decisions.ts` to check unique decision IDs, reciprocal supersession references and the status of superseded ADRs. CI reports findings for the first month (issue #197). Switch to `--fail` after that to fail on any finding. |
+| DOCS · Generated blocks and line numbers | Run `node tools/verify/generated-blocks.ts --check` to compare generated blocks and find line numbers in prose. CI reports findings for the first month (issue #198). Switch to `--fail` after that to fail on any finding. |
 
-**Rule kinds (D52):** 66 design and 3 worker rules. Both kinds run in CI and the worker VM. When investigating a failure, `node tools/verify/all.ts --without worker` shows the design findings and reports how many worker findings it dropped. Run repository commands in the worker VM or CI.
+<!-- generated:rule-kinds -->
+**Rule kinds (D52):** 68 design and 3 worker rules.
+<!-- /generated:rule-kinds -->
+
+When investigating a failure, `node tools/verify/all.ts --without worker` shows the design findings and reports how many worker findings it dropped. Run repository commands in the worker VM or CI.
+
+## Generated blocks and source references
+
+Put each marker on its own line. Use the same generator name in both markers and leave the body to
+the generator. Keep blocks separate.
+
+```markdown
+<!-- generated:rule-kinds -->
+<!-- /generated:rule-kinds -->
+```
+
+- `rule-kinds` counts design and worker rules in the register.
+- `docs-rules` fills the DOCS rows of the standards table from the register and rule notes.
+- `architecture-flows` counts the sequence diagrams and their pilot flags using the G5 reader.
+- `domain-policy` reads the coverage threshold and mutation scenarios from the policy used by G7.
+
+Run `node tools/verify/generated-blocks.ts --write` after changing those inputs. It rewrites stale
+blocks in place and exits with an error if findings remain. For a table, place the markers
+around the whole generated table, including its header.
+
+Use source symbols or Markdown headings in prose. The check scans the root README and `docs/` for
+file-and-line references and numbered line phrases. It skips fenced examples, inline code, generated
+blocks, front matter, HTML comments and URLs to other repositories. For a historical citation that needs its original line number, add
+`<!-- allow-line-number: reason -->` on the same line, with a reason that identifies the record.
 
 ## Decision records
 
@@ -53,9 +82,13 @@ A line such as `design vs code: modules 6/6 edges built` counts connections in t
 
 ## G7 domain policy checks
 
-Run `npm test` with the reviewed Node toolchain to check every TypeScript file under a domain folder. A file missing from Node’s coverage report counts as zero. The [coverage reporter](../../scripts/ci/domain-coverage.mjs) names each file below 90%.
+<!-- generated:domain-policy -->
+Each Node domain file needs 90% line coverage. The 4 patron policy checks cover restricted-book (S4), five-hold (S6), overdue-at-branch (S7), open-ended-hold (S9).
+<!-- /generated:domain-policy -->
 
-Run `npm run test:policies` for the [mutation smoke test](../../scripts/ci/policy-mutations.mjs). It changes one condition at a time in a temporary copy. The restricted-book, five-hold, overdue-at-branch and open-ended-hold scenarios must each pass on the original and fail an assertion on their own mutant. A surviving mutant identifies the scenario whose assertions need attention. CI runs both checks.
+Run `npm test` with the reviewed Node toolchain to check every TypeScript file under a domain folder. A file missing from Node’s coverage report counts as zero. The [coverage reporter](../../scripts/ci/domain-coverage.mjs) names each file below the threshold.
+
+Run `npm run test:policies` for the [mutation smoke test](../../scripts/ci/policy-mutations.mjs). It changes one condition at a time in a temporary copy. Each scenario must pass on the original and fail an assertion on its own mutant. A surviving mutant identifies the scenario whose assertions need attention. CI runs both checks.
 
 ## G5: how a flow is compared
 
