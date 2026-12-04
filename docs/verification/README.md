@@ -29,12 +29,34 @@ Look for the `node:fs` import. `G2` means a layer broke an import rule. The doma
 | DOCS · Links and anchors | Run `node tools/verify/links.ts` to check relative links, images and reference definitions in `docs/` and the root README. The offline check verifies paths and Markdown anchors and skips external URLs. CI reports findings for the first month (issue #196). Switch to `--fail` after that to fail on any finding. |
 | DOCS · Decision records | Run `node tools/verify/decisions.ts` to check unique decision IDs, reciprocal supersession references and the status of superseded ADRs. CI reports findings for the first month (issue #197). Switch to `--fail` after that to fail on any finding. |
 | DOCS · Generated blocks and line numbers | Run `node tools/verify/generated-blocks.ts --check` to compare generated blocks and find line numbers in prose. CI reports findings for the first month (issue #198). Switch to `--fail` after that to fail on any finding. |
+| DOCS · Review dates | Run `node tools/verify/freshness.ts` to list structural problems and overdue pages separately. CI runs in report mode for the first month. A separate pull request enables `--fail` for structural problems only (issue #199). |
 
 <!-- generated:rule-kinds -->
-**Rule kinds (D52):** 68 design and 3 worker rules.
+**Rule kinds (D52):** 69 design and 3 worker rules.
 <!-- /generated:rule-kinds -->
 
 When investigating a failure, `node tools/verify/all.ts --without worker` shows the design findings and reports how many worker findings it dropped. Run repository commands in the worker VM or CI.
+
+## Review dates for hand-maintained pages
+
+Add these top-level front matter keys when a page's claims need a human check against their sources.
+The scan covers `docs/`, the root README and `AGENTS.md`. In `AGENTS.md` the dates cover
+“Where the work stands.”
+
+- `owner` names the repository role responsible for the review, such as `lead`.
+  [CODEOWNERS](../../.github/CODEOWNERS) identifies the repository's merge authority.
+- `checked_on` is the recorded date the page was checked against its sources.
+- `review_by` defaults to 30 calendar days after `checked_on` for status pages and 90 for reference
+  pages. Use `YYYY-MM-DD` for both dates. A page becomes overdue the day after `review_by` in UTC.
+
+`--fail` exits with status 1 only when review metadata is incomplete, a date is invalid, or
+`review_by` precedes `checked_on`. Overdue pages are always report-only.
+
+On Mondays at 06:00 UTC, the [freshness workflow](../../.github/workflows/docs-freshness.yml) uses
+`--json` to open or update one issue titled **Docs past their review date**. It only writes to the
+issue. To clear a page from the report, check it against its sources, correct any outdated claims, and
+update `checked_on` and `review_by`. The next run closes the issue with a comment when the list is
+empty. The workflow can also run on demand from the default branch.
 
 ## Generated blocks and source references
 

@@ -44,6 +44,7 @@ summary and motivation; `node tools/verify/all.ts --without worker` leaves out o
 | Decision records have unique IDs and reciprocal supersession references, with a matching status on superseded ADRs | DOCS | design | `DOCS-decisions` |
 | Generated Markdown blocks match the current output of their named generators | DOCS | design | `DOCS-generated` |
 | Markdown prose uses symbols or headings to refer to repository source | DOCS | design | `DOCS-line-numbers` |
+| Hand-maintained review metadata has an owner and valid review dates in order. Overdue pages are report-only | DOCS | design | `DOCS-freshness` |
 <!-- /generated:docs-rules -->
 
 ## What every review checks

@@ -1,3 +1,11 @@
+---
+title: Worker job records
+status: phase summary checked against the ledger and first-pass table on 2026-11-30
+owner: lead
+checked_on: 2026-11-30
+review_by: 2026-12-30
+---
+
 # Worker job records
 
 The [worker guide](worker.md) explains how to read these measurements. The ledger records every job, including rework. The first-pass table records what reviewers found in the initial patch.
