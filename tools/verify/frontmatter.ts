@@ -57,7 +57,8 @@ if (import.meta.main) {
   const args = process.argv.slice(2)
   const fail = args.length === 1 && args[0] === '--fail'
   if (args.length > 0 && !fail) {
-    console.error('Usage: node tools/verify/frontmatter.ts [--fail]')
+    // The verifier's declared Node types (types/node.d.ts) give console only log; exit 2 tells misuse from findings.
+    console.log('Usage: node tools/verify/frontmatter.ts [--fail]')
     process.exitCode = 2
   } else {
     const problems = checkFrontmatter(path.resolve(import.meta.dirname, '../..'))

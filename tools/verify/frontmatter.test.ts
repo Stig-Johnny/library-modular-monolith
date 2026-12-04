@@ -79,7 +79,7 @@ test('DOCS-frontmatter reports findings by default, fails on request and rejects
 
     const unknown = runCli(root, '--unknown')
     assert.equal(unknown.status, 2, unknown.stdout + unknown.stderr)
-    assert.match(unknown.stderr, /^Usage: node tools\/verify\/frontmatter\.ts \[--fail\]/)
+    assert.match(unknown.stdout, /^Usage: node tools\/verify\/frontmatter\.ts \[--fail\]/)
 
     const docs = path.join(root, 'docs')
     rmSync(docs, { recursive: true })
