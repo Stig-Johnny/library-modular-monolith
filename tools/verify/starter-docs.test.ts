@@ -42,7 +42,7 @@ test('starter workflows use the main action pins and least privilege for each jo
   const weekly = workflow(starter, 'docs-freshness.yml')
   const actionPins = (text: string) => [...text.matchAll(/^ +(?:- )?uses: (\S+)/gm)].map(match => match[1])
   // Main also builds the C# backend through a repository-local action. Only external actions have pins.
-  const mainPins = actionPins(main).filter(pin => !pin.startsWith('./'))
+  const mainPins = actionPins(main).filter(pin => !pin?.startsWith('./'))
   for (const text of [ci, weekly]) {
     const pins = actionPins(text)
     assert.deepEqual(pins, [...new Set(mainPins)])
