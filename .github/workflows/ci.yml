@@ -156,6 +156,10 @@ jobs:
       - name: Docs generated blocks and prose line numbers (report-only, issue #198)
         run: node --disallow-code-generation-from-strings tools/verify/generated-blocks.ts --check
 
+      # After a month, switch to --fail (structural problems only) in a separate pull request.
+      - name: Docs freshness (report-only, issue #199)
+        run: node --disallow-code-generation-from-strings tools/verify/freshness.ts
+
       - name: Types (tsc --strict)
         env:
           NODE_DISABLE_COMPILE_CACHE: '1'

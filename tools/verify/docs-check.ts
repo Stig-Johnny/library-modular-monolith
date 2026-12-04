@@ -87,30 +87,50 @@ export function docsPages(repo: string): string[] {
   return pages.sort()
 }
 
+type DocsFindings = {
+  problems: string[]
+  reportOnly: { findings: string[]; summary: string }
+}
+
 type DocsCheck = {
   file: string
   label: string
   rule?: string
   summary: string
   writable?: true
-  check: (repo: string, write: boolean) => string[]
+  json?: (repo: string) => unknown
+  check: (repo: string, write: boolean) => string[] | DocsFindings
 }
 
-export function runDocsCheck({ file, label, rule, summary, writable, check }: DocsCheck): void {
+export function runDocsCheck({ file, label, rule, summary, writable, json, check }: DocsCheck): void {
   const args = process.argv.slice(2)
+  const repo = path.resolve(import.meta.dirname, '../..')
+  if (json && args.length === 1 && args[0] === '--json') {
+    console.log(JSON.stringify(json(repo)))
+    return
+  }
   const fail = args.length === 1 && args[0] === '--fail'
   const write = writable === true && args.length === 1 && args[0] === '--write'
   const report = args.length === 0 || (writable === true && args.length === 1 && args[0] === '--check')
   if (!report && !fail && !write) {
     // Exit 2 distinguishes command misuse from findings.
-    console.log(`Usage: node tools/verify/${file} ${writable ? '[--check | --fail | --write]' : '[--fail]'}`)
+    const options = writable ? ['--check', '--fail', '--write'] : ['--fail']
+    if (json) options.push('--json')
+    console.log(`Usage: node tools/verify/${file} [${options.join(' | ')}]`)
     process.exitCode = 2
     return
   }
 
-  const problems = check(path.resolve(import.meta.dirname, '../..'), write)
+  const result = check(repo, write)
+  const { problems, reportOnly } = Array.isArray(result) ? { problems: result, reportOnly: undefined } : result
   const prefix = rule ? `${label} [${rule}]` : label
   for (const problem of problems) console.log(`${prefix} ${problem}`)
-  console.log(`${label}: ${problems.length} ${summary}${report ? ' (report-only)' : ''}`)
+  const counts = `${label}: ${problems.length} ${summary}`
+  if (reportOnly) {
+    for (const finding of reportOnly.findings) console.log(`${prefix} ${finding}`)
+    console.log(`${counts}, ${reportOnly.findings.length} ${reportOnly.summary} (report-only)`)
+  } else {
+    console.log(`${counts}${report ? ' (report-only)' : ''}`)
+  }
   process.exitCode = !report && problems.length > 0 ? 1 : 0
 }

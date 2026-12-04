@@ -22,7 +22,7 @@ export function loadRepositoryConfig(repo: string) {
 
 const reviewedNotes: Readonly<Record<string, string>> = {
   'parity-exceptions.json': '40d540e99f3a2e8e5c28fd53c10919ba11a571c6609db6c0dc5667ce7784c0dd',
-  'rule-notes.json': '0676cdffb3f0745fcef6bcc854ef5ea269abae7d167658a6a18959fc70acf910',
+  'rule-notes.json': '6ae8cd161a39d7c9e6d87b02699202994b09a655c165b2b469bfafb20a80adde',
 }
 
 /** All production gate settings come from reviewed bytes in the verifier's own checkout. */
