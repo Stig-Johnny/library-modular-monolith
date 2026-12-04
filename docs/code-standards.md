@@ -45,6 +45,7 @@ summary and motivation; `node tools/verify/all.ts --without worker` leaves out o
 | Generated Markdown blocks match the current output of their named generators | DOCS | design | `DOCS-generated` |
 | Markdown prose uses symbols or headings to refer to repository source | DOCS | design | `DOCS-line-numbers` |
 | Hand-maintained review metadata has an owner and valid review dates in order. Overdue pages are report-only | DOCS | design | `DOCS-freshness` |
+| Every fenced diagram has a code gate or an illustrative marker with valid review metadata. Overdue reviews are report-only | DOCS | design | `DOCS-diagrams` |
 <!-- /generated:docs-rules -->
 
 ## What every review checks

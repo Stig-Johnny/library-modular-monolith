@@ -30,9 +30,10 @@ Look for the `node:fs` import. `G2` means a layer broke an import rule. The doma
 | DOCS · Decision records | Run `node tools/verify/decisions.ts` to check unique decision IDs, reciprocal supersession references and the status of superseded ADRs. CI reports findings for the first month (issue #197). Switch to `--fail` after that to fail on any finding. |
 | DOCS · Generated blocks and line numbers | Run `node tools/verify/generated-blocks.ts --check` to compare generated blocks and find line numbers in prose. CI reports findings for the first month (issue #198). Switch to `--fail` after that to fail on any finding. |
 | DOCS · Review dates | Run `node tools/verify/freshness.ts` to list structural problems and overdue pages separately. CI runs in report mode for the first month. A separate pull request enables `--fail` for structural problems only (issue #199). |
+| DOCS diagrams | Run `node tools/verify/diagrams.ts` to check diagram markers, opening types and closing fences. CI reports findings for the first month. A separate pull request enables `--fail` for structural problems (issue #200). |
 
 <!-- generated:rule-kinds -->
-**Rule kinds (D52):** 69 design and 3 worker rules.
+**Rule kinds (D52):** 70 design and 3 worker rules.
 <!-- /generated:rule-kinds -->
 
 When investigating a failure, `node tools/verify/all.ts --without worker` shows the design findings and reports how many worker findings it dropped. Run repository commands in the worker VM or CI.
@@ -53,10 +54,23 @@ The scan covers `docs/`, the root README and `AGENTS.md`. In `AGENTS.md` the dat
 `review_by` precedes `checked_on`. Overdue pages are always report-only.
 
 On Mondays at 06:00 UTC, the [freshness workflow](../../.github/workflows/docs-freshness.yml) uses
-`--json` to open or update one issue titled **Docs past their review date**. It only writes to the
-issue. To clear a page from the report, check it against its sources, correct any outdated claims, and
-update `checked_on` and `review_by`. The next run closes the issue with a comment when the list is
-empty. The workflow can also run on demand from the default branch.
+`--json` to open or update one issue titled **Docs past their review date**. The report includes
+overdue pages and illustrative diagrams. To clear an entry, check it against its sources, correct
+any outdated claims, and update `checked_on` and `review_by`. The next run closes the issue with a
+comment when the list is empty. The workflow can also run on demand from the default branch.
+
+## Diagram markers
+
+The diagram check scans fenced Mermaid blocks in `docs/` and all root Markdown pages.
+Gated contracts use `%% contract: <id>` as specified in the [contract format](../contract-format.md).
+For other diagrams, add a single comment inside the block using this field order and spacing.
+
+`%% illustrative: owner=lead; checked_on=2026-11-26; review_by=2027-02-24`
+
+Use the same calendar dates and UTC overdue rule as page reviews. The owner is `lead` or `owner`.
+Schedule the review 90 calendar days after `checked_on`, or earlier if needed. Base `checked_on`
+on a recorded review or check the diagram against its sources before setting it.
+Overdue diagrams are report-only, including with `--fail`. The weekly issue gives the comment's line.
 
 ## Generated blocks and source references
 

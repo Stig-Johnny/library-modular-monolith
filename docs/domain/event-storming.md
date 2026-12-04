@@ -15,6 +15,7 @@ difference is marked as a hotspot.
 
 ```mermaid
 flowchart LR
+  %% illustrative: owner=lead; checked_on=2026-11-26; review_by=2027-02-24
   A([Actor]):::actor --> C[Command]:::command --> G[[Aggregate]]:::aggregate --> E{{Event}}:::event --> P>Policy]:::policy
   R[(Read model)]:::read
   H[/Hotspot/]:::hotspot
@@ -49,6 +50,7 @@ Lending a book is a copy with a state. The one event that crosses is `BookInstan
 
 ```mermaid
 flowchart LR
+  %% illustrative: owner=lead; checked_on=2026-11-26; review_by=2027-02-24
   subgraph Catalogue
     L([Librarian]):::actor --> AB[Add book]:::command --> E1{{Book added to catalogue}}:::event
     L --> AI[Add book instance]:::command --> E2{{Book instance added to catalogue}}:::event
@@ -73,6 +75,7 @@ book publishes no event. Only the instance event exists.
 
 ```mermaid
 flowchart LR
+  %% illustrative: owner=lead; checked_on=2026-11-26; review_by=2027-02-24
   PT([Patron]):::actor --> PV[(Patron profile)]:::read
   PT --> C[Place on hold: book, branch, days or open-ended]:::command --> PA[[Patron]]:::aggregate
   PA --> R1>Restricted book: researcher only]:::policy
@@ -110,6 +113,7 @@ We follow the code.
 
 ```mermaid
 flowchart LR
+  %% illustrative: owner=lead; checked_on=2026-11-26; review_by=2027-02-24
   OK1{{Book placed on hold by patron A}}:::event --> BK[[Book]]:::aggregate --> ON{{Book is on hold by A}}:::event
   OK2{{Book placed on hold by patron B, from a stale view}}:::event --> BK
   BK --> DUP{{Book duplicate hold found: first A, second B}}:::event

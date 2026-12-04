@@ -360,6 +360,11 @@
       "id": "DOCS-freshness",
       "summary": "Hand-maintained review metadata has an owner and valid review dates in order. Overdue pages are report-only",
       "motivatedBy": "issue #199; report-only first"
+    },
+    {
+      "id": "DOCS-diagrams",
+      "summary": "Every fenced diagram has a code gate or an illustrative marker with valid review metadata. Overdue reviews are report-only",
+      "motivatedBy": "issue #200; report-only first"
     }
   ]
 }

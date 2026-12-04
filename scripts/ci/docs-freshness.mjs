@@ -1,7 +1,7 @@
 import { json } from 'node:stream/consumers'
 
 const TITLE = 'Docs past their review date'
-const CLOSED = 'No pages are past their review date. Closing this report.'
+const CLOSED = 'No pages or diagrams are past their review date. Closing this report.'
 
 export async function syncFreshnessIssue(overdue, { repository, token, request = fetch }) {
   if (!token || !/^[\w.-]+\/[\w.-]+$/.test(repository)) {
@@ -34,11 +34,11 @@ export async function syncFreshnessIssue(overdue, { repository, token, request =
 
   if (overdue.length) {
     const body = [
-      'These pages are past their review date.',
+      'These pages and diagrams are past their review date.',
       '',
-      ...overdue.map(({ file, reviewBy }) => `- \`${file}\` (due ${reviewBy})`),
+      ...overdue.map(({ file, line, reviewBy }) => `- \`${line === undefined ? file : `${file}:${line}`}\` (due ${reviewBy})`),
       '',
-      'Check each page against its source and update `checked_on` and `review_by`.',
+      'Check each page or diagram against its source and update `checked_on` and `review_by`.',
     ].join('\n')
     if (!issue) await api('', 'POST', { title: TITLE, body })
     else if (issue.body !== body) await api(`/${issue.number}`, 'PATCH', { body })

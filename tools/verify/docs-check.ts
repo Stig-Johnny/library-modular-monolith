@@ -23,29 +23,54 @@ export function entryAt(file: string) {
   }
 }
 
-export function markdownBody(text: string): string[] {
+type MarkdownFence = { info: string; start: number; end: number; closed: boolean; body: string[] }
+
+export function scanMarkdown(text: string) {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/)
   const frontmatterEnd = lines[0]?.trimEnd() === '---' ? lines.findIndex((line, i) => i > 0 && /^---[ \t]*$/.test(line)) : -1
-  let fence: { marker: string; quoteDepth: number } | undefined
-  // Keep the blank lines left by skipped blocks so findings use the original line numbers.
-  return lines.map((line, index) => {
-    if (index <= frontmatterEnd || !line.trim()) return ''
+  const fences: MarkdownFence[] = []
+  let open: { marker: string; quoteDepth: number; fence: MarkdownFence } | undefined
+  for (const [index, line] of lines.entries()) {
+    if (index <= frontmatterEnd) continue
+    if (!line.trim()) {
+      open?.fence.body.push('')
+      continue
+    }
     const quote = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0] ?? ''
     const quoteDepth = quote.split('>').length - 1
     const content = line.slice(quote.length)
-    if (fence && quoteDepth < fence.quoteDepth) fence = undefined
-    if (fence) {
+    if (open && quoteDepth < open.quoteDepth) {
+      open.fence.end = index
+      open = undefined
+    }
+    if (open) {
       const end = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(content)?.[1]
-      if (quoteDepth === fence.quoteDepth && end?.startsWith(fence.marker)) fence = undefined
-      return ''
+      if (quoteDepth === open.quoteDepth && end?.startsWith(open.marker)) {
+        open.fence.end = index + 1
+        open.fence.closed = true
+        open = undefined
+      } else {
+        open.fence.body.push(content)
+      }
+      continue
     }
     const start = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(content)
     if (start?.[1] && (!start[1].startsWith('`') || !start[2]?.includes('`'))) {
-      fence = { marker: start[1], quoteDepth }
-      return ''
+      const fence = { info: start[2]?.trim() ?? '', start: index, end: lines.length, closed: false, body: [] }
+      fences.push(fence)
+      open = { marker: start[1], quoteDepth, fence }
     }
-    return line
-  })
+  }
+  return { lines, frontmatterEnd, fences }
+}
+
+export function markdownBody(text: string): string[] {
+  const { lines, frontmatterEnd, fences } = scanMarkdown(text)
+  // Keep the blank lines left by skipped blocks so findings use the original line numbers.
+  const prose = lines.map(line => line.trim() ? line : '')
+  prose.fill('', 0, frontmatterEnd + 1)
+  for (const { start, end } of fences) prose.fill('', start, end)
+  return prose
 }
 
 export function escaped(text: string, index: number): boolean {
@@ -81,9 +106,13 @@ export function maskCodeSpans(text: string): string {
   })
 }
 
-export function docsPages(repo: string): string[] {
+export function docsPages(repo: string, allRootPages = false): string[] {
   const pages = entryAt(path.join(repo, 'docs'))?.isDirectory() ? markdownPages(repo, 'docs') : []
-  if (entryAt(path.join(repo, 'README.md'))?.isFile()) pages.push('README.md')
+  if (allRootPages) {
+    for (const entry of readdirSync(repo, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith('.md')) pages.push(entry.name)
+    }
+  } else if (entryAt(path.join(repo, 'README.md'))?.isFile()) pages.push('README.md')
   return pages.sort()
 }
 

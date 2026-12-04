@@ -26,7 +26,7 @@ register('BUILD-FILES', 'design', `NET-ancestor NET-tree NET-pin NET-project NET
 CS-collection-expressions CS-params-span CS-unreadable-code CS-internals CS-synchronous
 CS-reflection CS-sql-placement`)
 
-register('DOCS', 'design', `DOCS-frontmatter DOCS-links DOCS-decisions DOCS-generated DOCS-line-numbers DOCS-freshness`)
+register('DOCS', 'design', `DOCS-frontmatter DOCS-links DOCS-decisions DOCS-generated DOCS-line-numbers DOCS-freshness DOCS-diagrams`)
 
 export const ruleIds = identities.map(rule => rule.id)
 const kinds = new Map(identities.map(({ id, kind }) => [id, kind]))

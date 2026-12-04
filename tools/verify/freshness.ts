@@ -2,9 +2,9 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { checkDiagrams } from './diagrams.ts'
 import { docsPages, entryAt, runDocsCheck } from './docs-check.ts'
-
-const KEYS = ['owner', 'checked_on', 'review_by']
+import { isDate, REVIEW_KEYS } from './review-dates.ts'
 
 function reviewFields(text: string): Map<string, string> {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/)
@@ -13,19 +13,12 @@ function reviewFields(text: string): Map<string, string> {
   if (lines[0]?.trimEnd() !== '---' || end < 0) return fields
   for (const line of lines.slice(1, end)) {
     const [, key, value = ''] = /^([a-z_]+):(?:[ \t]+(.*))?$/.exec(line) ?? []
-    if (key && KEYS.includes(key)) {
+    if (key && REVIEW_KEYS.includes(key)) {
       const scalar = value.replace(/(?:^|[ \t]+)#.*$/, '').trim()
       fields.set(key, scalar.replace(/^(['"])(.*)\1$/, '$2').trim())
     }
   }
   return fields
-}
-
-function isDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return false
-  const date = new Date(value)
-  // Date can normalize an impossible day into the next month.
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
 export function checkFreshness(repo: string, today = new Date().toISOString().slice(0, 10)) {
@@ -37,7 +30,7 @@ export function checkFreshness(repo: string, today = new Date().toISOString().sl
   for (const file of pages) {
     const fields = reviewFields(readFileSync(path.join(repo, file), 'utf8'))
     if (fields.size === 0) continue
-    const missing = KEYS.filter(key => !fields.get(key))
+    const missing = REVIEW_KEYS.filter(key => !fields.get(key))
     if (missing.length) problems.push(`${file}: missing key(s): ${missing.join(', ')}`)
 
     const checkedOn = fields.get('checked_on') ?? ''
@@ -61,7 +54,12 @@ export function checkFreshness(repo: string, today = new Date().toISOString().sl
 if (import.meta.main) {
   runDocsCheck({
     file: 'freshness.ts', label: 'FRESHNESS', rule: 'DOCS-freshness', summary: 'problem(s)',
-    json: checkFreshness,
+    json: repo => {
+      const today = new Date().toISOString().slice(0, 10)
+      const pages = checkFreshness(repo, today)
+      const diagrams = checkDiagrams(repo, today)
+      return { problems: [...pages.problems, ...diagrams.problems], overdue: [...pages.overdue, ...diagrams.overdue] }
+    },
     check: repo => {
       const { problems, overdue } = checkFreshness(repo)
       const findings = overdue.map(({ file, reviewBy }) =>

@@ -160,6 +160,10 @@ jobs:
       - name: Docs freshness (report-only, issue #199)
         run: node --disallow-code-generation-from-strings tools/verify/freshness.ts
 
+      # After a month, switch to --fail for structural problems in a separate pull request.
+      - name: Docs diagrams (report-only, issue #200)
+        run: node --disallow-code-generation-from-strings tools/verify/diagrams.ts
+
       - name: Types (tsc --strict)
         env:
           NODE_DISABLE_COMPILE_CACHE: '1'
