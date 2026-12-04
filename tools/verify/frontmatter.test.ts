@@ -64,7 +64,9 @@ test('DOCS-frontmatter reports findings by default, fails on request and rejects
   withTempRepo(root => {
     const verifier = path.join(root, 'tools/verify')
     mkdirSync(verifier, { recursive: true })
-    cpSync(path.join(import.meta.dirname, 'frontmatter.ts'), path.join(verifier, 'frontmatter.ts'), { recursive: false })
+    for (const file of ['frontmatter.ts', 'docs-check.ts']) {
+      cpSync(path.join(import.meta.dirname, file), path.join(verifier, file), { recursive: false })
+    }
     cpSync(path.join(fixture, 'docs'), path.join(root, 'docs'), { recursive: true })
 
     const report = runCli(root)

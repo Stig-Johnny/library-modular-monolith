@@ -93,7 +93,9 @@ test('DOCS-links reports by default, fails on request and rejects unknown argume
   withTempRepo(root => {
     const verifier = path.join(root, 'tools/verify')
     mkdirSync(verifier, { recursive: true })
-    cpSync(path.join(import.meta.dirname, 'links.ts'), path.join(verifier, 'links.ts'), { recursive: false })
+    for (const file of ['links.ts', 'docs-check.ts']) {
+      cpSync(path.join(import.meta.dirname, file), path.join(verifier, file), { recursive: false })
+    }
     const docs = path.join(root, 'docs')
     const readme = path.join(root, 'README.md')
     cpSync(path.join(fixture, 'docs'), docs, { recursive: true })

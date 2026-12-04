@@ -1,6 +1,8 @@
 // Issue #196: CI can check local Markdown destinations without making network requests (ADR 0002).
-import { lstatSync, readFileSync, readdirSync } from 'node:fs'
+import { lstatSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+
+import { markdownPages, runDocsCheck } from './docs-check.ts'
 
 const RULE = 'DOCS-links'
 
@@ -13,16 +15,6 @@ function entryAt(file: string) {
     }
     throw error
   }
-}
-
-function markdownPages(repo: string, dir: string): string[] {
-  const pages: string[] = []
-  for (const entry of readdirSync(path.join(repo, dir), { withFileTypes: true })) {
-    const relative = `${dir}/${entry.name}`
-    if (entry.isDirectory()) pages.push(...markdownPages(repo, relative))
-    else if (entry.isFile() && entry.name.endsWith('.md')) pages.push(relative)
-  }
-  return pages
 }
 
 function markdownBody(text: string): string[] {
@@ -224,15 +216,8 @@ export function checkLinks(repo: string): string[] {
 }
 
 if (import.meta.main) {
-  const args = process.argv.slice(2)
-  const fail = args.length === 1 && args[0] === '--fail'
-  if (args.length > 0 && !fail) {
-    console.log('Usage: node tools/verify/links.ts [--fail]')
-    process.exitCode = 2
-  } else {
-    const problems = checkLinks(path.resolve(import.meta.dirname, '../..'))
-    for (const problem of problems) console.log(`LINKS [${RULE}] ${problem}`)
-    console.log(`LINKS: ${problems.length} broken link(s)${fail ? '' : ' (report-only)'}`)
-    process.exitCode = fail && problems.length > 0 ? 1 : 0
-  }
+  runDocsCheck({
+    file: 'links.ts', label: 'LINKS', rule: RULE,
+    summary: 'broken link(s)', check: checkLinks,
+  })
 }
