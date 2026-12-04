@@ -340,6 +340,11 @@
       "id": "DOCS-links",
       "summary": "Relative Markdown links in docs/ and the root README resolve to repository paths and Markdown anchors",
       "motivatedBy": "issue #196; report-only first"
+    },
+    {
+      "id": "DOCS-decisions",
+      "summary": "Decision records have unique IDs and reciprocal supersession references, with a matching status on superseded ADRs",
+      "motivatedBy": "issue #197; report-only first"
     }
   ]
 }

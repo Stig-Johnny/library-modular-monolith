@@ -27,8 +27,25 @@ Open the file at line 1. `G2` means a layer broke an import rule. The domain lay
 | G8 · Code standards | The report gives the file, line and message. Match the message to a G8 row in the [standards table](../code-standards.md#what-the-gates-check) to find the rule ID and its classification. |
 | DOCS · Front matter | Every Markdown page under `docs/` needs non-empty, top-level `title` and `status` keys, the two keys the existing pages already use. Run `node tools/verify/frontmatter.ts` to list the pages without them. Report-only for now (issue #195): the CI step lists them and passes; after the first month it runs with `--fail`, which fails on any listed page. |
 | DOCS · Links and anchors | Run `node tools/verify/links.ts` to check relative links, images and reference definitions in `docs/` and the root README. The offline check verifies paths and Markdown anchors and skips external URLs. CI reports findings for the first month (issue #196). Switch to `--fail` after that to fail on any finding. |
+| DOCS · Decision records | Run `node tools/verify/decisions.ts` to check unique decision IDs, reciprocal supersession references and the status of superseded ADRs. CI reports findings for the first month (issue #197). Switch to `--fail` after that to fail on any finding. |
 
-**Rule kinds (D52):** 65 design and 3 worker rules. Both kinds run in CI and the worker VM. When investigating a failure, `node tools/verify/all.ts --without worker` shows the design findings and reports how many worker findings it dropped. Run repository commands in the worker VM or CI.
+**Rule kinds (D52):** 66 design and 3 worker rules. Both kinds run in CI and the worker VM. When investigating a failure, `node tools/verify/all.ts --without worker` shows the design findings and reports how many worker findings it dropped. Run repository commands in the worker VM or CI.
+
+## Decision records
+
+ADRs in `docs/adr/` use the four-digit number at the start of the filename, and decisions in
+`docs/decisions-log.md` use the D-ID in the first table cell. Use either ID form when referring
+to a record in either document.
+
+- In ADR front matter, add `supersedes: [0001, D1]` to name one or more old decisions and
+  `superseded_by: D2` to name the decision that replaces this one. Start the old ADR's
+  `status` with `superseded`, including for partial changes.
+- In the log, append `<br>**Supersedes D1, 0001**`, `<br>**Superseded by D2**` or
+  `<br>**Superseded in part by D2 (scope)**` to the **Decision** cell. Any marker can end
+  with a parenthesized scope before the closing bold delimiter. Separate IDs with a comma and space.
+
+Update both records together. The check reads these markers and front matter keys. Historical prose
+in the log can still explain which part changed.
 
 ## Intended vs actual (D13)
 
