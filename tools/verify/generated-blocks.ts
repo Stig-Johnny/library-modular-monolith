@@ -13,7 +13,7 @@ const PROSE_RULE = 'DOCS-line-numbers'
 const MARKER = /^ {0,3}<!-- (\/?)generated:([^\s<>]+) -->[ \t]*$/
 const EXCEPTION = /^<!-- allow-line-number: [^\s].*? -->$/
 const COMMENT = /<!--[\s\S]*?(?:-->|$)/g
-const LOCATION = /(?:(?<![\w./\\-])[\w./\\-]+\.[a-z][\w-]*(?::|#L)\d+|\b(?:lines?|l\.)[ \t]+\d+)(?:[ \t]*[-–][ \t]*L?\d+)?\b/gi
+const LOCATION = /(?:(?<![\w./\\-])[\w./\\-]+\.[a-z][\w-]*(?::|#L)\d+|\b(?:lines?|l\.)[ \t]+\d+)(?:[ \t]*[-\u2013][ \t]*L?\d+)?\b/gi
 
 const readDomainPolicy = record({
   minimumCoverage: (value, label) => {
