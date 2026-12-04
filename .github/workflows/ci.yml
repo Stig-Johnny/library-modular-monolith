@@ -140,6 +140,9 @@ jobs:
       - name: Check the repository map
         run: node --disallow-code-generation-from-strings tools/verify/repo-map.ts --check
 
+      - name: Check the generated starter docs kit
+        run: node --disallow-code-generation-from-strings tools/verify/starter-docs.ts --check
+
       # Findings are report-only until this command runs with --fail.
       - name: Docs front matter (report-only, issue #195)
         run: node --disallow-code-generation-from-strings tools/verify/frontmatter.ts

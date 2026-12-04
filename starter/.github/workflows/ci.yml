@@ -64,5 +64,19 @@ jobs:
             | sha256sum --check --strict -
           bash scripts/ci/secret-scan.sh "$bin/gitleaks" "$range" "$work"
 
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
+        with:
+          # Use a Node release with native TypeScript type stripping.
+          node-version: 24.22.3
+          package-manager-cache: false
+
+      # After the first month, add --fail to the node command in this loop.
+      - name: Docs checks (report-only)
+        run: |
+          set -euo pipefail
+          for check in frontmatter links decisions generated-blocks freshness diagrams; do
+            node --disallow-code-generation-from-strings "tools/docs/${check}.ts"
+          done
+
       - name: Project checks
         run: bash scripts/ci/check.sh

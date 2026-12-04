@@ -3,10 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { docsPages, markdownBody, maskCodeSpans, runDocsCheck } from './docs-check.ts'
-import { listOf, readConfigFile, record, spelling } from './engine/config-data.ts'
-import { loadFlows } from './engine/flows.ts'
-import { validateRuleNotes } from './engine/policy-data.ts'
-import { configuredKind, configuredRules, ruleIds } from './engine/rule-register.ts'
+import { generators, projectSourceLink } from './docs-generators.ts'
 
 const BLOCK_RULE = 'DOCS-generated'
 const PROSE_RULE = 'DOCS-line-numbers'
@@ -14,45 +11,6 @@ const MARKER = /^ {0,3}<!-- (\/?)generated:([^\s<>]+) -->[ \t]*$/
 const EXCEPTION = /^<!-- allow-line-number: [^\s].*? -->$/
 const COMMENT = /<!--[\s\S]*?(?:-->|$)/g
 const LOCATION = /(?:(?<![\w./\\-])[\w./\\-]+\.[a-z][\w-]*(?::|#L)\d+|\b(?:lines?|l\.)[ \t]+\d+)(?:[ \t]*[-\u2013][ \t]*L?\d+)?\b/gi
-
-const readDomainPolicy = record({
-  minimumCoverage: (value, label) => {
-    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 100) {
-      throw new Error(label + ': expected a percentage')
-    }
-    return value
-  },
-  mutations: listOf(record({
-    scenario: spelling(/^S\d+(?:\/F\d+)?:$/),
-    label: spelling(/^[a-z-]+$/),
-    before: spelling(/.+/),
-    after: spelling(/.+/),
-  })),
-})
-
-const generators = new Map<string, (repo: string) => string>([
-  ['rule-kinds', () => {
-    const design = ruleIds.map(configuredKind('tools/verify')).filter(kind => kind === 'design').length
-    return `**Rule kinds (D52):** ${design} design and ${ruleIds.length - design} worker rules.`
-  }],
-  ['docs-rules', repo => {
-    const notes = validateRuleNotes(readConfigFile(repo, 'tools/verify/config/rule-notes.json'), ruleIds)
-    const rows = configuredRules(notes).filter(rule => rule.gate === 'DOCS').map(({ id, summary, kind }) =>
-      `| ${summary} | DOCS | ${kind} | \`${id}\` |`)
-    return ['| Rule | Gate | Kind | Rule ids |', '|---|---|---|---|', ...rows].join('\n')
-  }],
-  ['architecture-flows', repo => {
-    const flows = loadFlows(path.join(repo, 'docs/architecture'))
-    const pilot = flows.filter(flow => flow.pilot).length
-    return `[Flows](flows/) (G5) has ${flows.length} sequence diagrams. The pilot covers ${pilot} of them.`
-  }],
-  ['domain-policy', repo => {
-    const file = 'scripts/ci/domain-policy.json'
-    const { minimumCoverage, mutations } = readDomainPolicy(readConfigFile(repo, file), file)
-    const scenarios = mutations.map(({ scenario, label }) => `${label} (${scenario.split(/[:/]/)[0]})`)
-    return `Each Node domain file needs ${minimumCoverage}% line coverage. The ${scenarios.length} patron policy checks cover ${scenarios.join(', ')}.`
-  }],
-])
 
 function blankComment(comment: string): string {
   return comment.replace(/[^\n]/g, ' ')
@@ -65,7 +23,7 @@ function proseProblems(lines: string[], report: (line: number, message: string) 
     if (line.includes('<!-- allow-line-number -->')) continue
     // External source links may point at a pinned upstream revision.
     const local = line.replace(/https?:\/\/[^\s<>()]+/g, url =>
-      /^https?:\/\/github\.com\/[^/]+\/library-modular-monolith\//i.test(url) ? url : '')
+      projectSourceLink.test(url) ? url : '')
     for (const [location] of local.matchAll(LOCATION)) {
       report(index, `line number reference "${location}"; use a symbol or heading`)
     }
