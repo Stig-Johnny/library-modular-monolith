@@ -47,6 +47,11 @@ for target in node dotnet; do
   peak=$(docker exec "$container" node -p "require('node:fs').readFileSync('/sys/fs/cgroup/memory.peak','utf8').trim()")
   [[ $peak =~ ^[0-9]+$ && $peak -le 268435456 ]]
   printf '%s ready in %s ms, peak %s bytes at 256 MiB / 1⁄16 vCPU, %s\n' "$target" "$ready_ms" "$peak" "$digest" | tee -a "$GITHUB_STEP_SUMMARY"
+  if [[ $target == dotnet ]]; then
+    for notice in EFCore-LICENSE.txt SQLitePCLRaw-LICENSE.txt SQLitePCLRaw-NOTICE.txt; do
+      docker cp "$container:/opt/library/host/notices/$notice" - | tar -xOf - | cmp - "demo/cloudflare/notices/$notice"
+    done
+  fi
   docker stats --no-stream --format 'Memory {{.MemUsage}}; CPU {{.CPUPerc}}' "$container"
   docker rm -f "$container" >/dev/null
   trap - EXIT
