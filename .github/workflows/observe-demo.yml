@@ -1,0 +1,46 @@
+name: Observe the deployed library demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Reviewed main commit currently serving traffic, including a rollback
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/main' && vars.LIBRARY_PILOT_OBSERVATION == 'approved'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: library-demo
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Compare both deployed backends with this revision's diagrams
+        env:
+          ORIGIN: ${{ vars.LIBRARY_DEMO_ORIGIN }}
+          VERSION: ${{ vars.LIBRARY_WORKER_VERSION }}
+          RELEASE: ${{ inputs.release }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$RELEASE" "$HEAD_SHA"
+          git -c core.hooksPath=/dev/null checkout --detach "$RELEASE"
+          evidence="$RUNNER_TEMP/library-observed.json"
+          node --disallow-code-generation-from-strings demo/cloudflare/observe.mjs "$ORIGIN" "$RELEASE" "$VERSION" --visitors > "$evidence"
+          jq -e '.visitors | .isolatedAcrossBothBackends and .thirdVisitRefused and .requestLimitObserved and .idleVisitorExpired and ([.streams[] | select(.resumed) | .backend] | sort == ["dotnet","node"])' "$evidence" >/dev/null
+          # Summaries retain the synthetic records alongside the exact workflow run and commit.
+          jq -er '"Observed " + .release + " at " + .observedAt + " on Worker " + .workerVersion' "$evidence" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"\n```json\n" + ({backends, visitors} | tojson) + "\n```"' "$evidence" >> "$GITHUB_STEP_SUMMARY"

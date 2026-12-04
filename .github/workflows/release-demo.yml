@@ -1,0 +1,85 @@
+name: Release the library demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Reviewed main commit whose Worker, assets and images will run
+        required: true
+        type: string
+      admission:
+        description: Admission state for this release
+        required: true
+        type: choice
+        options: [closed, open]
+
+permissions: {}
+concurrency:
+  group: library-demo-release
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.LIBRARY_PILOT_RELEASE == 'approved'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: library-demo
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Assemble the reviewed Linux deployment CLI from its fixed lock
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          bash demo/cloudflare/tool/pack.sh "$RUNNER_TEMP/wrangler-linux-amd64.tar.gz"
+          mkdir "$RUNNER_TEMP/tool"
+          python3 -m tarfile --extract "$RUNNER_TEMP/wrangler-linux-amd64.tar.gz" "$RUNNER_TEMP/tool" --filter data
+          node "$RUNNER_TEMP/tool/node_modules/wrangler/bin/wrangler.js" --version | grep -Fx 4.171.0
+      - name: Confirm the approved release and stage immutable images with the matching assets
+        env:
+          RELEASE: ${{ inputs.release }}
+          HEAD_SHA: ${{ github.sha }}
+          ADMISSION: ${{ inputs.admission }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ORIGIN: ${{ vars.LIBRARY_DEMO_ORIGIN }}
+          MANIFEST: ${{ vars.LIBRARY_RELEASE_MANIFEST }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$ACCOUNT" =~ ^[0-9a-f]{32}$ ]]
+          git merge-base --is-ancestor "$RELEASE" "$HEAD_SHA"
+          approved=$(jq -cer --arg sha "$RELEASE" '.[$sha] | select(type == "object")' <<< "$MANIFEST")
+          node_digest=$(jq -er .node <<< "$approved")
+          clr_digest=$(jq -er .dotnet <<< "$approved")
+          public_admission=$(jq -r '.publicAdmission == true' <<< "$approved")
+          # Enforce the current catalogue even if a historical renderer predates this field.
+          [[ "$ADMISSION" == closed || ( "$ADMISSION" == open && "$public_admission" == true ) ]]
+          git -c core.hooksPath=/dev/null checkout --detach "$RELEASE"
+          node --disallow-code-generation-from-strings demo/cloudflare/release.mjs "$RUNNER_TEMP/worker" "$ACCOUNT" "$ORIGIN" "$RELEASE" "$node_digest" "$clr_digest" "$ADMISSION" "$public_admission"
+      - name: Validate the staged Worker and assets with Wrangler before granting the credential
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/worker"
+          node "$RUNNER_TEMP/tool/node_modules/wrangler/bin/wrangler.js" deploy --dry-run --config wrangler.json --outdir "$RUNNER_TEMP/worker-dry-run"
+      - name: Deploy through the existing Worker with the two approved managed-registry digests
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          test -n "$CLOUDFLARE_API_TOKEN"
+          cd "$RUNNER_TEMP/worker"
+          node "$RUNNER_TEMP/tool/node_modules/wrangler/bin/wrangler.js" deploy --config wrangler.json

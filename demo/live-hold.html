@@ -60,6 +60,7 @@ a { color:#195439 }
 <body>
 <header><strong>Library</strong><label id="backend-choice" hidden>Backend <select id="backend"><option value="node">Node</option><option value="dotnet">C# / .NET</option></select></label></header>
 <main>
+<p id="session-deadline" hidden></p>
 <section class="hero"><h1>Place a hold</h1>
 <p>Reserve <cite id="selected-title">the selected copy</cite> for three days, then follow the request to the daily sheet.</p>
 <div class="actions"><button id="hold" disabled>Place hold</button><button class="secondary" id="reset" disabled>New sample</button><button class="secondary" id="retry" hidden>Retry connection</button></div>
@@ -102,6 +103,16 @@ const prefix = () => el('backend').value === 'dotnet' ? '/api/dotnet' : '/api/no
 
 async function request(path, options) {
   const response = await fetch(prefix() + path, options)
+  if (response.status === 401 && typeof location !== 'undefined' && location.pathname === '/library') {
+    location.replace('/')
+    throw new Error('Session expired')
+  }
+  const until = Number(response.headers?.get('x-library-session-until'))
+  if (until > 0) {
+    const deadline = document.getElementById('session-deadline')
+    deadline.hidden = false
+    deadline.textContent = 'Private session expires at ' + new Date(until).toLocaleTimeString()
+  }
   if (response.ok) return response
   let reason
   try { reason = (await response.json()).reason } catch {}

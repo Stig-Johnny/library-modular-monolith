@@ -110,7 +110,7 @@ Asked by the owner on 2026-11-30. Each step lands as its own reviewed PR, diagra
 | D-4 | lead | Cloudflare: one Worker serving the page and routing `/api/node/*` and `/api/dotnet/*` to one Container instance per visitor session, deployed by GitHub Actions to the dashecorp account (D43); a threat model and limits (instances, rate) reviewed before it goes live. **Workers Paid is active** on the Cloudflare account that holds the dashecorp.com zone: "Current plan" under Paid ($5/month plus usage, Containers included), read by the lead in the dashboard (Workers plans) on 2026-11-30 after the owner signed in | The owner uses the `workers.dev` demo end to end and switches backend |
 
 Owner actions before D-4: the Workers Paid plan on the dashecorp account, and a CI deploy credential
-held by GitHub Actions (no personal token).
+held by GitHub Actions (no personal token). The [deployment proposal](architecture/cloudflare-demo.md) records #190’s session limits, release permissions and rollback.
 
 ## P2: the pilot slice
 
