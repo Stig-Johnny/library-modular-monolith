@@ -7,3 +7,9 @@
 - Restricted resources: <any files, data, credentials or environments that require permission>.
 
 Read the relevant contract before changing behavior. Include its success and rejection tests and a completed PR work record. Record design decisions with their owner.
+
+## Docs checks
+
+Use Node 24 to run `node tools/docs/selftest.ts` and the six checks listed in the
+[README](README.md#docs-checks). Keep findings report-only in CI for the first month. Then add
+`--fail` to the docs check loop. Overdue reviews continue to go to the weekly issue.
