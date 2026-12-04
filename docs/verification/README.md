@@ -26,8 +26,9 @@ Open the file at line 1. `G2` means a layer broke an import rule. The domain lay
 | G7 · Types and tests | Read the strict TypeScript error, C# build diagnostic or failing test assertion. Each Node domain file needs 90% line coverage. Four patron policy checks must reject their corresponding mutants. |
 | G8 · Code standards | The report gives the file, line and message. Match the message to a G8 row in the [standards table](../code-standards.md#what-the-gates-check) to find the rule ID and its classification. |
 | DOCS · Front matter | Every Markdown page under `docs/` needs non-empty, top-level `title` and `status` keys, the two keys the existing pages already use. Run `node tools/verify/frontmatter.ts` to list the pages without them. Report-only for now (issue #195): the CI step lists them and passes; after the first month it runs with `--fail`, which fails on any listed page. |
+| DOCS · Links and anchors | Run `node tools/verify/links.ts` to check relative links, images and reference definitions in `docs/` and the root README. The offline check verifies paths and Markdown anchors and skips external URLs. CI reports findings for the first month (issue #196). Switch to `--fail` after that to fail on any finding. |
 
-**Rule kinds (D52):** 64 design and 3 worker rules. Both kinds run in CI and the worker VM. When investigating a failure, `node tools/verify/all.ts --without worker` shows the design findings and reports how many worker findings it dropped. Run repository commands in the worker VM or CI.
+**Rule kinds (D52):** 65 design and 3 worker rules. Both kinds run in CI and the worker VM. When investigating a failure, `node tools/verify/all.ts --without worker` shows the design findings and reports how many worker findings it dropped. Run repository commands in the worker VM or CI.
 
 ## Intended vs actual (D13)
 

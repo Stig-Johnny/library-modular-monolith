@@ -335,6 +335,11 @@
       "id": "DOCS-frontmatter",
       "summary": "Every Markdown page under docs/ has non-empty title and status front matter",
       "motivatedBy": "issue #195; report-only first"
+    },
+    {
+      "id": "DOCS-links",
+      "summary": "Relative Markdown links in docs/ and the root README resolve to repository paths and Markdown anchors",
+      "motivatedBy": "issue #196; report-only first"
     }
   ]
 }
